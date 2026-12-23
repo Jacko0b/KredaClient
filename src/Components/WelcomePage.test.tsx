@@ -64,11 +64,19 @@ describe("strona powitalna", () => {
     await submit("  Ala ");
 
     expect(await screen.findByTestId("address")).toHaveProperty("textContent", "/whiteboards/abc?username=Ala");
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringMatching(/\/whiteboards$/),
-      expect.objectContaining({ method: "POST" }),
-    );
+    expect(fetchMock).toHaveBeenCalledWith("/api/tablice", { method: "POST" });
     expect(localStorage.getItem("username")).toBe("Ala");
+  });
+
+  it("po odmowie serwera mówi, co się nie udało, i zostaje na miejscu", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValue(new Response("Błąd serwera", { status: 500 }));
+    renderPage();
+
+    await submit("Ala");
+
+    await vi.waitFor(() => expect(alertMock).toHaveBeenCalledWith("Nie udało się utworzyć tablicy"));
+    expect(screen.queryByTestId("address")).toBeNull();
   });
 
   it("wraca na wskazaną tablicę bez tworzenia nowej", async () => {

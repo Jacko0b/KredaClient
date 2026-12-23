@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
 import { useSearchParams } from 'react-router-dom';
+import { utworzTablice } from "../polaczenie/tablice";
 
 function WelcomePage() {
   const [login, setLogin] = useState("");
@@ -25,14 +26,7 @@ function WelcomePage() {
     }
     else{
       try {
-        const res = await fetch("http://localhost:5000/whiteboards", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ /* tu możesz przesłać dane początkowe */ }),
-        });
-        if (!res.ok) throw new Error("Nie udało się utworzyć tablicy");
-        
-        const id = await res.json();
+        const id = await utworzTablice();
         navigate(`/whiteboards/${id}?username=${NAME}`);
       } catch (err) {
         console.error(err);

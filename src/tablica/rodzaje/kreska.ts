@@ -1,11 +1,12 @@
 /** Kreska: linia przez kolejne punkty, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
-import { najblizszaCzesc, odleglosc, pomiedzy, punktPomiedzy, type Punkt } from "../geometria";
+import { czescWspolna, najblizszaCzesc, odleglosc, pomiedzy, punktPomiedzy, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
 const NAJCIENSZA_CZESC = 0.2; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
-const PORCJA = 10; // punktów w jednym fill(), którego czas rośnie dużo szybciej niż ich liczba
+// Punktów w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba, a porcje poza rysowanym obszarem nic nie kosztują.
+const PORCJA = 10;
 
 export interface Styl {
   kolor: string;
@@ -61,11 +62,12 @@ export function promienLinii(grubosc: number, nacisk = NAJWIEKSZY_NACISK): numbe
 }
 
 export const kreska: Rodzaj<Kreska> = {
-  narysuj(ctx, element) {
+  narysuj(ctx, element, obszar) {
     const punkty = punktyKreski(element);
     const maNacisk = punkty.some(({ nacisk }) => nacisk !== undefined);
     const narysujLinie = maNacisk ? wypelnijLinie : pociagnijLinie;
-    narysujZKryciem(ctx, element.krycie, kreska.obrys(element), (ctx) => narysujLinie(ctx, element, punkty));
+    const widoczny = czescWspolna(kreska.obrys(element), obszar);
+    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element, punkty));
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {

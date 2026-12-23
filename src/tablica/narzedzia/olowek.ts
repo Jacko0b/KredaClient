@@ -1,5 +1,5 @@
 /** Ołówek: pokazuje kreskę w trakcie rysowania, a po puszczeniu dodaje ją do tablicy bez zbędnych punktów. */
-import { kreskaZPunktow, promienLinii } from "../rodzaje/kreska";
+import { kreska, kreskaZPunktow, promienLinii } from "../rodzaje/kreska";
 import { usunZbednePunkty } from "../uproszczenie";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
 
@@ -15,19 +15,22 @@ export function olowek(otoczenie: Otoczenie): Narzedzie {
   let id = "";
   let punkty: PunktWskaznika[] = [];
 
-  function pokaz() {
-    otoczenie.pokazNaZywo([kreskaZPunktow(id, otoczenie.styl, punkty)]);
+  /** Od nowa rysuje się tylko dorysowana końcówka, więc długa kreska nie zwalnia. */
+  function pokaz(koncowka: PunktWskaznika[]) {
+    const zmieniony = kreska.obrys(kreskaZPunktow(id, otoczenie.styl, koncowka));
+    otoczenie.pokazNaZywo([kreskaZPunktow(id, otoczenie.styl, punkty)], zmieniony);
   }
 
   return {
     nacisnieto(punkt) {
       id = crypto.randomUUID();
       punkty = [punkt];
-      pokaz();
+      pokaz(punkty);
     },
     przesunieto(nowe) {
+      const koncowka = [punkty[punkty.length - 1], ...nowe];
       punkty.push(...nowe);
-      pokaz();
+      pokaz(koncowka);
     },
     puszczono() {
       const potrzebne = usunZbednePunkty(

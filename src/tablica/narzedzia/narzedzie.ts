@@ -1,6 +1,6 @@
 /** Co musi umieć każde narzędzie i co dostaje od płótna. Narzędzie nie zna zdarzeń przeglądarki ani warstw. */
 import type { Zmiana } from "../elementy";
-import type { Punkt } from "../geometria";
+import type { Obrys, Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { PunktKreski, Styl } from "../rodzaje/kreska";
 
@@ -19,7 +19,10 @@ export interface Otoczenie {
   /** Zamienia długość w pikselach CSS na długość na tablicy. */
   dlugoscNaTablicy(piksele: number): number;
   trafione(punkt: Punkt, promien: number): ElementTablicy[];
-  /** Zastępuje to, co widać w warstwie ruchu na żywo. */
-  pokazNaZywo(elementy: ElementTablicy[]): void;
+  /**
+   * Zastępuje to, co widać w warstwie ruchu na żywo. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio:
+   * tylko on rysuje się od nowa. Bez niego rysuje się cała warstwa.
+   */
+  pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
   wykonaj(zmiany: Zmiana[]): void;
 }

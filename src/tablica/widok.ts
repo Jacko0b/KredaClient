@@ -35,19 +35,31 @@ export function obszarNaTablicy(widok: Widok, gestosc: number, { x0, y0, x1, y1 
   return { x0: widok.x + x0 / skala, y0: widok.y + y0 / skala, x1: widok.x + x1 / skala, y1: widok.y + y1 / skala };
 }
 
-/** Najmniejszy prostokąt z całych pikseli płótna, który zakrywa obszar tablicy. */
-export function obszarNaEkranie(widok: Widok, gestosc: number, { x0, y0, x1, y1 }: Obrys): Obrys {
+/** Przeliczenie tablicy na piksele płótna w postaci, którą przyjmuje i oddaje płótno: skala `a` i przesunięcie `e`, `f`. */
+type Uklad = Pick<DOMMatrix, "a" | "e" | "f">;
+
+function ukladWidoku(widok: Widok, gestosc: number): Uklad {
   const skala = skalaPlotna(widok, gestosc);
+  return { a: skala, e: -widok.x * skala, f: -widok.y * skala };
+}
+
+/** Najmniejszy prostokąt z całych pikseli płótna, który zakrywa obszar tablicy. */
+export function obszarNaEkranie(widok: Widok, gestosc: number, obszar: Obrys): Obrys {
+  return obszarWUkladzie(ukladWidoku(widok, gestosc), obszar);
+}
+
+/** To samo dla płótna, na którym widok jest już ustawiony. */
+export function obszarWUkladzie({ a, e, f }: Uklad, { x0, y0, x1, y1 }: Obrys): Obrys {
   return {
-    x0: Math.floor((x0 - widok.x) * skala),
-    y0: Math.floor((y0 - widok.y) * skala),
-    x1: Math.ceil((x1 - widok.x) * skala),
-    y1: Math.ceil((y1 - widok.y) * skala),
+    x0: Math.floor(x0 * a + e),
+    y0: Math.floor(y0 * a + f),
+    x1: Math.ceil(x1 * a + e),
+    y1: Math.ceil(y1 * a + f),
   };
 }
 
 /** Od tego wywołania kod rysuje na płótnie we współrzędnych tablicy. */
 export function ustawWidok(ctx: CanvasRenderingContext2D, widok: Widok, gestosc: number) {
-  const skala = skalaPlotna(widok, gestosc);
-  ctx.setTransform(skala, 0, 0, skala, -widok.x * skala, -widok.y * skala);
+  const { a, e, f } = ukladWidoku(widok, gestosc);
+  ctx.setTransform(a, 0, 0, a, e, f);
 }

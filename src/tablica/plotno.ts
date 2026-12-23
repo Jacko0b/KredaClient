@@ -3,6 +3,7 @@
  * ani serwera.
  */
 import { Elementy, type Zmiana } from "./elementy";
+import type { Obrys } from "./geometria";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
@@ -29,8 +30,10 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
   let narzedzie: Narzedzie | null = null;
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
-  const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) => narysuj(ctx, elementy.wObszarze(obszar)));
-  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx) => narysuj(ctx, naZywo));
+  const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
+    narysuj(ctx, elementy.wObszarze(obszar), obszar),
+  );
+  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) => narysuj(ctx, naZywo, obszar));
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => warstwy.forEach((warstwa) => warstwa.dopasuj()));
@@ -40,7 +43,7 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
     const { nowe, zmieniony } = elementy.wykonaj(zmiany);
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
-        narysuj(ctx, elementy.wObszarze(obszar).filter((element) => nowe.has(element))),
+        narysuj(ctx, elementy.wObszarze(obszar).filter((element) => nowe.has(element)), obszar),
       );
     }
     if (zmieniony) warstwaGotowych.odswiez(zmieniony);
@@ -52,9 +55,9 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
         styl,
         dlugoscNaTablicy: (piksele) => dlugoscNaTablicy(widok, piksele),
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
-        pokazNaZywo(noweNaZywo) {
+        pokazNaZywo(noweNaZywo, zmieniony) {
           naZywo = noweNaZywo;
-          warstwaNaZywo.odswiez();
+          warstwaNaZywo.odswiez(zmieniony);
         },
         wykonaj(zmiany) {
           przyjmij(zmiany);
@@ -71,6 +74,6 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
   };
 }
 
-function narysuj(ctx: CanvasRenderingContext2D, elementy: ElementTablicy[]) {
-  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element);
+function narysuj(ctx: CanvasRenderingContext2D, elementy: ElementTablicy[], obszar: Obrys) {
+  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element, obszar);
 }

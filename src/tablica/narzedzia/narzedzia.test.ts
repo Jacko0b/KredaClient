@@ -1,5 +1,5 @@
 /** Testy ołówka i gumki na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
@@ -38,6 +38,18 @@ it("ołówek pokazuje kreskę na żywo, a po puszczeniu dodaje ją bez zbędnych
 
   expect(naZywo.at(-1)).toEqual([]);
   expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ rodzaj: "kreska", x: 0, y: 0, przesuniecia: [[200, 0]] }]);
+});
+
+it("ołówek zgłasza do odświeżenia tylko okolicę nowych punktów i miejsce, od którego odchodzą", () => {
+  const { otoczenie } = przygotuj();
+  const pokazNaZywo = vi.fn();
+  const narzedzie = olowek({ ...otoczenie, pokazNaZywo });
+
+  narzedzie.nacisnieto({ x: 0, y: 0 });
+  narzedzie.przesunieto([{ x: 1000, y: 0 }]);
+  narzedzie.przesunieto([{ x: 1100, y: 50 }]);
+
+  expect(pokazNaZywo).toHaveBeenLastCalledWith(expect.anything(), { x0: 985, y0: -15, x1: 1115, y1: 65 });
 });
 
 it("ołówek po samym kliknięciu zostawia kropkę", () => {

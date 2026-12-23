@@ -3,15 +3,13 @@
  * i nie ciemnieje tam, gdzie się stykają.
  */
 import type { Obrys } from "./geometria";
+import { obszarWUkladzie } from "./widok";
 
-/**
- * `narysuj` rysuje element w pełnym kryciu, we współrzędnych tablicy i w granicach obrysu.
- * Krycie jest w procentach.
- */
+/** `narysuj` rysuje element w pełnym kryciu, a widać z niego tylko podany obszar tablicy. Krycie jest w procentach. */
 export function narysujZKryciem(
   ctx: CanvasRenderingContext2D,
   krycie: number,
-  obrys: Obrys,
+  obszar: Obrys,
   narysuj: (ctx: CanvasRenderingContext2D) => void,
 ) {
   if (krycie === 100) {
@@ -19,28 +17,19 @@ export function narysujZKryciem(
     return;
   }
   const uklad = ctx.getTransform();
-  const { x, y, width, height } = widocznePiksele(ctx.canvas, uklad, obrys);
-  if (width <= 0 || height <= 0) return;
+  const { x0, y0, x1, y1 } = obszarWUkladzie(uklad, obszar);
+  if (x1 <= x0 || y1 <= y0) return;
 
   const pomocnicze = document.createElement("canvas");
-  pomocnicze.width = width;
-  pomocnicze.height = height;
+  pomocnicze.width = x1 - x0;
+  pomocnicze.height = y1 - y0;
   const pomocniczyCtx = pomocnicze.getContext("2d")!;
-  pomocniczyCtx.setTransform(uklad.a, 0, 0, uklad.d, uklad.e - x, uklad.f - y);
+  pomocniczyCtx.setTransform(uklad.a, 0, 0, uklad.a, uklad.e - x0, uklad.f - y0);
   narysuj(pomocniczyCtx);
 
   ctx.save();
   ctx.resetTransform();
   ctx.globalAlpha = krycie / 100;
-  ctx.drawImage(pomocnicze, x, y);
+  ctx.drawImage(pomocnicze, x0, y0);
   ctx.restore();
-}
-
-/** Prostokąt z całych pikseli płótna, który zakrywa obrys i nie wychodzi poza płótno. */
-function widocznePiksele(plotno: HTMLCanvasElement, uklad: DOMMatrix, { x0, y0, x1, y1 }: Obrys) {
-  const x = Math.max(0, Math.floor(x0 * uklad.a + uklad.e));
-  const y = Math.max(0, Math.floor(y0 * uklad.d + uklad.f));
-  const width = Math.min(plotno.width, Math.ceil(x1 * uklad.a + uklad.e)) - x;
-  const height = Math.min(plotno.height, Math.ceil(y1 * uklad.d + uklad.f)) - y;
-  return { x, y, width, height };
 }

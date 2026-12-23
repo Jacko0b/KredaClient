@@ -22,6 +22,11 @@ export function suma(a: Obrys, b: Obrys): Obrys {
   return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
 }
 
+/** Prostokąt, który należy do obu. Gdy na siebie nie zachodzą, ma ujemną szerokość lub wysokość. */
+export function czescWspolna(a: Obrys, b: Obrys): Obrys {
+  return { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
+}
+
 /** Kwadrat o środku w punkcie, sięgający od niego na podaną odległość w każdą stronę. */
 export function otoczenie({ x, y }: Punkt, odleglosc: number): Obrys {
   return { x0: x - odleglosc, y0: y - odleglosc, x1: x + odleglosc, y1: y + odleglosc };

@@ -8,20 +8,20 @@ import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
 
 // Grubość w dziesiątych częściach jednostki, krycie w procentach.
-const STYLE: Styl[] = [
-  { kolor: "#000000", grubosc: 30, krycie: 100 },
-  { kolor: "#ff0000", grubosc: 30, krycie: 100 },
-  { kolor: "#00ff00", grubosc: 30, krycie: 100 },
-  { kolor: "#0000ff", grubosc: 30, krycie: 100 },
-  { kolor: "#ffa500", grubosc: 30, krycie: 100 },
-  { kolor: "#800080", grubosc: 60, krycie: 20 },
+const KOLORY: { nazwa: string; styl: Styl }[] = [
+  { nazwa: "Czarny", styl: { kolor: "#000000", grubosc: 30, krycie: 100 } },
+  { nazwa: "Czerwony", styl: { kolor: "#ff0000", grubosc: 30, krycie: 100 } },
+  { nazwa: "Zielony", styl: { kolor: "#00ff00", grubosc: 30, krycie: 100 } },
+  { nazwa: "Niebieski", styl: { kolor: "#0000ff", grubosc: 30, krycie: 100 } },
+  { nazwa: "Pomarańczowy", styl: { kolor: "#ffa500", grubosc: 30, krycie: 100 } },
+  { nazwa: "Fioletowy półprzezroczysty", styl: { kolor: "#800080", grubosc: 60, krycie: 20 } },
 ];
 
 function Whiteboard() {
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
-  const [styl, setStyl] = useState(STYLE[0]);
+  const [styl, setStyl] = useState(KOLORY[0].styl);
   const {username} = useUser();
   const {whiteboardId} = useParams();
   const navigate = useNavigate();
@@ -49,6 +49,7 @@ function Whiteboard() {
       <Footer
         wybrane={narzedzie}
         wybierzNarzedzie={setNarzedzie}
+        wybranyStyl={styl}
         wybierzStyl={setStyl}
         />
     </div>
@@ -58,6 +59,7 @@ function Whiteboard() {
 type FooterProps = {
   wybrane: NazwaNarzedzia;
   wybierzNarzedzie: (narzedzie: NazwaNarzedzia) => void;
+  wybranyStyl: Styl;
   wybierzStyl: (styl: Styl) => void;
 };
 
@@ -80,7 +82,7 @@ const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] 
   { nazwa: "Tekst", ikona: "/Text.svg" },
 ];
 
-function Footer({ wybrane, wybierzNarzedzie, wybierzStyl }: FooterProps) {
+function Footer({ wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl }: FooterProps) {
   const [isPanelVisible, setPanelVisible] = useState(false);
 
   const zoom = [
@@ -121,10 +123,13 @@ function Footer({ wybrane, wybierzNarzedzie, wybierzStyl }: FooterProps) {
               {isPanelVisible && wybrane === "olowek" && (
                 <div id="Panel">
                   <div id="Colors">
-                    {STYLE.map((styl) => (
-                      <div
-                        key={styl.kolor}
-                        style={{ backgroundColor: styl.kolor, opacity: styl.krycie / 100 }}
+                    {KOLORY.map(({ nazwa, styl }) => (
+                      <button
+                        key={nazwa}
+                        type="button"
+                        aria-label={nazwa}
+                        aria-pressed={styl === wybranyStyl}
+                        style={{ backgroundColor: `color-mix(in srgb, ${styl.kolor} ${styl.krycie}%, transparent)` }}
                         onClick={() => wybierzStyl(styl)}
                       />
                     ))}

@@ -1,5 +1,5 @@
-import type { HubConnection } from "@microsoft/signalr";
-import { useEffect, useRef, useCallback } from "react";
+import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
+import { useEffect, useRef, useCallback, useMemo } from "react";
 import { throttle } from "lodash";
 
 type ColorObjectType = { r: number, g: number, b: number, a: number };
@@ -30,29 +30,21 @@ export function useDrawing(
 	const isDrawing = useRef(false);
 	const remoteUsersState = useRef(new Map<string, ReceivedUserAction>());
 
-	const throttledSendAction = useCallback(
-		throttle((action: SentUserAction) => {
-			if (connection) {
-				try {
-					connection.invoke("SendUserAction", action);
-				} catch (e) {
-					console.error("Błąd wysyłania danych: ", e);
-				}
-			}
-		}, 50),
-		[connection]
-	);
+	// Bez połączenia nie ma do kogo wysyłać: rysujemy tylko lokalnie.
+	const sendAction = useCallback((action: SentUserAction) => {
+		if (connection?.state !== HubConnectionState.Connected) return;
+		connection.invoke("SendUserAction", action)
+			.catch((e) => console.error("Błąd wysyłania danych: ", e));
+	}, [connection]);
+
+	const throttledSendAction = useMemo(() => throttle(sendAction, 50), [sendAction]);
 
 	//GLOWNA LOGIKA RYSOWANIA
 	useEffect(() => {
-		console.log("🔔 useDrawing efekt, ctx:", ctx, "tool:", pickedTool);
-		console.log("🔍 username:", username);
-
 		if (!canvasRef.current || !ctx || !username) return;
 		const canvas = canvasRef.current;
 
 		const mouseDownHandler = (event: MouseEvent) => {
-			console.log("🔴 mousedown", event.offsetX, event.offsetY);
 			if (pickedTool === "Pencil" || pickedTool === "Rubber") {
 				isDrawing.current = true;
 
@@ -66,19 +58,15 @@ export function useDrawing(
 					brushSize: pickedTool === 'Pencil' ? thickness : 35,
 					r: color.r, g: color.g, b: color.b, a: color.a,
 				};
-				if (connection) connection.invoke("SendUserAction", startAction);
+				sendAction(startAction);
 			}
-
 		};
 
 		const mouseMoveHandler = (event: MouseEvent) => {
-			console.log("🟢 mousemove", event.offsetX, event.offsetY, "drawing?", isDrawing.current);
 			const { offsetX, offsetY } = event;
 			let action: SentUserAction;
 
 			if (isDrawing.current && (pickedTool === "Pencil" || pickedTool === "Rubber")) {
-				console.log("mousemove", event.offsetX, event.offsetY);
-
 				if (pickedTool === "Pencil") {
 					ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${color.a > 1 ? color.a / 255 : color.a})`;
 					ctx.lineWidth = thickness;
@@ -108,9 +96,7 @@ export function useDrawing(
 		};
 
 		const mouseUpHandler = (event: MouseEvent) => {
-			console.log("⚫ mouseup");
 			if (isDrawing.current) {
-				console.log("mouseup");
 				isDrawing.current = false;
 				ctx.closePath();
 
@@ -121,7 +107,7 @@ export function useDrawing(
 					brushSize: null,
 					r: null, g: null, b: null, a: null,
 				};
-				if (connection) connection.invoke("SendUserAction", stopAction);
+				sendAction(stopAction);
 			}
 		};
 
@@ -137,7 +123,7 @@ export function useDrawing(
 			canvas.removeEventListener("mouseleave", mouseUpHandler);
 			throttledSendAction.cancel();
 		};
-	}, [ctx, pickedTool, color, thickness, connection, username, throttledSendAction]);
+	}, [ctx, pickedTool, color, thickness, username, sendAction, throttledSendAction]);
 	//PRZECHWYTYWANIE DZIALAN UZYTKOWNIKOW
 	useEffect(() => {
 		if (!connection || !ctx) return;

@@ -1,19 +1,10 @@
+// Wygląd całej aplikacji: kolory, strona powitalna (#container) i tablica z paskami narzędzi (#Board).
 @use "sass:color";
 
 // —— zmienne kolorystyczne ——————————————————————————————————————————————
 $color-bg:          #ffffff;
-$color-header-bg:   #ffffff;
-$color-footer-bg:   #ffffff;
 $color-border:      #82828244;
-$color-zoom-icon:   #555555;
-$color-tool-active: #ffcc00;
-$color-tool-hover:  #ddd;
 $color-front: #f76c00;
-// paleta dodatkowa (przykład)
-$color-red:    #e74c3c;
-$color-yellow: #f1c40f;
-$color-green:  #2ecc71;
-$color-blue:   #3498db;
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -62,8 +53,7 @@ img {
       opacity: 0.6;
     }
 
-    img,
-    button {
+    img {
       height: 1.8rem;
       max-height: 3rem;
       width: auto;
@@ -187,11 +177,6 @@ img {
                 transform: scale(1.1);
                 box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
               }
-
-              // zaznaczenie aktywnego koloru
-              &.active {
-                outline: 2px solid $color-tool-active;
-              }
             }
           }
         }
@@ -276,44 +261,6 @@ input#login {
     transform: rotate(45deg);
     margin-left: 8px;
   }
-
-  // domyślnie ukrywamy kółka
-  & > div {
-    display: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    margin: 4px;
-    cursor: pointer;
-  }
-
-  // po dodaniu klasy .open pokazujemy paletę
-  &.open {
-    // kontener palety
-    position: absolute;
-    top: 100%;
-    left: 0;
-    margin-top: 8px;
-    padding: 8px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    gap: 8px;
-
-    // i jednocześnie wyświetlamy kółka
-    & > div {
-      display: inline-block;
-    }
-  }
-
-  // konkretne kolory (przykładowe)
-  #c11 { background: #000;   }
-  #c12 { background: #ea4335; }
-  #c13 { background: #fbbc05; }
-  #c14 { background: #34a853; }
-  #c15 { background: #4285f4; }
-  #c16 { background: #9aa0a6; }
 }
 
 // przycisk submit

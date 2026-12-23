@@ -1,3 +1,4 @@
+/** Strona powitalna: przyjmuje login, tworzy nową tablicę albo wraca na tę z adresu i przechodzi do rysowania. */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
@@ -40,7 +41,7 @@ function WelcomePage() {
    }
   };
   return (
-    <div id="container" className="welcome-page">
+    <div id="container">
       <div className="box">
         <figure>
           <img src="/logo_1.svg" alt="logo" />
@@ -54,14 +55,7 @@ function WelcomePage() {
             value={login}
             onChange={(e) => setLogin(e.target.value)}
           />
-          <div className="color-select">
-            <div id="cl1"></div>
-            <div id="cl2"></div>
-            <div id="cl3"></div>
-            <div id="cl4"></div>
-            <div id="cl5"></div>
-            <div id="cl6"></div>
-          </div>
+          <div className="color-select" />
           <button type="submit">Potwierdź</button>
         </form>
       </div>

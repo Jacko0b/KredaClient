@@ -1,3 +1,4 @@
+/** Przesuwanie tablicy myszą, gdy wybrana jest łapka. Zwraca przesunięcie w pikselach ekranu. */
 import { useEffect, useState, useRef } from "react";
 import type { RefObject } from "react";
 

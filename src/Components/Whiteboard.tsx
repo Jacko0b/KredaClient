@@ -1,3 +1,4 @@
+/** Ekran tablicy: trzy warstwy canvas, paski narzędzi i połączenie SignalR, z którego korzysta rysowanie. */
 import { useRef, useEffect, useState } from "react";
 import { drawDottedGrid, useDrawing} from "./useDrawing";
 import { HubConnection, HubConnectionBuilder } from "@microsoft/signalr";

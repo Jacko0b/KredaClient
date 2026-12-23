@@ -1,3 +1,4 @@
+/** Login bieżącej osoby, wspólny dla całej aplikacji i zapamiętany w localStorage, żeby przetrwał odświeżenie. */
 import { createContext, useState, useEffect, type ReactNode, useContext } from "react"
 
 

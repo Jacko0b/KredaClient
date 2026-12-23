@@ -1,16 +1,13 @@
-/** Ekran tablicy: warstwa rysunku, warstwa z kropkami i paski narzędzi. */
+/** Ekran tablicy: warstwa rysunku, warstwa z kropkami, panel z nazwą i paski narzędzi. */
 import { useRef, useEffect, useState } from "react";
 import { drawDottedGrid, useDrawing} from "./useDrawing";
-import { useUser } from "../UserContext";
-import { useParams } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useZoomPan } from "./useZoomPan";
 import { usePanning } from "./usePanning";
 
-
 type ColorObjectType = {r:number, g:number, b:number, a:number};
 
-function Whiteboard() {
+function Whiteboard({ nazwa }: { nazwa: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -18,9 +15,6 @@ function Whiteboard() {
   const [color, pickColor] = useState({ r: 0, g: 0, b: 0, a: 1 });
   const [thickness, setThickness] = useState(1);
   const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
-  const {username} = useUser();
-  const {whiteboardId} = useParams();
-  const navigate = useNavigate();
   const pickHandler = (toolId: string) => {
     pickTool(toolId);
   };
@@ -43,22 +37,10 @@ function Whiteboard() {
     `translate(${zoomOffset.x + panOffset.x}px, ${zoomOffset.y + panOffset.y}px) ` +
     `scale(${scale})`;
 
-  useEffect(() =>{
-    if(!username){
-      navigate(`/?returnId=${whiteboardId}`);
-    }
-  },[])
-
   useEffect(() => {
       const canvas = canvasRef.current;
       const bgcanvas = backgroundCanvasRef.current;
       if (!canvas || !bgcanvas) return;
-      
-      if (!username)
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      bgcanvas.width = window.innerWidth;
-      bgcanvas.height = window.innerHeight;
       
       const ctx = canvas.getContext("2d");
       const bgctx = bgcanvas.getContext("2d");
@@ -67,14 +49,13 @@ function Whiteboard() {
           drawDottedGrid(bgctx, canvas.width, canvas.height);
           setCtx(ctx);
       }
-  }, [username, whiteboardId]);
+  }, []);
 
-
-  useDrawing(pickedTool, canvasRef, ctx, color, thickness, username);
+  useDrawing(pickedTool, canvasRef, ctx, color, thickness);
 
   return (
     <div id="Board">
-      <Header />
+      <Header nazwa={nazwa} />
       <canvas 
         ref={canvasRef}
         width={canvasSize.width}
@@ -114,11 +95,13 @@ type FooterProps = {
   setThickness: (thickness: number) => void;
 };
 
-function Header() {
+function Header({ nazwa }: { nazwa: string }) {
   return (
     <div id="Header">
-      <img src="/logo_1.svg" />
-      <img src="/person-lines-fill.svg" />
+      <Link to="/" aria-label="Moje tablice">
+        <img src="/logo_1.svg" alt="" />
+      </Link>
+      <h1>{nazwa}</h1>
     </div>
   );
 }

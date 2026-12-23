@@ -8,13 +8,12 @@ export function useDrawing(
 	canvasRef: React.RefObject<HTMLCanvasElement | null>,
 	ctx: CanvasRenderingContext2D | null,
 	color: ColorObjectType,
-	thickness: number,
-	username: string | null
+	thickness: number
 ) {
 	const isDrawing = useRef(false);
 
 	useEffect(() => {
-		if (!canvasRef.current || !ctx || !username) return;
+		if (!canvasRef.current || !ctx) return;
 		const canvas = canvasRef.current;
 
 		const mouseDownHandler = (event: MouseEvent) => {
@@ -58,7 +57,7 @@ export function useDrawing(
 			canvas.removeEventListener("mouseup", mouseUpHandler);
 			canvas.removeEventListener("mouseleave", mouseUpHandler);
 		};
-	}, [ctx, pickedTool, color, thickness, username]);
+	}, [ctx, pickedTool, color, thickness]);
 }
 
 export function drawDottedGrid(ctx: CanvasRenderingContext2D, width: number, height: number) {

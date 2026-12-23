@@ -11,7 +11,7 @@ function prepare() {
   const color = { r: 0, g: 0, b: 0, a: 1 };
   const canvasRef = { current: canvas };
 
-  renderHook(() => useDrawing("Pencil", canvasRef, ctx, color, 1, "Ala"));
+  renderHook(() => useDrawing("Pencil", canvasRef, ctx, color, 1));
   return { canvas, ctx };
 }
 

@@ -1,0 +1,28 @@
+/** Co musi umieć każde narzędzie i co dostaje od płótna. Narzędzie nie zna zdarzeń przeglądarki ani warstw. */
+import type { Zmiana } from "../elementy";
+import type { Obrys, Punkt } from "../geometria";
+import type { ElementTablicy } from "../rodzaje";
+import type { PunktKreski, Styl } from "../rodzaje/kreska";
+
+/** Miejsce na tablicy i nacisk, jeśli to pen. */
+export type PunktWskaznika = PunktKreski;
+
+export interface Narzedzie {
+  nacisnieto(punkt: PunktWskaznika): void;
+  /** Dostaje wszystkie punkty od poprzedniego wywołania, bo przeglądarka zbiera je i oddaje raz na klatkę. */
+  przesunieto(punkty: PunktWskaznika[]): void;
+  puszczono(): void;
+}
+
+export interface Otoczenie {
+  styl: Styl;
+  /** Zamienia długość w pikselach CSS na długość na tablicy. */
+  dlugoscNaTablicy(piksele: number): number;
+  trafione(punkt: Punkt, promien: number): ElementTablicy[];
+  /**
+   * Zastępuje to, co widać w warstwie ruchu na żywo. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio:
+   * tylko on rysuje się od nowa. Bez niego rysuje się cała warstwa.
+   */
+  pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
+  wykonaj(zmiany: Zmiana[]): void;
+}

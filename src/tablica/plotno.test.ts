@@ -1,0 +1,110 @@
+/** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a przyjęte zmiany są na tablicy i nie wracają. */
+import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
+import { utworzPlotno } from "./plotno";
+import { kreskaZPunktow } from "./rodzaje/kreska";
+
+const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
+
+function atrapaPlotna() {
+  const funkcje = ["save", "restore", "setTransform", "beginPath", "moveTo", "lineTo", "stroke", "clearRect"] as const;
+  return Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
+}
+let ctx: ReturnType<typeof atrapaPlotna>;
+
+// jsdom nie rysuje, nie mierzy elementów i nie przechwytuje wskaźnika.
+beforeEach(() => {
+  ctx = atrapaPlotna();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("matchMedia", () => new EventTarget());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function przygotuj() {
+  const kontener = document.createElement("div");
+  kontener.setPointerCapture = vi.fn();
+  const poZmianie = vi.fn();
+  const plotno = utworzPlotno(kontener, poZmianie);
+  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) => {
+    const opis = { clientX, clientY, pointerId, pointerType: "mouse" };
+    kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
+  };
+  return { kontener, poZmianie, plotno, wskaznik };
+}
+
+it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerdown", 500, 500, 2);
+  wskaznik("pointerup", 500, 500, 2);
+  expect(poZmianie).not.toHaveBeenCalled();
+  wskaznik("pointerup", 10, 20);
+
+  expect(poZmianie.mock.calls).toEqual([
+    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]],
+  ]);
+});
+
+it("sam ruch, przed naciśnięciem i po puszczeniu, niczego nie rysuje", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointermove", 300, 300);
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 30, 20);
+  wskaznik("pointerup", 30, 20);
+  vi.mocked(requestAnimationFrame).mockClear();
+  wskaznik("pointermove", 400, 400);
+
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+  expect(poZmianie.mock.calls).toEqual([
+    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[200, 0]] }) }]],
+  ]);
+});
+
+it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+
+  plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow("a", STYL, [{ x: 100, y: 200 }]) }]);
+  expect(poZmianie).not.toHaveBeenCalled();
+  plotno.wybierz("gumka", STYL);
+  wskaznik("pointerdown", 10, 20);
+
+  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+});
+
+it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, a poza ekranem wcale", () => {
+  const { kontener, plotno } = przygotuj();
+  const dodajKropke = (id: string, x: number) =>
+    plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow(id, STYL, [{ x, y: 0 }]) }]);
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+
+  dodajKropke("a", 0);
+  dodajKropke("b", 0);
+  dodajKropke("daleka", 90_000);
+
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  expect(ctx.clearRect).not.toHaveBeenCalled();
+});
+
+it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
+  const { kontener, plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  expect(kontener.childElementCount).toBe(3);
+
+  plotno.usun();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+
+  expect(kontener.childElementCount).toBe(0);
+  expect(poZmianie).not.toHaveBeenCalled();
+});

@@ -5,7 +5,7 @@ Budowę klienta opisuje [przegladarka.md](https://github.com/Jacko0b/KredaEnviro
 
 ## Praca nad kodem
 
-Potrzebny jest Node 24 i [serwer Kredy](https://github.com/Jacko0b/KredaServer#readme) na porcie 5000.
+Potrzebny jest Node 24 i [serwer Kredy](https://github.com/Jacko0b/KredaServer/blob/rozwoj/README.md) na porcie 5000.
 
 ```bash
 npm ci

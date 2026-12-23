@@ -32,8 +32,9 @@ export async function zaloguj(nick: string, haslo: string): Promise<void> {
 /** Zakłada konto z zaproszenia, od razu loguje i zwraca identyfikator tablicy, na którą wpuściło. */
 export async function zalozKonto(nick: string, haslo: string, klucz: string): Promise<string> {
   const odpowiedz = await zapytaj("POST", "/api/konta", { nick, haslo, klucz });
+  const tablica: string = await odpowiedz.json();
   zmienSesje("trwa");
-  return odpowiedz.json();
+  return tablica;
 }
 
 export async function wyloguj(): Promise<void> {

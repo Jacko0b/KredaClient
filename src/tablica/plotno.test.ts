@@ -1,0 +1,69 @@
+/** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a przyjęte zmiany są na tablicy i nie wracają. */
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { utworzPlotno } from "./plotno";
+import { kreskaZPunktow } from "./rodzaje/kreska";
+
+const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
+
+// jsdom nie rysuje, nie mierzy elementów i nie przechwytuje wskaźnika.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("matchMedia", () => new EventTarget());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function przygotuj() {
+  const kontener = document.createElement("div");
+  kontener.setPointerCapture = vi.fn();
+  const poZmianie = vi.fn();
+  const plotno = utworzPlotno(kontener, poZmianie);
+  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) =>
+    kontener.dispatchEvent(new PointerEvent(typ, { clientX, clientY, pointerId, pointerType: "mouse" }));
+  return { kontener, poZmianie, plotno, wskaznik };
+}
+
+it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerdown", 500, 500, 2);
+  wskaznik("pointerup", 500, 500, 2);
+  expect(poZmianie).not.toHaveBeenCalled();
+  wskaznik("pointerup", 10, 20);
+
+  expect(poZmianie.mock.calls).toEqual([
+    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]],
+  ]);
+});
+
+it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+
+  plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow("a", STYL, [{ x: 100, y: 200 }]) }]);
+  expect(poZmianie).not.toHaveBeenCalled();
+  plotno.wybierz("gumka", STYL);
+  wskaznik("pointerdown", 10, 20);
+
+  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+});
+
+it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
+  const { kontener, plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  expect(kontener.childElementCount).toBe(3);
+
+  plotno.usun();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+
+  expect(kontener.childElementCount).toBe(0);
+  expect(poZmianie).not.toHaveBeenCalled();
+});

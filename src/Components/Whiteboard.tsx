@@ -1,7 +1,6 @@
-/** Ekran tablicy: trzy warstwy canvas, paski narzędzi i połączenie SignalR, z którego korzysta rysowanie. */
+/** Ekran tablicy: warstwa rysunku, warstwa z kropkami i paski narzędzi. */
 import { useRef, useEffect, useState } from "react";
 import { drawDottedGrid, useDrawing} from "./useDrawing";
-import { HubConnection, HubConnectionBuilder } from "@microsoft/signalr";
 import { useUser } from "../UserContext";
 import { useParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
@@ -13,14 +12,12 @@ type ColorObjectType = {r:number, g:number, b:number, a:number};
 
 function Whiteboard() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cursorCanvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [pickedTool, pickTool] = useState("Pencil");
   const [color, pickColor] = useState({ r: 0, g: 0, b: 0, a: 1 });
   const [thickness, setThickness] = useState(1);
   const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
-  const [connection, setConnection] = useState<HubConnection | null>(null);
   const {username} = useUser();
   const {whiteboardId} = useParams();
   const navigate = useNavigate();
@@ -70,35 +67,10 @@ function Whiteboard() {
           drawDottedGrid(bgctx, canvas.width, canvas.height);
           setCtx(ctx);
       }
-
-      let connection: HubConnection;
-
-      const connectToHub = async () => {
-          if (username && whiteboardId) {
-              const connectionString = `http://localhost:5000/whiteboards/${whiteboardId}?username=${username}`;
-              
-              connection = new HubConnectionBuilder()
-                  .withUrl(connectionString)
-                  .withAutomaticReconnect()
-                  .build();
-              
-              setConnection(connection);
-
-            connection.start();
-          }
-      };
-
-      connectToHub();
-
-      return () => {
-          if (connection) {
-              connection.stop();
-          }
-      };
   }, [username, whiteboardId]);
 
 
-  useDrawing(pickedTool, canvasRef, cursorCanvasRef, ctx, color, thickness, connection, username);
+  useDrawing(pickedTool, canvasRef, ctx, color, thickness, username);
 
   return (
     <div id="Board">
@@ -118,13 +90,6 @@ function Whiteboard() {
             : "default",
         }}
       ></canvas>
-      <canvas
-        ref={cursorCanvasRef}
-        width={canvasSize.width}
-        height={canvasSize.height}
-        style={{ position: 'absolute', top: 0, left: 0, zIndex: 2,transformOrigin: "0 0",
-          transform: transform, pointerEvents: 'none' }}
-      />
       <canvas
         ref={backgroundCanvasRef}
         width={canvasSize.width}

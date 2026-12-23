@@ -1,46 +1,38 @@
-/** Testy rysowania: ruchy idą do serwera tylko przy działającym połączeniu, a bez niego kreska powstaje lokalnie. */
-import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
+/** Testy rysowania: kreska powstaje tylko wtedy, gdy przycisk myszy jest wciśnięty. */
 import { fireEvent, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useDrawing } from "./useDrawing";
 
-function draw(state: HubConnectionState) {
+function prepare() {
   const canvas = document.createElement("canvas");
   const ctx = {
     beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), closePath: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
-  const invoke = vi.fn().mockResolvedValue(undefined);
-  const connection = { state, invoke, on: vi.fn(), off: vi.fn() } as unknown as HubConnection;
   const color = { r: 0, g: 0, b: 0, a: 1 };
+  const canvasRef = { current: canvas };
 
-  renderHook(() =>
-    useDrawing("Pencil", { current: canvas }, { current: null }, ctx, color, 1, connection, "Ala"),
-  );
-  fireEvent.mouseDown(canvas);
-  fireEvent.mouseMove(canvas);
-  fireEvent.mouseUp(canvas);
-
-  return { ctx, invoke };
+  renderHook(() => useDrawing("Pencil", canvasRef, ctx, color, 1, "Ala"));
+  return { canvas, ctx };
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("useDrawing", () => {
-  it("przy połączeniu wysyła ruchy i niczego nie wypisuje", () => {
-    const log = vi.spyOn(console, "log");
+  it("rysuje przy wciśniętym przycisku", () => {
+    const { canvas, ctx } = prepare();
 
-    const { invoke } = draw(HubConnectionState.Connected);
+    fireEvent.mouseDown(canvas);
+    fireEvent.mouseMove(canvas);
 
-    expect(invoke).toHaveBeenCalledWith("SendUserAction", expect.objectContaining({ tool: "Pencil" }));
-    expect(log).not.toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalledOnce();
   });
 
-  it("bez połączenia rysuje lokalnie i nic nie wysyła", () => {
-    const { ctx, invoke } = draw(HubConnectionState.Disconnected);
+  it("nie rysuje przed naciśnięciem ani po puszczeniu", () => {
+    const { canvas, ctx } = prepare();
 
-    expect(ctx.stroke).toHaveBeenCalled();
-    expect(invoke).not.toHaveBeenCalled();
+    fireEvent.mouseMove(canvas);
+    fireEvent.mouseDown(canvas);
+    fireEvent.mouseUp(canvas);
+    fireEvent.mouseMove(canvas);
+
+    expect(ctx.stroke).not.toHaveBeenCalled();
   });
 });

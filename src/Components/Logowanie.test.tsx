@@ -1,0 +1,89 @@
+/** Testy formularza logowania: komunikaty, zachowanie pól po błędzie i blokada na czas czekania. */
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Sesja } from "../polaczenie/sesja";
+import { Logowanie } from "./Logowanie";
+
+const fetchMock = vi.fn();
+
+beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function pokaz(sesja: Sesja = "brak", adres = "/") {
+  render(
+    <MemoryRouter initialEntries={[adres]}>
+      <Logowanie sesja={sesja} />
+    </MemoryRouter>,
+  );
+}
+
+const nick = () => screen.getByLabelText<HTMLInputElement>("Nick");
+const haslo = () => screen.getByLabelText<HTMLInputElement>("Hasło");
+
+async function wyslij() {
+  const osoba = userEvent.setup();
+  await osoba.type(nick(), " ola ");
+  await osoba.type(haslo(), "tajne haslo{Enter}");
+}
+
+it.each([
+  { sesja: "brak", adres: "/", tekst: undefined },
+  { sesja: "brak", adres: "/tablica/abc", tekst: "Zaloguj się, aby otworzyć tablicę." },
+  { sesja: "wygasla", adres: "/tablica/abc", tekst: "Sesja wygasła. Zaloguj się ponownie." },
+] as const)("sesja $sesja pod $adres: $tekst", ({ sesja, adres, tekst }) => {
+  pokaz(sesja, adres);
+
+  expect(screen.queryByRole("status")?.textContent).toBe(tekst);
+});
+
+it("bez hasła nie wysyła żądania i wskazuje puste pole", async () => {
+  pokaz();
+
+  await userEvent.type(nick(), "ola{Enter}");
+
+  expect(screen.getByRole("alert").textContent).toContain("Wpisz nick i hasło.");
+  expect(document.activeElement).toBe(haslo());
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it.each([
+  { odpowiedz: new Response(null, { status: 401 }), tekst: "Nieprawidłowy nick lub hasło.", zostaje: "" },
+  {
+    odpowiedz: new Response(null, { status: 429, headers: { "Retry-After": "7" } }),
+    tekst: "Za dużo prób. Spróbuj ponownie za 7 s.",
+    zostaje: "tajne haslo",
+  },
+  { odpowiedz: new Response(null, { status: 500 }), tekst: "Coś poszło nie tak.", zostaje: "tajne haslo" },
+  { odpowiedz: new TypeError("Failed to fetch"), tekst: "Brak połączenia z serwerem.", zostaje: "tajne haslo" },
+])("po nieudanym logowaniu mówi: $tekst", async ({ odpowiedz, tekst, zostaje }) => {
+  if (odpowiedz instanceof Response) fetchMock.mockResolvedValue(odpowiedz);
+  else fetchMock.mockRejectedValue(odpowiedz);
+  pokaz("wygasla");
+
+  await wyslij();
+
+  expect((await screen.findByRole("alert")).textContent).toContain(tekst);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(nick().value.trim()).toBe("ola");
+  expect(haslo().value).toBe(zostaje);
+  expect(JSON.parse(fetchMock.mock.lastCall![1].body)).toEqual({ nick: "ola", haslo: "tajne haslo" });
+});
+
+it("w czasie czekania blokuje przycisk i pola", async () => {
+  let odpowiedz: (tresc: Response) => void;
+  fetchMock.mockReturnValue(new Promise<Response>((gotowe) => (odpowiedz = gotowe)));
+  pokaz();
+
+  await wyslij();
+
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Logowanie…" }).disabled).toBe(true);
+  expect([nick().readOnly, haslo().readOnly]).toEqual([true, true]);
+  await act(async () => odpowiedz(new Response(null, { status: 500 })));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zaloguj się" }).disabled).toBe(false);
+});

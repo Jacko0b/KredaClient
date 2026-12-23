@@ -273,12 +273,16 @@ img {
   inset: 72px 16px auto auto;
   width: min(360px, 100vw - 32px);
   max-width: none;
-  max-height: calc(100dvh - 88px);
-  overflow-y: auto;
+  overflow: hidden; // pasek przewijania .tresc nie wystaje poza zaokrąglone rogi
   color: $color-text;
   &::backdrop { background-color: rgba($color-text, 0.2); }
 
-  .tresc { padding: 16px; }
+  // Przewija się treść, a nie samo okno: naciśnięcie paska przewijania okna wyglądałoby jak kliknięcie tła.
+  .tresc {
+    max-height: calc(100dvh - 92px); // 72 px nad oknem, 16 px pod nim i jego ramka
+    padding: 16px;
+    overflow-y: auto;
+  }
   header {
     display: flex;
     justify-content: space-between;

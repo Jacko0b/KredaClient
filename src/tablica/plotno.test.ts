@@ -1,13 +1,20 @@
 /** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a przyjęte zmiany są na tablicy i nie wracają. */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { utworzPlotno } from "./plotno";
 import { kreskaZPunktow } from "./rodzaje/kreska";
 
 const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
+function atrapaPlotna() {
+  const funkcje = ["save", "restore", "setTransform", "beginPath", "moveTo", "lineTo", "stroke", "clearRect"] as const;
+  return Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
+}
+let ctx: ReturnType<typeof atrapaPlotna>;
+
 // jsdom nie rysuje, nie mierzy elementów i nie przechwytuje wskaźnika.
 beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
+  ctx = atrapaPlotna();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
   vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -53,6 +60,20 @@ it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
   wskaznik("pointerdown", 10, 20);
 
   expect(poZmianie).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+});
+
+it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, a poza ekranem wcale", () => {
+  const { kontener, plotno } = przygotuj();
+  const dodajKropke = (id: string, x: number) =>
+    plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow(id, STYL, [{ x, y: 0 }]) }]);
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+
+  dodajKropke("a", 0);
+  dodajKropke("b", 0);
+  dodajKropke("daleka", 90_000);
+
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  expect(ctx.clearRect).not.toHaveBeenCalled();
 });
 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {

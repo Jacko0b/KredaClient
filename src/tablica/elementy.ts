@@ -7,12 +7,20 @@ export type Zmiana =
   | { operacja: "dodaj" | "zmien"; element: ElementTablicy }
   | { operacja: "usun"; id: string };
 
+/** Co po zmianach trzeba narysować. */
+export interface DoNarysowania {
+  /** Elementy, których nie było. Leżą nad pozostałymi, więc wystarczy je dorysować. */
+  nowe: Set<ElementTablicy>;
+  /** Obszar, który trzeba narysować od nowa, bo coś się w nim zmieniło lub zniknęło. */
+  zmieniony: Obrys | null;
+}
+
 export class Elementy {
   // Map pamięta kolejność dodania, a podmiana elementu jej nie rusza: tak samo układa je serwer.
   private wpisy = new Map<string, { element: ElementTablicy; obrys: Obrys }>();
 
-  /** Zwraca obszar, który po zmianach wygląda inaczej, albo null, gdy nic się nie zmieniło. */
-  wykonaj(zmiany: Zmiana[]): Obrys | null {
+  wykonaj(zmiany: Zmiana[]): DoNarysowania {
+    const nowe = new Set<ElementTablicy>();
     const zmienione: Obrys[] = [];
     for (const zmiana of zmiany) {
       const id = zmiana.operacja === "usun" ? zmiana.id : zmiana.element.id;
@@ -24,10 +32,11 @@ export class Elementy {
         const { element } = zmiana;
         const obrys = rodzajElementu(element).obrys(element);
         this.wpisy.set(id, { element, obrys });
-        zmienione.push(obrys);
+        if (poprzedni) zmienione.push(obrys);
+        else nowe.add(element);
       }
     }
-    return zmienione.length > 0 ? zmienione.reduce(suma) : null;
+    return { nowe, zmieniony: zmienione.length > 0 ? zmienione.reduce(suma) : null };
   }
 
   wObszarze(obszar: Obrys): ElementTablicy[] {

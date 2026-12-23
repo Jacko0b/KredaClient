@@ -37,7 +37,12 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
   const przestanSluchac = sluchajWskaznika(kontener, widok, () => narzedzie);
 
   function przyjmij(zmiany: Zmiana[]) {
-    const zmieniony = elementy.wykonaj(zmiany);
+    const { nowe, zmieniony } = elementy.wykonaj(zmiany);
+    if (nowe.size > 0) {
+      warstwaGotowych.dorysuj((ctx, obszar) =>
+        narysuj(ctx, elementy.wObszarze(obszar).filter((element) => nowe.has(element))),
+      );
+    }
     if (zmieniony) warstwaGotowych.odswiez(zmieniony);
   }
 

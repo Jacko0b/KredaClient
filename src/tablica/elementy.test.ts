@@ -27,11 +27,23 @@ it("po przesunięciu elementu zmieniony obszar obejmuje stare i nowe miejsce", (
   const elementy = new Elementy();
   elementy.wykonaj([{ operacja: "dodaj", element: kropka("a", 0) }]);
 
-  const zmieniony = elementy.wykonaj([{ operacja: "zmien", element: kreska.przesun(kropka("a", 0), 100, 0) }]);
+  const { nowe, zmieniony } = elementy.wykonaj([{ operacja: "zmien", element: kreska.przesun(kropka("a", 0), 100, 0) }]);
 
+  expect(nowe.size).toBe(0);
   expect(zmieniony).toEqual({ x0: -10, y0: -10, x1: 110, y1: 10 });
 });
 
+it("nowy element wystarczy dorysować, a dodany ponownie trzeba odświeżyć", () => {
+  const elementy = new Elementy();
+  const element = kropka("a", 0);
+
+  expect(elementy.wykonaj([{ operacja: "dodaj", element }])).toEqual({ nowe: new Set([element]), zmieniony: null });
+  expect(elementy.wykonaj([{ operacja: "dodaj", element }])).toEqual({
+    nowe: new Set(),
+    zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 },
+  });
+});
+
 it("usunięcie nieznanego elementu niczego nie zmienia", () => {
-  expect(new Elementy().wykonaj([{ operacja: "usun", id: "a" }])).toBeNull();
+  expect(new Elementy().wykonaj([{ operacja: "usun", id: "a" }])).toEqual({ nowe: new Set(), zmieniony: null });
 });

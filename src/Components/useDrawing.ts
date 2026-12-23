@@ -1,3 +1,7 @@
+/**
+ * Rysowanie i gumka: rysuje ruchy myszy na canvasie, wysyła je przez SignalR i pokazuje ruchy oraz kursory innych osób.
+ * Tu jest też tło z kropkami.
+ */
 import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
 import { useEffect, useRef, useCallback, useMemo } from "react";
 import { throttle } from "lodash";

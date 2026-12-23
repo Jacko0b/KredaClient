@@ -1,3 +1,4 @@
+/** Przybliżanie kółkiem myszy w stronę kursora. Zwraca skalę i przesunięcie tablicy. */
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 

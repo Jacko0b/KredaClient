@@ -1,3 +1,4 @@
+/** Punkt startu klienta: łączy adresy stron z komponentami i uruchamia Reacta. */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import WelcomePage from "./Components/WelcomePage.tsx";

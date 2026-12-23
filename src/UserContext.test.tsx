@@ -1,3 +1,4 @@
+/** Testy loginu: zapis i odczyt z localStorage oraz błąd przy użyciu poza UserProvider. */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UserProvider, useUser } from "./UserContext";

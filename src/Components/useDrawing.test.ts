@@ -1,3 +1,4 @@
+/** Testy rysowania: ruchy idą do serwera tylko przy działającym połączeniu, a bez niego kreska powstaje lokalnie. */
 import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
 import { fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

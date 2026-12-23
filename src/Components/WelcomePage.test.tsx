@@ -1,3 +1,4 @@
+/** Testy strony powitalnej: odrzucanie pustego loginu, tworzenie tablicy i powrót na wskazaną tablicę. */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";

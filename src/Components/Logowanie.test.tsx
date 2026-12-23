@@ -59,6 +59,11 @@ it.each([
     tekst: "Za dużo prób. Spróbuj ponownie za 7 s.",
     zostaje: "tajne haslo",
   },
+  {
+    odpowiedz: new Response(null, { status: 429 }),
+    tekst: "Za dużo prób. Spróbuj ponownie później.",
+    zostaje: "tajne haslo",
+  },
   { odpowiedz: new Response(null, { status: 500 }), tekst: "Coś poszło nie tak.", zostaje: "tajne haslo" },
   { odpowiedz: new TypeError("Failed to fetch"), tekst: "Brak połączenia z serwerem.", zostaje: "tajne haslo" },
 ])("po nieudanym logowaniu mówi: $tekst", async ({ odpowiedz, tekst, zostaje }) => {

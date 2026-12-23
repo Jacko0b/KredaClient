@@ -14,7 +14,10 @@ function opisBledu(blad: unknown): string {
   if (!(blad instanceof Odmowa)) return "Brak połączenia z serwerem. Spróbuj ponownie.";
   const { status, headers } = blad.odpowiedz;
   if (status === 401) return "Nieprawidłowy nick lub hasło.";
-  if (status === 429) return `Za dużo prób. Spróbuj ponownie za ${headers.get("Retry-After")} s.`;
+  if (status === 429) {
+    const sekundy = headers.get("Retry-After");
+    return `Za dużo prób. Spróbuj ponownie ${sekundy ? `za ${sekundy} s` : "później"}.`;
+  }
   return "Coś poszło nie tak. Spróbuj ponownie.";
 }
 

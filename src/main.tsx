@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { MojeTablice } from "./Components/MojeTablice.tsx";
 import { Tablica } from "./Components/Tablica.tsx";
 import { TylkoZalogowani } from "./Components/TylkoZalogowani.tsx";
+import { Zaproszenie } from "./Components/Zaproszenie.tsx";
 import "./App.scss";
 
 const router = createBrowserRouter([
@@ -15,6 +16,7 @@ const router = createBrowserRouter([
       { path: "tablica/:id", element: <Tablica /> },
     ],
   },
+  { path: "zaproszenie", element: <Zaproszenie /> },
 ]);
 
 createRoot(document.getElementById("root")!).render(

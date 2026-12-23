@@ -4,10 +4,12 @@ import { drawDottedGrid, useDrawing} from "./useDrawing";
 import { Link } from "react-router-dom";
 import { useZoomPan } from "./useZoomPan";
 import { usePanning } from "./usePanning";
+import type { Rola } from "../polaczenie/tablice";
+import { Zapros } from "./Zapros";
 
 type ColorObjectType = {r:number, g:number, b:number, a:number};
 
-function Whiteboard({ nazwa }: { nazwa: string }) {
+function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -55,7 +57,10 @@ function Whiteboard({ nazwa }: { nazwa: string }) {
 
   return (
     <div id="Board">
-      <Header nazwa={nazwa} />
+      <div className="gorny-pasek">
+        <Header nazwa={nazwa} />
+        {rola === "wlasciciel" && <Zapros tablica={id} />}
+      </div>
       <canvas 
         ref={canvasRef}
         width={canvasSize.width}

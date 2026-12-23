@@ -2,8 +2,10 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { type Sesja, zaloguj } from "../polaczenie/sesja";
-import { Odmowa } from "../polaczenie/zapytanie";
+import { Odmowa, opisAwarii } from "../polaczenie/zapytanie";
 import { Komunikat } from "./Komunikat";
+import { Okienko } from "./Okienko";
+import { Pole } from "./Pole";
 
 function powodLogowania(sesja: Sesja, sciezka: string): string | null {
   if (sesja === "wygasla") return "Sesja wygasła. Zaloguj się ponownie.";
@@ -11,14 +13,14 @@ function powodLogowania(sesja: Sesja, sciezka: string): string | null {
 }
 
 function opisBledu(blad: unknown): string {
-  if (!(blad instanceof Odmowa)) return "Brak połączenia z serwerem. Spróbuj ponownie.";
+  if (!(blad instanceof Odmowa)) return opisAwarii(blad);
   const { status, headers } = blad.odpowiedz;
   if (status === 401) return "Nieprawidłowy nick lub hasło.";
   if (status === 429) {
     const sekundy = headers.get("Retry-After");
     return `Za dużo prób. Spróbuj ponownie ${sekundy ? `za ${sekundy} s` : "później"}.`;
   }
-  return "Coś poszło nie tak. Spróbuj ponownie.";
+  return opisAwarii(blad);
 }
 
 export function Logowanie({ sesja }: { sesja: Sesja }) {
@@ -55,30 +57,24 @@ export function Logowanie({ sesja }: { sesja: Sesja }) {
   };
 
   return (
-    <main className="srodek">
-      <div className="panel okienko logowanie">
-        <img src="/logo_1.svg" alt="" />
-        <h1>Kreda</h1>
-        {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
-        {!blad && !trwa && powod && <Komunikat rodzaj="informacja">{powod}</Komunikat>}
-        <form onSubmit={wyslij}>
-          <label htmlFor="nick">Nick</label>
-          <input
-            id="nick"
-            ref={poleNick}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus
-            readOnly={trwa}
-          />
-          <label htmlFor="haslo">Hasło</label>
-          <input id="haslo" ref={poleHaslo} type="password" autoComplete="current-password" readOnly={trwa} />
-          <button className="przycisk glowny" disabled={trwa}>
-            {trwa ? "Logowanie…" : "Zaloguj się"}
-          </button>
-        </form>
-      </div>
-    </main>
+    <Okienko logo naglowek="Kreda">
+      {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
+      {!blad && !trwa && powod && <Komunikat rodzaj="informacja">{powod}</Komunikat>}
+      <form onSubmit={wyslij}>
+        <Pole
+          etykieta="Nick"
+          ref={poleNick}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus
+          readOnly={trwa}
+        />
+        <Pole etykieta="Hasło" ref={poleHaslo} type="password" autoComplete="current-password" readOnly={trwa} />
+        <button className="przycisk glowny" disabled={trwa}>
+          {trwa ? "Logowanie…" : "Zaloguj się"}
+        </button>
+      </form>
+    </Okienko>
   );
 }

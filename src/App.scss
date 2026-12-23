@@ -88,6 +88,10 @@ img {
     background-color: $color-front;
     &:hover { background-color: color.adjust($color-front, $lightness: -5%); }
   }
+  &.niebezpieczny {
+    border-color: $color-error;
+    color: $color-error;
+  }
   &:disabled {
     opacity: 0.6;
     pointer-events: none;
@@ -109,50 +113,76 @@ img {
   }
 }
 
-// Wąski panel na środku ekranu: logowanie i odmowa wejścia na tablicę.
+.podpowiedz {
+  color: $color-text-soft;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+// Etykieta i pole do wpisywania lub wyboru, wspólne dla formularzy i okna „Zaproś”.
+@mixin etykieta {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+@mixin pole {
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid $color-field;
+  border-radius: 16px;
+  background-color: $color-bg;
+  color: $color-text;
+  font-size: 16px; // przy mniejszym iOS przybliża stronę po wejściu w pole
+}
+
+.tylko-dla-czytnika {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// Wąski panel na środku ekranu: logowanie, zaproszenie i odmowa wejścia na tablicę.
 .okienko {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
   max-width: 360px;
   padding: 32px 24px;
   text-align: center;
+  overflow-wrap: anywhere; // długi nick bez spacji
   h1 { @include naglowek-ekranu; }
-}
+  header img { width: 64px; }
 
-// —— logowanie ————————————————————————————————————————————————————————
-.logowanie {
-  img { width: 64px; }
-  h1 { margin-bottom: 24px; }
-  .komunikat { margin-bottom: 16px; }
   form {
     display: flex;
     flex-direction: column;
+    gap: 8px;
+    .przycisk { min-height: 48px; }
+    .tekstowy {
+      align-self: flex-start;
+      min-height: 44px;
+      padding: 0 4px;
+      border: none;
+      font-size: 14px;
+      text-decoration: underline;
+    }
   }
-  label {
-    margin-bottom: 4px;
-    font-size: 14px;
-    font-weight: 600;
+  .pole {
+    margin-bottom: 8px;
     text-align: left;
+    label { @include etykieta; }
+    input {
+      @include pole;
+      width: 100%;
+    }
+    .podpowiedz { margin-top: 4px; }
   }
-  input {
-    height: 48px;
-    margin-bottom: 16px;
-    padding: 0 16px;
-    border: 2px solid $color-field;
-    border-radius: 16px;
-    color: $color-text;
-    font-size: 16px; // przy mniejszym iOS przybliża stronę po wejściu w pole
-  }
-  .przycisk {
-    min-height: 48px;
-    margin-top: 8px;
-  }
-}
-
-// —— odmowa wejścia na tablicę ——————————————————————————————————————————
-.odmowa {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 // —— moje tablice ———————————————————————————————————————————————————————
@@ -237,25 +267,132 @@ img {
   }
 }
 
+// —— okno „Zaproś” ——————————————————————————————————————————————————————
+.okno-zaproszen {
+  position: fixed;
+  inset: 72px 16px auto auto;
+  width: min(360px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  color: $color-text;
+  &::backdrop { background-color: rgba($color-text, 0.2); }
+
+  .tresc { padding: 16px; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .zamknij {
+    width: 44px;
+    padding: 0;
+    border-radius: 22px;
+    font-size: 24px;
+  }
+  .komunikat { margin-bottom: 16px; }
+
+  label { @include etykieta; }
+  .nowy-link {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 4px;
+    select {
+      @include pole;
+      width: 88px;
+    }
+    .przycisk {
+      flex: 1;
+      min-height: 48px;
+    }
+  }
+  .gotowy-link {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 2px solid $color-border;
+    border-radius: 16px;
+    input {
+      @include pole;
+      width: 100%;
+    }
+  }
+
+  .stan-list { margin-top: 24px; }
+  h3 {
+    margin: 24px 0 4px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 4px 0;
+    list-style: none;
+    &:not(:last-child) { border-bottom: 2px solid $color-border; }
+    .przycisk {
+      flex-shrink: 0;
+      padding: 0 12px;
+    }
+  }
+  .opis {
+    flex: 1;
+    min-width: 0; // bez tego długi nick rozpycha wiersz, zamiast się skrócić
+    line-height: 20px;
+    > * {
+      @include jedna-linia;
+      display: block;
+    }
+    > :last-child {
+      color: $color-text-soft;
+      font-size: 14px;
+    }
+  }
+}
+
 // —— tablica ————————————————————————————————————————————————————————————
 #Board{
   position: relative;
   height: 100%;
   overflow: hidden; // przybliżona tablica wystaje poza okno
 
-  // —— Header ————————————————————————————————————————————————————————
-  #Header {
+  // —— górny pasek ——————————————————————————————————————————————————————
+  // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
+  .gorny-pasek {
     position: fixed;
     top: 16px;
     left: 16px;
-    max-width: min(320px, 100vw - 32px);
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 69;
+    pointer-events: none;
+    > * { pointer-events: auto; }
+  }
+  .zapros {
+    flex-shrink: 0;
+    height: 48px;
+  }
+
+  #Header {
+    min-width: 0; // bez tego długa nazwa wypycha „Zaproś” poza ekran, zamiast się skrócić
+    max-width: 320px;
     height: 48px;
     display: flex;
     align-items: center;
     padding-right: 16px;
     border: 2px solid $color-border;
     border-radius: 24px;
-    z-index: 69;
     background-color: $color-bg;
 
     a {

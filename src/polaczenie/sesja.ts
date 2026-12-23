@@ -1,5 +1,5 @@
 /**
- * Logowanie, wylogowanie i stan sesji. Klucz sesji jest w ciasteczku, którego strona nie widzi,
+ * Logowanie, założenie konta, wylogowanie i stan sesji. Klucz sesji jest w ciasteczku, którego strona nie widzi,
  * więc o tym, że sesji nie ma, dowiadujemy się tylko z odpowiedzi 401. Rozpoznaje ją to jedno miejsce.
  */
 import { useSyncExternalStore } from "react";
@@ -29,15 +29,22 @@ export async function zaloguj(nick: string, haslo: string): Promise<void> {
   zmienSesje("trwa");
 }
 
+/** Zakłada konto z zaproszenia, od razu loguje i zwraca identyfikator tablicy, na którą wpuściło. */
+export async function zalozKonto(nick: string, haslo: string, klucz: string): Promise<string> {
+  const odpowiedz = await zapytaj("POST", "/api/konta", { nick, haslo, klucz });
+  zmienSesje("trwa");
+  return odpowiedz.json();
+}
+
 export async function wyloguj(): Promise<void> {
   await zapytajJakoOsoba("DELETE", "/api/logowanie");
   zmienSesje("brak");
 }
 
 /** Żądanie, które wymaga zalogowania. */
-export async function zapytajJakoOsoba(metoda: string, sciezka: string): Promise<Response> {
+export async function zapytajJakoOsoba(metoda: string, sciezka: string, dane?: unknown): Promise<Response> {
   try {
-    const odpowiedz = await zapytaj(metoda, sciezka);
+    const odpowiedz = await zapytaj(metoda, sciezka, dane);
     if (sesja === "nieznana") zmienSesje("trwa");
     return odpowiedz;
   } catch (blad) {

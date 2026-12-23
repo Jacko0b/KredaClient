@@ -1,10 +1,14 @@
-// Wygląd całej aplikacji: kolory, strona powitalna (#container) i tablica z paskami narzędzi (#Board).
+// Wygląd całej aplikacji: kolory, elementy wspólne, logowanie, moje tablice i tablica z paskami narzędzi (#Board).
 @use "sass:color";
 
 // —— zmienne kolorystyczne ——————————————————————————————————————————————
 $color-bg:          #ffffff;
 $color-border:      #82828244;
-$color-front: #f76c00;
+$color-front:       #f76c00;
+$color-text:        #222222;  // także na pomarańczowym, bo biały jest na nim nieczytelny
+$color-text-soft:   #595959;
+$color-field:       #767676;  // ramka pola do wpisywania, przy której $color-border jest zbyt blady
+$color-error:       #b3261e;
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -17,6 +21,7 @@ html, body {
   width: 100%;
   height: 100%;
   font-family: sans-serif;
+  color: $color-text;
 }
 img {
   display: inline-block;
@@ -24,51 +29,251 @@ img {
   max-height: none;
   object-fit: contain;        
 }
+:focus-visible {
+  outline: 3px solid $color-text;
+  outline-offset: 2px;
+}
 // —— główny kontener —————————————————————————————————————————————————
 #root {
-  position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
 }
+
+// —— elementy wspólne dla ekranów ————————————————————————————————————————
+@mixin jedna-linia {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin naglowek-ekranu {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+// Treść na środku okna. Gdy się nie mieści, na przykład nad klawiaturą telefonu, strona się przewija.
+.srodek {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.panel {
+  background-color: $color-bg;
+  border: 2px solid $color-border;
+  border-radius: 24px;
+}
+
+.przycisk {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 2px solid $color-border;
+  border-radius: 24px;
+  background-color: $color-bg;
+  color: $color-text;
+  font: 600 16px sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover { background-color: color.adjust($color-bg, $lightness: -5%); }
+  &.glowny {
+    border: none;
+    background-color: $color-front;
+    &:hover { background-color: color.adjust($color-front, $lightness: -5%); }
+  }
+  &:disabled {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+}
+
+.komunikat {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid $color-border;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  &.blad {
+    border-color: $color-error;
+    color: $color-error;
+  }
+}
+
+// Wąski panel na środku ekranu: logowanie i odmowa wejścia na tablicę.
+.okienko {
+  width: 100%;
+  max-width: 360px;
+  padding: 32px 24px;
+  text-align: center;
+  h1 { @include naglowek-ekranu; }
+}
+
+// —— logowanie ————————————————————————————————————————————————————————
+.logowanie {
+  img { width: 64px; }
+  h1 { margin-bottom: 24px; }
+  .komunikat { margin-bottom: 16px; }
+  form {
+    display: flex;
+    flex-direction: column;
+  }
+  label {
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+  }
+  input {
+    height: 48px;
+    margin-bottom: 16px;
+    padding: 0 16px;
+    border: 2px solid $color-field;
+    border-radius: 16px;
+    color: $color-text;
+    font-size: 16px; // przy mniejszym iOS przybliża stronę po wejściu w pole
+  }
+  .przycisk {
+    min-height: 48px;
+    margin-top: 8px;
+  }
+}
+
+// —— odmowa wejścia na tablicę ——————————————————————————————————————————
+.odmowa {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// —— moje tablice ———————————————————————————————————————————————————————
+.moje-tablice {
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 64px;
+    padding: 0 16px;
+    border-bottom: 2px solid $color-border;
+    img { width: 32px; }
+    .kreda {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .nick {
+      @include jedna-linia;
+      max-width: 160px;
+      margin-left: auto;
+      color: $color-text-soft;
+      font-size: 14px;
+    }
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  h1 { @include naglowek-ekranu; }
+  .naglowek {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .komunikat { margin-bottom: 16px; }
+
+  .pusty {
+    padding: 32px 16px;
+    text-align: center;
+    p + p {
+      margin-top: 4px;
+      font-size: 14px;
+    }
+  }
+
+  li {
+    list-style: none;
+    &:not(:last-child) { border-bottom: 2px solid $color-border; }
+    // Tło i obrys fokusu skrajnych wierszy mają ten sam łuk co wnętrze ramki listy.
+    &:first-child a { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+    &:last-child a { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 64px;
+    padding: 8px 16px;
+    color: $color-text-soft;
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+    transition: background-color 0.15s;
+    &:hover { background-color: rgba($color-front, 0.08); }
+  }
+  .opis {
+    flex: 1;
+    min-width: 0; // bez tego długa nazwa rozpycha wiersz, zamiast się skrócić
+  }
+  .nazwa {
+    @include jedna-linia;
+    display: block;
+    color: $color-text;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+}
+
+// —— tablica ————————————————————————————————————————————————————————————
 #Board{
+  position: relative;
+  height: 100%;
+
   // —— Header ————————————————————————————————————————————————————————
   #Header {
     position: fixed;
-    top: 1rem;
-    right: 2rem;
-    height: 3rem;
-    width: 8rem;
+    top: 16px;
+    left: 16px;
+    max-width: min(320px, 100vw - 32px);
+    height: 48px;
     display: flex;
-    padding: 1rem 0;
-    justify-content: space-evenly;
     align-items: center;
+    padding-right: 16px;
     border: 2px solid $color-border;
-    border-radius: 1.5rem;    
+    border-radius: 24px;
     z-index: 69;
-    transition: transform 0.15s, box-shadow 0.15s;
     background-color: $color-bg;
 
-    > :not(:first-child) {
-      opacity: 0.6;
+    a {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 22px;
     }
-
-    img {
-      height: 1.8rem;
-      max-height: 3rem;
-      width: auto;
-      cursor: pointer;
-      &:hover {
-        transform: scale(1.1);
-        opacity: 1;
-      }
-    } 
-
-    &:hover {
-        transform: scale(1.1);
-    } 
+    img { width: 28px; }
+    h1 {
+      @include jedna-linia;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 24px;
+    }
   }
-  
 
   // —— Canvas ————————————————————————————————————————————————————————
   .plotno {
@@ -207,102 +412,4 @@ img {
       }
     }//#PencilBox
   }//#Footer
-}
-#container{ 
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-
-
-// biały panel z cieniem
-.box {
-  border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  width: 360px;
-  padding: 40px;
-  box-sizing: border-box;
-  text-align: center;
-}
-
-// logo + napis
-figure {
-  margin: 0 0 32px;
-  img {
-    width: 64px;
-    height: auto;
-  }
-  figcaption {
-    margin-top: 8px;
-    font-size: 24px;
-    font-weight: bold;
-    color: $color-front;
-  }
-}
-
-// formularz i odstępy między polami
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-// pole loginu
-input#login {
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: 16px;
-  border: 1px solid #ddd;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s;
-  &:focus {
-    border-color: $color-front;
-  }
-}
-
-// selektor kolorów
-.color-select {
-  position: relative;
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid #ddd;
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  // strzałka
-  &::after {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid #333;
-    border-bottom: 2px solid #333;
-    transform: rotate(45deg);
-    margin-left: 8px;
-  }
-}
-
-// przycisk submit
-button[type='submit'] {
-  margin-top: 24px;
-  padding: 12px 0;
-  width: 100%;
-  border: none;
-  border-radius: 16px;
-  background: $color-front;
-  color: #fff;
-  font-size: 14px;
-  font-weight: bold;
-  cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  transition: background 0.2s;
-  &:hover {
-    background: color.adjust($color-front,$lightness: -5%);
-  }
-}
 }

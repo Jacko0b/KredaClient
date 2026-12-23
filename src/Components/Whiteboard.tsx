@@ -1,42 +1,31 @@
-/** Ekran tablicy: miejsce na płótno i paski narzędzi. Samo rysowanie jest w src/tablica. */
+/** Ekran tablicy: miejsce na płótno, panel z nazwą i paski narzędzi. Samo rysowanie jest w src/tablica. */
 import { useRef, useEffect, useState } from "react";
-import { useUser } from "../UserContext";
-import { useParams } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
 import { KOLORY } from "./kolory";
 import { WyborKoloru } from "./WyborKoloru";
 
-function Whiteboard() {
+function Whiteboard({ nazwa }: { nazwa: string }) {
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
   const [styl, setStyl] = useState(KOLORY[0].styl);
-  const {username} = useUser();
-  const {whiteboardId} = useParams();
-  const navigate = useNavigate();
-
-  useEffect(() =>{
-    if(!username){
-      navigate(`/?returnId=${whiteboardId}`);
-    }
-  },[])
 
   useEffect(() => {
     const plotno = utworzPlotno(kontenerRef.current!);
     plotnoRef.current = plotno;
     return () => plotno.usun();
-  }, [whiteboardId]);
+  }, []);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);
-  }, [whiteboardId, narzedzie, styl]);
+  }, [narzedzie, styl]);
 
   return (
     <div id="Board">
-      <Header />
+      <Header nazwa={nazwa} />
       <div ref={kontenerRef} className={`plotno ${narzedzie}`} />
       <Footer
         wybrane={narzedzie}
@@ -55,11 +44,13 @@ type FooterProps = {
   wybierzStyl: (styl: Styl) => void;
 };
 
-function Header() {
+function Header({ nazwa }: { nazwa: string }) {
   return (
     <div id="Header">
-      <img src="/logo_1.svg" />
-      <img src="/person-lines-fill.svg" />
+      <Link to="/" aria-label="Moje tablice">
+        <img src="/logo_1.svg" alt="" />
+      </Link>
+      <h1>{nazwa}</h1>
     </div>
   );
 }

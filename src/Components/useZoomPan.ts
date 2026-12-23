@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-interface Size { width: number; height: number; }
 interface Offset { x: number; y: number; }
 
 interface ZoomPanOptions {

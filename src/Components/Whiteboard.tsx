@@ -27,7 +27,7 @@ function Whiteboard() {
     pickTool(toolId);
   };
 
-  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
+  const [canvasSize] = useState<{ width: number; height: number }>({
     width: window.innerWidth,
     height: window.innerHeight,
   });
@@ -38,8 +38,7 @@ function Whiteboard() {
     
     const { offset: panOffset } = usePanning({
       canvasRef,
-      enabled: pickedTool === "Hand",
-      scale
+      enabled: pickedTool === "Hand"
     });
 
     const transform = 

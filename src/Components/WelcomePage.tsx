@@ -31,12 +31,12 @@ function WelcomePage() {
         });
         if (!res.ok) throw new Error("Nie udało się utworzyć tablicy");
         
-        var id = await res.json();
+        const id = await res.json();
         console.log(id);
         navigate(`/whiteboards/${id}?username=${NAME}`);
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
-        alert(err.message || "Coś poszło nie tak przy tworzeniu tablicy.");
+        alert(err instanceof Error ? err.message : "Coś poszło nie tak przy tworzeniu tablicy.");
       }
    }
   };

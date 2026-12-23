@@ -5,13 +5,11 @@ interface Coord { x: number; y: number; }
 interface PanningOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   enabled: boolean;
-  scale: number;
 }
 
 export function usePanning({
   canvasRef,
   enabled,
-  scale,
 }: PanningOptions) {
   const [offset, setOffset] = useState<Coord>({ x: 0, y: 0 });
   const dragging = useRef(false);

@@ -32,7 +32,6 @@ function WelcomePage() {
         if (!res.ok) throw new Error("Nie udało się utworzyć tablicy");
         
         const id = await res.json();
-        console.log(id);
         navigate(`/whiteboards/${id}?username=${NAME}`);
       } catch (err) {
         console.error(err);
@@ -44,7 +43,7 @@ function WelcomePage() {
     <div id="container" className="welcome-page">
       <div className="box">
         <figure>
-          <img src="public/logo_1.svg" alt="logo" />
+          <img src="/logo_1.svg" alt="logo" />
           <figcaption>Kreda</figcaption>
         </figure>
         <form onSubmit={Submited}>

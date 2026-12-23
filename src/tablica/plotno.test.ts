@@ -31,8 +31,10 @@ function przygotuj() {
   kontener.setPointerCapture = vi.fn();
   const poZmianie = vi.fn();
   const plotno = utworzPlotno(kontener, poZmianie);
-  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) =>
-    kontener.dispatchEvent(new PointerEvent(typ, { clientX, clientY, pointerId, pointerType: "mouse" }));
+  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) => {
+    const opis = { clientX, clientY, pointerId, pointerType: "mouse" };
+    kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
+  };
   return { kontener, poZmianie, plotno, wskaznik };
 }
 
@@ -48,6 +50,24 @@ it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej
 
   expect(poZmianie.mock.calls).toEqual([
     [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]],
+  ]);
+});
+
+it("sam ruch, przed naciśnięciem i po puszczeniu, niczego nie rysuje", () => {
+  const { plotno, poZmianie, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointermove", 300, 300);
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 30, 20);
+  wskaznik("pointerup", 30, 20);
+  vi.mocked(requestAnimationFrame).mockClear();
+  wskaznik("pointermove", 400, 400);
+
+  expect(requestAnimationFrame).not.toHaveBeenCalled();
+  expect(poZmianie.mock.calls).toEqual([
+    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[200, 0]] }) }]],
   ]);
 });
 

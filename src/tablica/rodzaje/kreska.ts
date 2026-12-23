@@ -1,9 +1,11 @@
 /** Kreska: linia przez kolejne punkty, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
 import { najblizszaCzesc, odleglosc, pomiedzy, punktPomiedzy, type Punkt } from "../geometria";
+import { narysujZKryciem } from "../krycie";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
 const NAJCIENSZA_CZESC = 0.2; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
+const PORCJA = 10; // punktów w jednym fill(), którego czas rośnie dużo szybciej niż ich liczba
 
 export interface Styl {
   kolor: string;
@@ -62,11 +64,8 @@ export const kreska: Rodzaj<Kreska> = {
   narysuj(ctx, element) {
     const punkty = punktyKreski(element);
     const maNacisk = punkty.some(({ nacisk }) => nacisk !== undefined);
-    ctx.save();
-    ctx.globalAlpha = element.krycie / 100;
-    if (maNacisk) wypelnijLinie(ctx, element, punkty);
-    else pociagnijLinie(ctx, element, punkty);
-    ctx.restore();
+    const narysujLinie = maNacisk ? wypelnijLinie : pociagnijLinie;
+    narysujZKryciem(ctx, element.krycie, kreska.obrys(element), (ctx) => narysujLinie(ctx, element, punkty));
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {
@@ -115,13 +114,17 @@ function pociagnijLinie(ctx: CanvasRenderingContext2D, { kolor, grubosc }: Kresk
 }
 
 /**
- * Linia o zmiennej grubości: koło w każdym punkcie i czworokąt między sąsiednimi. Wszystko obiega się w tę samą stronę
- * i wypełnia jednym fill(), więc półprzezroczysta kreska nie ciemnieje tam, gdzie części na siebie zachodzą.
+ * Linia o zmiennej grubości: koło w każdym punkcie i czworokąt od poprzedniego, także z poprzedniej porcji.
+ * Wszystko obiega się w tę samą stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
  */
 function wypelnijLinie(ctx: CanvasRenderingContext2D, { kolor, grubosc }: Kreska, punkty: PunktKreski[]) {
   ctx.fillStyle = kolor;
   ctx.beginPath();
   punkty.forEach((punkt, i) => {
+    if (i > 0 && i % PORCJA === 0) {
+      ctx.fill();
+      ctx.beginPath();
+    }
     const promien = promienLinii(grubosc, punkt.nacisk);
     ctx.moveTo(punkt.x + promien, punkt.y);
     ctx.arc(punkt.x, punkt.y, promien, 0, 2 * Math.PI);

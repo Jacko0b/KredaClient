@@ -59,7 +59,9 @@ it("ołówek dzieli kreskę za długą dla protokołu na części, które się s
   narzedzie.przesunieto(zygzak.slice(1));
   narzedzie.puszczono();
 
-  const czesci = elementy.wObszarze(WSZEDZIE).map(punktyKreski);
+  const czesci = elementy
+    .wObszarze(WSZEDZIE)
+    .flatMap((element) => (element.rodzaj === "kreska" ? [punktyKreski(element)] : []));
   expect(czesci).toHaveLength(3);
   czesci.forEach((punkty) => expect(punkty.length).toBeLessThanOrEqual(NAJWIECEJ_PUNKTOW));
   expect(czesci[1][0]).toEqual(czesci[0].at(-1));

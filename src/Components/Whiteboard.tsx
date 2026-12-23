@@ -6,16 +6,8 @@ import { useNavigate } from "react-router-dom";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
-
-// Grubość w dziesiątych częściach jednostki, krycie w procentach.
-const KOLORY: { nazwa: string; styl: Styl }[] = [
-  { nazwa: "Czarny", styl: { kolor: "#000000", grubosc: 30, krycie: 100 } },
-  { nazwa: "Czerwony", styl: { kolor: "#ff0000", grubosc: 30, krycie: 100 } },
-  { nazwa: "Zielony", styl: { kolor: "#00ff00", grubosc: 30, krycie: 100 } },
-  { nazwa: "Niebieski", styl: { kolor: "#0000ff", grubosc: 30, krycie: 100 } },
-  { nazwa: "Pomarańczowy", styl: { kolor: "#ffa500", grubosc: 30, krycie: 100 } },
-  { nazwa: "Fioletowy półprzezroczysty", styl: { kolor: "#800080", grubosc: 60, krycie: 20 } },
-];
+import { KOLORY } from "./kolory";
+import { WyborKoloru } from "./WyborKoloru";
 
 function Whiteboard() {
   const kontenerRef = useRef<HTMLDivElement>(null);
@@ -83,8 +75,6 @@ const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] 
 ];
 
 function Footer({ wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl }: FooterProps) {
-  const [isPanelVisible, setPanelVisible] = useState(false);
-
   const zoom = [
     { id: "Plus", source: "/plus-lg.svg" },
     { id: "Minus", source: "/dash.svg" },
@@ -113,29 +103,9 @@ function Footer({ wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl }: FooterP
           );
           if (narzedzie !== "olowek") return przycisk;
           return (
-            <div
-              key={nazwa}
-              className="pencil-container"
-              onMouseEnter={() => setPanelVisible(true)}
-              onMouseLeave={() => setPanelVisible(false)}
-            >
+            <div key={nazwa} className="pencil-container">
               {przycisk}
-              {isPanelVisible && wybrane === "olowek" && (
-                <div id="Panel">
-                  <div id="Colors">
-                    {KOLORY.map(({ nazwa, styl }) => (
-                      <button
-                        key={nazwa}
-                        type="button"
-                        aria-label={nazwa}
-                        aria-pressed={styl === wybranyStyl}
-                        style={{ backgroundColor: `color-mix(in srgb, ${styl.kolor} ${styl.krycie}%, transparent)` }}
-                        onClick={() => wybierzStyl(styl)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
+              {wybrane === "olowek" && <WyborKoloru wybrany={wybranyStyl} wybierz={wybierzStyl} />}
             </div>
           );
         })}

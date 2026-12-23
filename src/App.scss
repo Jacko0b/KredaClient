@@ -160,6 +160,13 @@ img {
       .pencil-container{
         position: relative;
 
+        // Kolory widać pod myszą i przy chodzeniu klawiaturą. Samo kliknięcie nie zostawia ich otwartych nad tablicą.
+        // Ukrywa je przezroczystość, bo do elementu z display: none nie da się dojść klawiszem Tab.
+        &:not(:hover, :has(:focus-visible)) #Panel {
+          opacity: 0;
+          pointer-events: none;
+        }
+
         // okno wyboru kolorów
         #Panel {
           position: absolute;

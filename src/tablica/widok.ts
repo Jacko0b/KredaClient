@@ -3,6 +3,9 @@ import type { Obrys, Punkt } from "./geometria";
 
 const CZESCI_JEDNOSTKI = 10; // współrzędne tablicy są w dziesiątych częściach jednostki
 
+/** Procenty, po których chodzą przyciski. Skrajne są zarazem granicami przybliżenia. */
+const PROGI = [50, 75, 100, 125, 150, 200, 300, 400];
+
 export interface Widok {
   /** Punkt tablicy w lewym górnym rogu ekranu. */
   x: number;
@@ -16,12 +19,39 @@ export function dlugoscNaTablicy(widok: Widok, piksele: number): number {
   return (piksele * CZESCI_JEDNOSTKI) / widok.przyblizenie;
 }
 
-/** Zamienia punkt ekranu, liczony od rogu płótna w pikselach CSS, na punkt tablicy o całkowitych współrzędnych. */
-export function punktNaTablicy(widok: Widok, { x, y }: Punkt): Punkt {
-  return {
-    x: Math.round(widok.x + dlugoscNaTablicy(widok, x)),
-    y: Math.round(widok.y + dlugoscNaTablicy(widok, y)),
-  };
+/** Zamienia punkt ekranu, liczony od rogu płótna w pikselach CSS, na miejsce tablicy. */
+export function miejsceNaTablicy(widok: Widok, { x, y }: Punkt): Punkt {
+  return { x: widok.x + dlugoscNaTablicy(widok, x), y: widok.y + dlugoscNaTablicy(widok, y) };
+}
+
+/** To samo, ale o całkowitych współrzędnych, jakie mają elementy. */
+export function punktNaTablicy(widok: Widok, naEkranie: Punkt): Punkt {
+  const { x, y } = miejsceNaTablicy(widok, naEkranie);
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+/** Przybliżenie w procentach, takie jak je widzi użytkownik. */
+export function procent({ przyblizenie }: Widok): number {
+  return Math.round(przyblizenie * 100);
+}
+
+/** Najbliższy próg powyżej (`kierunek` 1) albo poniżej (-1) podanego procentu. Na granicy zakresu nie ma żadnego. */
+export function nastepnyProg(obecny: number, kierunek: 1 | -1): number | undefined {
+  return kierunek === 1 ? PROGI.find((prog) => prog > obecny) : PROGI.filter((prog) => prog < obecny).pop();
+}
+
+/**
+ * Zmienia przybliżenie, nie wychodząc poza zakres. Miejsce tablicy pod punktem ekranu zostaje pod nim. Zwraca false,
+ * gdy przybliżenie się nie zmieniło: widok zostaje wtedy nietknięty.
+ */
+export function przybliz(widok: Widok, przyblizenie: number, naEkranie: Punkt): boolean {
+  const wZakresie = Math.min(PROGI[PROGI.length - 1] / 100, Math.max(PROGI[0] / 100, przyblizenie));
+  if (wZakresie === widok.przyblizenie) return false;
+  const stale = miejsceNaTablicy(widok, naEkranie);
+  widok.przyblizenie = wZakresie;
+  widok.x = stale.x - dlugoscNaTablicy(widok, naEkranie.x);
+  widok.y = stale.y - dlugoscNaTablicy(widok, naEkranie.y);
+  return true;
 }
 
 /** Ile pikseli płótna przypada na dziesiątą część jednostki. Gęstość to piksele ekranu na piksel CSS. */

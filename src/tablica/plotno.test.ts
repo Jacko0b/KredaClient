@@ -30,7 +30,7 @@ function przygotuj() {
   const kontener = document.createElement("div");
   kontener.setPointerCapture = vi.fn();
   const poZmianie = vi.fn();
-  const plotno = utworzPlotno(kontener, poZmianie);
+  const plotno = utworzPlotno(kontener, { poZmianie });
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) => {
     const opis = { clientX, clientY, pointerId, pointerType: "mouse" };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
@@ -116,16 +116,21 @@ it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących 
     const opis = { clientX, clientY: 0, pointerId, pointerType: "touch", button: 0, buttons: 1 };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
   };
+  // Jak przeglądarka: po ruchach poszczególnych palców jedno zdarzenie o wszystkich.
+  const ruchPalcow = (...miejsca: [pointerId: number, clientX: number][]) => {
+    for (const [pointerId, clientX] of miejsca) palec("pointermove", pointerId, clientX);
+    kontener.dispatchEvent(new Event("touchmove"));
+  };
 
   palec("pointerdown", 1, 100);
   palec("pointermove", 1, 300);
   palec("pointerdown", 2, 500);
-  palec("pointermove", 1, 400); // środek przesuwa się z 400 na 450
+  ruchPalcow([1, 400], [2, 600]); // środek przesuwa się z 400 na 500, a rozstaw się nie zmienia
   palec("pointerup", 1, 400);
-  palec("pointerup", 2, 500);
+  palec("pointerup", 2, 600);
   expect(poZmianie).not.toHaveBeenCalled();
 
   palec("pointerdown", 3, 0);
   palec("pointerup", 3, 0);
-  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -500, y: 0 }) }]);
+  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -1000, y: 0 }) }]);
 });

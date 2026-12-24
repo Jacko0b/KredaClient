@@ -1,6 +1,7 @@
 /**
  * Warstwa: jedno płótno wielkości kontenera, w rozdzielczości ekranu. Rysuje się tylko na prośbę, a od nowa najwyżej
- * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło.
+ * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło, a po zmianie
+ * przybliżenia rysuje wszystko od nowa.
  */
 import { czescWspolna, suma, type Obrys } from "./geometria";
 import { obszarNaEkranie, obszarNaTablicy, przesuniecieObrazu, ustawWidok, type Widok } from "./widok";
@@ -13,8 +14,8 @@ const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infini
 export interface Warstwa {
   /** Prosi o narysowanie od nowa podanego obszaru tablicy, a bez niego całej warstwy, w najbliższej klatce. */
   odswiez(obszar?: Obrys): void;
-  /** Prosi o nadążenie za przesuniętym widokiem w najbliższej klatce. */
-  przesun(): void;
+  /** Prosi o nadążenie za zmienionym widokiem w najbliższej klatce. */
+  nadaz(): void;
   /**
    * Rysuje od razu nad tym, co już jest. Gdy ten sam obszar czeka na odświeżenie, niczego to nie psuje: odświeżenie
    * najpierw go wyczyści.
@@ -58,6 +59,11 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
   }
 
   function nadazZaWidokiem() {
+    if (widok.przyblizenie !== narysowany.przyblizenie) {
+      narysowany = { ...widok };
+      doOdswiezenia = WSZYSTKO; // rozciągnięty obraz byłby nieostry
+      return;
+    }
     const { dx, dy } = przesuniecieObrazu(narysowany, widok, devicePixelRatio);
     narysowany = { ...widok };
     if (dx === 0 && dy === 0) return;
@@ -87,7 +93,7 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
       doOdswiezenia = doOdswiezenia ? suma(doOdswiezenia, obszar) : obszar;
       popros();
     },
-    przesun: popros,
+    nadaz: popros,
     dorysuj(rysowanie) {
       rysujNaTablicy(rysowanie, calePlotno());
     },

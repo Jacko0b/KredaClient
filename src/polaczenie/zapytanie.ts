@@ -10,6 +10,17 @@ export class Odmowa extends Error {
   }
 }
 
+export function kodOdmowy(blad: unknown): number | null {
+  return blad instanceof Odmowa ? blad.odpowiedz.status : null;
+}
+
+/** Zdanie dla użytkownika o błędzie, którego ekran nie umie nazwać dokładniej. */
+export function opisAwarii(blad: unknown): string {
+  return blad instanceof Odmowa
+    ? "Coś poszło nie tak. Spróbuj ponownie."
+    : "Brak połączenia z serwerem. Spróbuj ponownie.";
+}
+
 /** Wysyła żądanie, z podanymi danymi jako JSON, i zwraca tylko udaną odpowiedź. */
 export async function zapytaj(metoda: string, sciezka: string, dane?: unknown): Promise<Response> {
   const tresc = dane === undefined

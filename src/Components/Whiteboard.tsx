@@ -1,13 +1,15 @@
 /** Ekran tablicy: miejsce na płótno, panel z nazwą i paski narzędzi. Samo rysowanie jest w src/tablica. */
 import { useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import type { Rola } from "../polaczenie/tablice";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
 import { KOLORY } from "./kolory";
 import { WyborKoloru } from "./WyborKoloru";
+import { Zapros } from "./Zapros";
 
-function Whiteboard({ nazwa }: { nazwa: string }) {
+function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola }) {
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
@@ -25,7 +27,10 @@ function Whiteboard({ nazwa }: { nazwa: string }) {
 
   return (
     <div id="Board">
-      <Header nazwa={nazwa} />
+      <div className="gorny-pasek">
+        <Header nazwa={nazwa} />
+        {rola === "wlasciciel" && <Zapros tablica={id} />}
+      </div>
       <div ref={kontenerRef} className={`plotno ${narzedzie}`} />
       <Footer
         wybrane={narzedzie}

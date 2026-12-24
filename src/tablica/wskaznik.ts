@@ -66,7 +66,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   /** O tym, co widać pod kursorem, decyduje App.scss. */
   function pokazKursor() {
     if (ruch?.narzedzie.przesuwaWidok) kontener.dataset.przesuwanie = "trwa";
-    else if (spacja || wybraneNarzedzie()?.przesuwaWidok) kontener.dataset.przesuwanie = "mozna";
+    else if (!ruch && (spacja || wybraneNarzedzie()?.przesuwaWidok)) kontener.dataset.przesuwanie = "mozna";
     else delete kontener.dataset.przesuwanie;
   }
 

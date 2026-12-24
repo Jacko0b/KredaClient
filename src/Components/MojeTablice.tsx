@@ -2,13 +2,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { wyloguj } from "../polaczenie/sesja";
-import { pobierzMojeTablice, type Rola, utworzTablice, type WpisListy } from "../polaczenie/tablice";
+import { pobierzMojeTablice, utworzTablice, type WpisListy } from "../polaczenie/tablice";
 import { usePobrane } from "../polaczenie/usePobrane";
 import { Komunikat } from "./Komunikat";
+import { GODZINA, NAZWY_ROL } from "./opisy";
 
-const NAZWY_ROL: Record<Rola, string> = { wlasciciel: "Właściciel", czlonek: "Członek" };
 const DZIEN = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric" });
-const GODZINA = new Intl.DateTimeFormat("pl-PL", { hour: "2-digit", minute: "2-digit" });
 
 export function MojeTablice() {
   const { pobrane, sprobujPonownie } = usePobrane(pobierzMojeTablice);

@@ -3,7 +3,8 @@ import { useCallback, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { pobierzTablice } from "../polaczenie/tablice";
 import { usePobrane } from "../polaczenie/usePobrane";
-import { Odmowa } from "../polaczenie/zapytanie";
+import { kodOdmowy } from "../polaczenie/zapytanie";
+import { Okienko } from "./Okienko";
 import Whiteboard from "./Whiteboard";
 
 export function Tablica() {
@@ -21,35 +22,29 @@ export function Tablica() {
   }, [nazwa]);
 
   if (pobrane.etap === "ladowanie") return <main className="srodek">Wczytywanie tablicy…</main>;
-  if (pobrane.etap === "gotowe") return <Whiteboard nazwa={pobrane.dane.nazwa} />;
+  if (pobrane.etap === "gotowe") return <Whiteboard id={id} {...pobrane.dane} />;
   return nieMaTablicy(pobrane.blad) ? <BrakTablicy /> : <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
 }
 
 /** Błędny identyfikator (400) wygląda dla użytkownika tak samo jak tablica, której nie ma. */
 function nieMaTablicy(blad: unknown): boolean {
-  return blad instanceof Odmowa && [400, 404].includes(blad.odpowiedz.status);
+  return [400, 404].includes(kodOdmowy(blad) ?? 0);
 }
 
 function BrakTablicy() {
   return (
-    <main className="srodek">
-      <div className="panel okienko odmowa">
-        <h1>Nie ma takiej tablicy</h1>
-        <p>Mogła zostać usunięta albo nie masz do niej dostępu.</p>
-        <Link className="przycisk glowny" to="/">Moje tablice</Link>
-      </div>
-    </main>
+    <Okienko naglowek="Nie ma takiej tablicy">
+      <p>Mogła zostać usunięta albo nie masz do niej dostępu.</p>
+      <Link className="przycisk glowny" to="/">Moje tablice</Link>
+    </Okienko>
   );
 }
 
 function NieudaneOtwarcie({ sprobujPonownie }: { sprobujPonownie: () => void }) {
   return (
-    <main className="srodek">
-      <div className="panel okienko odmowa">
-        <h1>Nie udało się otworzyć tablicy</h1>
-        <button className="przycisk glowny" onClick={sprobujPonownie}>Spróbuj ponownie</button>
-        <Link className="przycisk" to="/">Moje tablice</Link>
-      </div>
-    </main>
+    <Okienko naglowek="Nie udało się otworzyć tablicy">
+      <button className="przycisk glowny" onClick={sprobujPonownie}>Spróbuj ponownie</button>
+      <Link className="przycisk" to="/">Moje tablice</Link>
+    </Okienko>
   );
 }

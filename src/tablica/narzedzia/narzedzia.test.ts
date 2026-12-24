@@ -17,6 +17,7 @@ function przygotuj() {
     styl: STYL,
     dlugoscNaTablicy: (piksele: number) => piksele * 10,
     trafione: elementy.trafione.bind(elementy),
+    przesunWidok: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
     wykonaj(lista: Zmiana[]) {
       elementy.wykonaj(lista);

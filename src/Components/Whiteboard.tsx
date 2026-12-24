@@ -63,7 +63,7 @@ function Header({ nazwa }: { nazwa: string }) {
 // Przycisk bez narzędzia czeka na swoje zadanie i nie daje się wybrać.
 const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] = [
   { nazwa: "Zaznaczanie", ikona: "/cursor.svg" },
-  { nazwa: "Łapka", ikona: "/Hand.svg" },
+  { nazwa: "Łapka", ikona: "/Hand.svg", narzedzie: "lapka" },
   { nazwa: "Ołówek", ikona: "/pencil.svg", narzedzie: "olowek" },
   { nazwa: "Gumka", ikona: "/Rubber.svg", narzedzie: "gumka" },
   { nazwa: "Obraz", ikona: "/image.svg" },

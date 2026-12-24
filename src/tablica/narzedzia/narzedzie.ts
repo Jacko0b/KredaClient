@@ -8,6 +8,8 @@ import type { PunktKreski, Styl } from "../rodzaje/kreska";
 export type PunktWskaznika = PunktKreski;
 
 export interface Narzedzie {
+  /** Narzędzie przesuwa tablicę, zamiast ją zmieniać: dostaje jeden punkt na ruch i ma inny kursor. */
+  przesuwaWidok?: true;
   nacisnieto(punkt: PunktWskaznika): void;
   /** Dostaje wszystkie punkty od poprzedniego wywołania, bo przeglądarka zbiera je i oddaje raz na klatkę. */
   przesunieto(punkty: PunktWskaznika[]): void;
@@ -25,4 +27,6 @@ export interface Otoczenie {
    */
   pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
   wykonaj(zmiany: Zmiana[]): void;
+  /** Przesuwa widok o podany odcinek tablicy. */
+  przesunWidok(dx: number, dy: number): void;
 }

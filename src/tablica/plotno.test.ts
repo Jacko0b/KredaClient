@@ -108,3 +108,24 @@ it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
   expect(kontener.childElementCount).toBe(0);
   expect(poZmianie).not.toHaveBeenCalled();
 });
+
+it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących miejsc palców", () => {
+  const { kontener, plotno, poZmianie } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  const palec = (typ: string, pointerId: number, clientX: number) => {
+    const opis = { clientX, clientY: 0, pointerId, pointerType: "touch", button: 0, buttons: 1 };
+    kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
+  };
+
+  palec("pointerdown", 1, 100);
+  palec("pointermove", 1, 300);
+  palec("pointerdown", 2, 500);
+  palec("pointermove", 1, 400); // środek przesuwa się z 400 na 450
+  palec("pointerup", 1, 400);
+  palec("pointerup", 2, 500);
+  expect(poZmianie).not.toHaveBeenCalled();
+
+  palec("pointerdown", 3, 0);
+  palec("pointerup", 3, 0);
+  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -500, y: 0 }) }]);
+});

@@ -5,6 +5,7 @@
 $color-bg:          #ffffff;
 $color-border:      #82828244;
 $color-front:       #f76c00;
+$color-active:      #ffcc00;  // aktywne narzędzie
 $color-text:        #222222;  // także na pomarańczowym, bo biały jest na nim nieczytelny
 $color-text-soft:   #595959;
 $color-field:       #767676;  // ramka pola do wpisywania, przy której $color-border jest zbyt blady
@@ -33,6 +34,11 @@ img {
   outline: 3px solid $color-text;
   outline-offset: 2px;
 }
+// Na tablicy gest nie może przewinąć strony ani cofnąć w historii. Inne ekrany zachowują zwykłe gesty.
+html:has(#Board) {
+  overscroll-behavior: none;
+}
+
 // —— główny kontener —————————————————————————————————————————————————
 #root {
   width: 100%;
@@ -283,6 +289,9 @@ img {
     user-select: none;
 
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
+    // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
+    &[data-przesuwanie="mozna"] { cursor: grab; }
+    &[data-przesuwanie="trwa"] { cursor: grabbing; }
 
     canvas {
       position: absolute;
@@ -330,32 +339,34 @@ img {
       transform: translate(-50%, -50%);
       display: flex;
       align-items: center;
-      padding: 0.5rem;
+      padding: 0.125rem 0.5rem;
       margin: 0 auto;
       border: 2px solid $color-border;
       border-radius: 1.5rem;
       background-color: $color-bg;
       > button, .pencil-container > button {
-        margin: 0 0.5rem;
+        margin: 0;
+        padding: 0.5rem; // razem z ikoną daje pole dotyku większe niż 44 px
         border: none;
+        border-radius: 50%;
         background: none;
         cursor: pointer;
         opacity: 0.6;
-        transition: transform .2s, opacity .2s;
+        transition: opacity .2s;
 
         img {
           display: block;
           width: 1.8rem;
           height: 1.8rem;
+          transition: transform .2s;
         }
         &[aria-pressed="true"] {
-          transform: scale(1.2);
+          background-color: $color-active;
           opacity: 1;
         }
-        &:hover:enabled {
-          opacity: 1;
-          transform: scale(1.1);
-        }
+        &:hover:enabled { opacity: 1; }
+        &[aria-pressed="true"] img,
+        &:hover:enabled img { transform: scale(1.1); }
         &:disabled {
           opacity: 0.25;
           cursor: default;
@@ -375,7 +386,7 @@ img {
         // okno wyboru kolorów
         #Panel {
           position: absolute;
-          bottom: 2.15rem;               // podnieś panel nad dolny pasek
+          bottom: 2.65rem;               // podnieś panel nad dolny pasek
           left: 50%;
           transform: translateX(-50%);
           padding: 0.5rem;

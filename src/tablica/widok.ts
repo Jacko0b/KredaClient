@@ -31,8 +31,8 @@ function skalaPlotna(widok: Widok, gestosc: number): number {
 
 /** Zamienia prostokąt w pikselach płótna na obszar tablicy. */
 export function obszarNaTablicy(widok: Widok, gestosc: number, { x0, y0, x1, y1 }: Obrys): Obrys {
-  const skala = skalaPlotna(widok, gestosc);
-  return { x0: widok.x + x0 / skala, y0: widok.y + y0 / skala, x1: widok.x + x1 / skala, y1: widok.y + y1 / skala };
+  const { a, e, f } = ukladWidoku(widok, gestosc);
+  return { x0: (x0 - e) / a, y0: (y0 - f) / a, x1: (x1 - e) / a, y1: (y1 - f) / a };
 }
 
 /** Przeliczenie tablicy na piksele płótna w postaci, którą przyjmuje i oddaje płótno: skala `a` i przesunięcie `e`, `f`. */
@@ -40,7 +40,15 @@ type Uklad = Pick<DOMMatrix, "a" | "e" | "f">;
 
 function ukladWidoku(widok: Widok, gestosc: number): Uklad {
   const skala = skalaPlotna(widok, gestosc);
-  return { a: skala, e: -widok.x * skala, f: -widok.y * skala };
+  // Całe piksele, żeby przesunięty obraz pasował co do piksela do tego, co dorysuje się obok.
+  return { a: skala, e: Math.round(-widok.x * skala), f: Math.round(-widok.y * skala) };
+}
+
+/** O ile pikseli płótna trzeba przesunąć obraz narysowany dla widoku `z`, żeby pasował do widoku `na`. */
+export function przesuniecieObrazu(z: Widok, na: Widok, gestosc: number): { dx: number; dy: number } {
+  const stary = ukladWidoku(z, gestosc);
+  const nowy = ukladWidoku(na, gestosc);
+  return { dx: nowy.e - stary.e, dy: nowy.f - stary.f };
 }
 
 /** Najmniejszy prostokąt z całych pikseli płótna, który zakrywa obszar tablicy. */

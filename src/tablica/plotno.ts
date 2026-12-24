@@ -5,6 +5,7 @@
 import { Elementy, type Zmiana } from "./elementy";
 import type { Obrys } from "./geometria";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
+import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Styl } from "./rodzaje/kreska";
@@ -37,7 +38,26 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => warstwy.forEach((warstwa) => warstwa.dopasuj()));
-  const przestanSluchac = sluchajWskaznika(kontener, widok, () => narzedzie);
+  const wskaznik = sluchajWskaznika(kontener, widok, {
+    wybraneNarzedzie: () => narzedzie,
+    reka: lapka({ przesunWidok }),
+    przerwij: () => pokazNaZywo([]),
+    przesunWidok,
+  });
+
+  function przesunWidok(dx: number, dy: number) {
+    widok.x += dx;
+    widok.y += dy;
+    warstwaTla.przesun();
+    warstwaGotowych.przesun();
+    // Pustej warstwy nie przesuwamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
+    if (naZywo.length > 0) warstwaNaZywo.przesun();
+  }
+
+  function pokazNaZywo(elementyNaZywo: ElementTablicy[], zmieniony?: Obrys) {
+    naZywo = elementyNaZywo;
+    warstwaNaZywo.odswiez(zmieniony);
+  }
 
   function przyjmij(zmiany: Zmiana[]) {
     const { nowe, zmieniony } = elementy.wykonaj(zmiany);
@@ -55,19 +75,18 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
         styl,
         dlugoscNaTablicy: (piksele) => dlugoscNaTablicy(widok, piksele),
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
-        pokazNaZywo(noweNaZywo, zmieniony) {
-          naZywo = noweNaZywo;
-          warstwaNaZywo.odswiez(zmieniony);
-        },
+        pokazNaZywo,
+        przesunWidok,
         wykonaj(zmiany) {
           przyjmij(zmiany);
           poZmianie?.(zmiany);
         },
       });
+      wskaznik.pokazKursor();
     },
     przyjmij,
     usun() {
-      przestanSluchac();
+      wskaznik.usun();
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());
     },

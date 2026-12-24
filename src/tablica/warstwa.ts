@@ -1,16 +1,20 @@
 /**
  * Warstwa: jedno płótno wielkości kontenera, w rozdzielczości ekranu. Rysuje się tylko na prośbę, a od nowa najwyżej
- * raz na klatkę.
+ * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło.
  */
-import { suma, type Obrys } from "./geometria";
-import { obszarNaEkranie, obszarNaTablicy, ustawWidok, type Widok } from "./widok";
+import { czescWspolna, suma, type Obrys } from "./geometria";
+import { obszarNaEkranie, obszarNaTablicy, przesuniecieObrazu, ustawWidok, type Widok } from "./widok";
 
 /** Dostaje płótno ustawione na współrzędne tablicy i jej obszar, poza którym nic nie będzie widać. */
 type Rysowanie = (ctx: CanvasRenderingContext2D, obszar: Obrys) => void;
 
+const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+
 export interface Warstwa {
   /** Prosi o narysowanie od nowa podanego obszaru tablicy, a bez niego całej warstwy, w najbliższej klatce. */
   odswiez(obszar?: Obrys): void;
+  /** Prosi o nadążenie za przesuniętym widokiem w najbliższej klatce. */
+  przesun(): void;
   /**
    * Rysuje od razu nad tym, co już jest. Gdy ten sam obszar czeka na odświeżenie, niczego to nie psuje: odświeżenie
    * najpierw go wyczyści.
@@ -27,7 +31,9 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
   const ctx = plotno.getContext("2d")!;
   kontener.append(plotno);
   let klatka: number | null = null;
-  let doOdswiezenia: Obrys | null = null; // w pikselach płótna
+  let doOdswiezenia: Obrys | null = null; // na tablicy
+  // Widok, dla którego powstał obraz na płótnie. Do najbliższej klatki może być starszy niż `widok`.
+  let narysowany = { ...widok };
 
   function calePlotno(): Obrys {
     return { x0: 0, y0: 0, x1: plotno.width, y1: plotno.height };
@@ -35,8 +41,8 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
 
   function rysujNaTablicy(rysowanie: Rysowanie, piksele: Obrys) {
     ctx.save();
-    ustawWidok(ctx, widok, devicePixelRatio);
-    rysowanie(ctx, obszarNaTablicy(widok, devicePixelRatio, piksele));
+    ustawWidok(ctx, narysowany, devicePixelRatio);
+    rysowanie(ctx, obszarNaTablicy(narysowany, devicePixelRatio, piksele));
     ctx.restore();
   }
 
@@ -51,22 +57,44 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
     ctx.restore();
   }
 
+  function nadazZaWidokiem() {
+    const { dx, dy } = przesuniecieObrazu(narysowany, widok, devicePixelRatio);
+    narysowany = { ...widok };
+    if (dx === 0 && dy === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "copy"; // zastępuje obraz, zamiast nakładać go na siebie
+    ctx.drawImage(plotno, dx, dy);
+    ctx.restore();
+    const { width, height } = plotno;
+    if (dx !== 0) narysujOdNowa({ x0: dx > 0 ? 0 : width + dx, y0: 0, x1: dx > 0 ? dx : width, y1: height });
+    if (dy !== 0) narysujOdNowa({ x0: 0, y0: dy > 0 ? 0 : height + dy, x1: width, y1: dy > 0 ? dy : height });
+  }
+
+  function popros() {
+    klatka ??= requestAnimationFrame(() => {
+      nadazZaWidokiem();
+      if (doOdswiezenia) {
+        const piksele = obszarNaEkranie(narysowany, devicePixelRatio, doOdswiezenia);
+        narysujOdNowa(czescWspolna(piksele, calePlotno()));
+      }
+      klatka = null;
+      doOdswiezenia = null;
+    });
+  }
+
   return {
-    odswiez(obszar) {
-      const piksele = obszar ? obszarNaEkranie(widok, devicePixelRatio, obszar) : calePlotno();
-      doOdswiezenia = doOdswiezenia ? suma(doOdswiezenia, piksele) : piksele;
-      klatka ??= requestAnimationFrame(() => {
-        if (doOdswiezenia) narysujOdNowa(doOdswiezenia);
-        klatka = null;
-        doOdswiezenia = null;
-      });
+    odswiez(obszar = WSZYSTKO) {
+      doOdswiezenia = doOdswiezenia ? suma(doOdswiezenia, obszar) : obszar;
+      popros();
     },
+    przesun: popros,
     dorysuj(rysowanie) {
       rysujNaTablicy(rysowanie, calePlotno());
     },
     dopasuj() {
       plotno.width = Math.round(kontener.clientWidth * devicePixelRatio);
       plotno.height = Math.round(kontener.clientHeight * devicePixelRatio);
+      narysowany = { ...widok };
       narysujOdNowa(calePlotno()); // zmiana wymiarów czyści płótno, więc czekanie na klatkę dałoby mignięcie
     },
     usun() {

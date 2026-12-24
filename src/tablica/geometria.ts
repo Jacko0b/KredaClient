@@ -1,0 +1,56 @@
+/** Punkty, prostokąty i odległości na tablicy. Wszystkie współrzędne są w dziesiątych częściach jednostki. */
+
+export interface Punkt {
+  x: number;
+  y: number;
+}
+
+/** Najmniejszy prostokąt, w którym mieści się element. */
+export interface Obrys {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export function nachodza(a: Obrys, b: Obrys): boolean {
+  return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+}
+
+/** Najmniejszy prostokąt, który zawiera oba. */
+export function suma(a: Obrys, b: Obrys): Obrys {
+  return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+}
+
+/** Prostokąt, który należy do obu. Gdy na siebie nie zachodzą, ma ujemną szerokość lub wysokość. */
+export function czescWspolna(a: Obrys, b: Obrys): Obrys {
+  return { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
+}
+
+/** Kwadrat o środku w punkcie, sięgający od niego na podaną odległość w każdą stronę. */
+export function otoczenie({ x, y }: Punkt, odleglosc: number): Obrys {
+  return { x0: x - odleglosc, y0: y - odleglosc, x1: x + odleglosc, y1: y + odleglosc };
+}
+
+/** Jaką część drogi z `od` do `cel` (0–1) trzeba przejść, żeby być najbliżej punktu. */
+export function najblizszaCzesc(punkt: Punkt, od: Punkt, cel: Punkt): number {
+  const dx = cel.x - od.x;
+  const dy = cel.y - od.y;
+  const kwadratDlugosci = dx * dx + dy * dy;
+  if (kwadratDlugosci === 0) return 0;
+  const czesc = ((punkt.x - od.x) * dx + (punkt.y - od.y) * dy) / kwadratDlugosci;
+  return Math.min(1, Math.max(0, czesc));
+}
+
+/** Wartość w podanej części drogi (0–1) między dwiema liczbami. */
+export function pomiedzy(od: number, cel: number, czesc: number): number {
+  return od + (cel - od) * czesc;
+}
+
+export function punktPomiedzy(od: Punkt, cel: Punkt, czesc: number): Punkt {
+  return { x: pomiedzy(od.x, cel.x, czesc), y: pomiedzy(od.y, cel.y, czesc) };
+}
+
+export function odleglosc(a: Punkt, b: Punkt): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}

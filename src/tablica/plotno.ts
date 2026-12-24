@@ -3,7 +3,7 @@
  * ani serwera.
  */
 import { Elementy, type Zmiana } from "./elementy";
-import type { Obrys } from "./geometria";
+import type { Obrys, Punkt } from "./geometria";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
@@ -12,7 +12,7 @@ import type { Styl } from "./rodzaje/kreska";
 import { pilnujRozmiaru } from "./rozmiar";
 import { narysujKropki } from "./tlo";
 import { utworzWarstwe } from "./warstwa";
-import { dlugoscNaTablicy, type Widok } from "./widok";
+import { dlugoscNaTablicy, nastepnyProg, procent, przybliz, type Widok } from "./widok";
 import { sluchajWskaznika } from "./wskaznik";
 
 export interface Plotno {
@@ -20,11 +20,19 @@ export interface Plotno {
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Wejście: zmiany, które nie powstały na tym płótnie. */
   przyjmij(zmiany: Zmiana[]): void;
+  /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
+  przyblizKrokiem(kierunek: 1 | -1): void;
   usun(): void;
 }
 
-/** `poZmianie` to wyjście: dostaje zmiany zrobione na tym płótnie, już na nim widoczne. */
-export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[]) => void): Plotno {
+export interface Sluchacze {
+  /** Wyjście: zmiany zrobione na tym płótnie, już na nim widoczne. */
+  poZmianie?(zmiany: Zmiana[]): void;
+  /** Nowe przybliżenie w procentach. Na początku jest 100. */
+  poProcencie?(procent: number): void;
+}
+
+export function utworzPlotno(kontener: HTMLElement, { poZmianie, poProcencie }: Sluchacze = {}): Plotno {
   const widok: Widok = { x: 0, y: 0, przyblizenie: 1 };
   const elementy = new Elementy();
   let naZywo: ElementTablicy[] = [];
@@ -43,15 +51,27 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
     reka: lapka({ przesunWidok }),
     przerwij: () => pokazNaZywo([]),
     przesunWidok,
+    przyblizDo,
   });
 
   function przesunWidok(dx: number, dy: number) {
     widok.x += dx;
     widok.y += dy;
-    warstwaTla.przesun();
-    warstwaGotowych.przesun();
-    // Pustej warstwy nie przesuwamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
-    if (naZywo.length > 0) warstwaNaZywo.przesun();
+    nadazZaWidokiem();
+  }
+
+  function przyblizDo(przyblizenie: number, naEkranie: Punkt) {
+    const poprzedni = procent(widok);
+    if (!przybliz(widok, przyblizenie, naEkranie)) return;
+    nadazZaWidokiem();
+    if (procent(widok) !== poprzedni) poProcencie?.(procent(widok));
+  }
+
+  function nadazZaWidokiem() {
+    warstwaTla.nadaz();
+    warstwaGotowych.nadaz();
+    // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
+    if (naZywo.length > 0) warstwaNaZywo.nadaz();
   }
 
   function pokazNaZywo(elementyNaZywo: ElementTablicy[], zmieniony?: Obrys) {
@@ -85,6 +105,11 @@ export function utworzPlotno(kontener: HTMLElement, poZmianie?: (zmiany: Zmiana[
       wskaznik.pokazKursor();
     },
     przyjmij,
+    przyblizKrokiem(kierunek) {
+      const prog = nastepnyProg(procent(widok), kierunek);
+      if (prog === undefined || wskaznik.trwaRuch()) return;
+      przyblizDo(prog / 100, { x: kontener.clientWidth / 2, y: kontener.clientHeight / 2 });
+    },
     usun() {
       wskaznik.usun();
       przestanPilnowac();

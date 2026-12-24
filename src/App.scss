@@ -373,6 +373,7 @@ html:has(#Board) {
 #Board{
   position: relative;
   height: 100%;
+  touch-action: pan-x pan-y; // palce i szybkie stukanie w panele nie powiększają strony
 
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
@@ -448,29 +449,10 @@ html:has(#Board) {
     left: 0;
     right: 0;
     height: 3rem;
-    
     z-index: 69;
-    // lewa część: zoom
-    #Scale {
-      position: absolute;
-      left: 1rem;
-      top: 50%;
-      transform: translateY(-50%);
-      display: flex;
-      align-items: center;
-      padding: 0.5rem;
-      border: 2px solid $color-border;
-      border-radius: 1.5rem;
-      background-color: $color-bg;
-      img {
-        flex-shrink: 0;
-        width: 1.5rem;       // narzucamy stałą szerokość
-        height: 1.5rem;      // i wysokość
-        cursor: pointer;
-        &:first-child { margin-right: 0.5rem; }
-        &:hover { filter: brightness(0.8); }
-      }
-    }
+    // Obok paska narzędzi da się rysować.
+    pointer-events: none;
+    > * { pointer-events: auto; }
 
     // środkowa część: narzędzia
     #PencilBox {
@@ -564,4 +546,47 @@ html:has(#Board) {
       }
     }//#PencilBox
   }//#Footer
+
+  // —— przybliżanie ——————————————————————————————————————————————————
+  .przyblizanie {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 69;
+    display: flex;
+    align-items: center;
+
+    // Na wąskim ekranie obok paska narzędzi nie ma miejsca, więc panel stoi nad nim i nad wyborem kolorów.
+    @media (max-width: 639px) { bottom: 112px; }
+
+    button {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: 22px;
+      background: none;
+      cursor: pointer;
+      transition: background-color 0.15s;
+
+      &:hover:enabled { background-color: color.adjust($color-bg, $lightness: -5%); }
+      &:disabled {
+        opacity: 0.25;
+        cursor: default;
+      }
+    }
+    img {
+      width: 24px;
+      height: 24px;
+    }
+    span {
+      width: 52px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+  }
 }

@@ -1,6 +1,14 @@
 /** Testy widoku: przeliczanie ekranu na tablicę po przesunięciu i przybliżeniu. */
 import { expect, it } from "vitest";
-import { obszarNaEkranie, obszarNaTablicy, przesuniecieObrazu, punktNaTablicy } from "./widok";
+import {
+  miejsceNaTablicy,
+  nastepnyProg,
+  obszarNaEkranie,
+  obszarNaTablicy,
+  przesuniecieObrazu,
+  przybliz,
+  punktNaTablicy,
+} from "./widok";
 
 const widok = { x: 1000, y: -500, przyblizenie: 2 };
 
@@ -24,4 +32,27 @@ it("obraz przesuwa się o całe piksele, a drobne kroki nie gubią się i nie su
 
   expect(kroki.every(Number.isInteger)).toBe(true);
   expect(kroki.reduce((suma, dx) => suma + dx)).toBe(-30);
+});
+
+it("przybliżanie zostawia miejsce pod punktem ekranu i nie wychodzi poza zakres", () => {
+  const zmieniany = { ...widok };
+  const punkt = { x: 300, y: 100 };
+  const przed = miejsceNaTablicy(zmieniany, punkt);
+
+  expect(przybliz(zmieniany, 100, punkt)).toBe(true);
+  expect(zmieniany.przyblizenie).toBe(4);
+  expect(miejsceNaTablicy(zmieniany, punkt)).toEqual(przed);
+
+  const naGranicy = { ...zmieniany };
+  expect(przybliz(zmieniany, 5, { x: 7, y: 9 })).toBe(false);
+  expect(zmieniany).toEqual(naGranicy);
+
+  przybliz(zmieniany, 0.01, punkt);
+  expect(zmieniany.przyblizenie).toBe(0.5);
+});
+
+it("próg to najbliższy w wybraną stronę, a na granicy go nie ma", () => {
+  expect([nastepnyProg(137, 1), nastepnyProg(137, -1)]).toEqual([150, 125]);
+  expect([nastepnyProg(125, 1), nastepnyProg(125, -1)]).toEqual([150, 100]);
+  expect([nastepnyProg(400, 1), nastepnyProg(50, -1)]).toEqual([undefined, undefined]);
 });

@@ -6,17 +6,20 @@ import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
 import { KOLORY } from "./kolory";
+import { Przyblizanie } from "./Przyblizanie";
 import { WyborKoloru } from "./WyborKoloru";
 import { Zapros } from "./Zapros";
 
 function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola }) {
+  const tablicaRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
   const [styl, setStyl] = useState(KOLORY[0].styl);
+  const [procent, setProcent] = useState(100);
 
   useEffect(() => {
-    const plotno = utworzPlotno(kontenerRef.current!);
+    const plotno = utworzPlotno(kontenerRef.current!, { poProcencie: setProcent });
     plotnoRef.current = plotno;
     return () => plotno.usun();
   }, []);
@@ -25,8 +28,18 @@ function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
 
+  // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
+  useEffect(() => {
+    const zatrzymajPowiekszanie = (zdarzenie: WheelEvent) => {
+      if (zdarzenie.ctrlKey || zdarzenie.metaKey) zdarzenie.preventDefault();
+    };
+    const tablica = tablicaRef.current!;
+    tablica.addEventListener("wheel", zatrzymajPowiekszanie, { passive: false });
+    return () => tablica.removeEventListener("wheel", zatrzymajPowiekszanie);
+  }, []);
+
   return (
-    <div id="Board">
+    <div id="Board" ref={tablicaRef}>
       <div className="gorny-pasek">
         <Header nazwa={nazwa} />
         {rola === "wlasciciel" && <Zapros tablica={id} />}
@@ -38,6 +51,7 @@ function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola
         wybranyStyl={styl}
         wybierzStyl={setStyl}
         />
+      <Przyblizanie procent={procent} przybliz={(kierunek) => plotnoRef.current?.przyblizKrokiem(kierunek)} />
     </div>
   );
 }
@@ -71,18 +85,8 @@ const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] 
 ];
 
 function Footer({ wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl }: FooterProps) {
-  const zoom = [
-    { id: "Plus", source: "/plus-lg.svg" },
-    { id: "Minus", source: "/dash.svg" },
-  ];
-
   return (
     <div id="Footer">
-      <div id="Scale">
-        {zoom.map((sign) => (
-          <img key={sign.id} src={sign.source} alt={sign.id} />
-        ))}
-      </div>
       <div id="PencilBox">
         {PRZYCISKI.map(({ nazwa, ikona, narzedzie }) => {
           const przycisk = (

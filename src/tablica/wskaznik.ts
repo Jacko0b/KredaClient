@@ -1,13 +1,15 @@
 /**
- * Mysz, palec, pen i kółko: decyduje, czy ruch należy do wybranego narzędzia, czy przesuwa tablicę, i podaje
- * narzędziu punkty tablicy.
+ * Mysz, palec, pen i kółko: decyduje, czy ruch należy do wybranego narzędzia, czy przesuwa lub przybliża tablicę,
+ * i podaje narzędziu punkty tablicy.
  */
-import type { Punkt } from "./geometria";
+import { odleglosc, type Punkt } from "./geometria";
 import type { Narzedzie, PunktWskaznika } from "./narzedzia/narzedzie";
 import { pilnujSpacji } from "./spacja";
-import { dlugoscNaTablicy, punktNaTablicy, type Widok } from "./widok";
+import { dlugoscNaTablicy, miejsceNaTablicy, punktNaTablicy, type Widok } from "./widok";
 
 const SRODKOWY = 1; // `button` środkowego przycisku myszy
+// Ząbek kółka podaje dużo większe `deltaY` niż gładzik. Bez ograniczenia jeden przeskakiwałby cały zakres.
+const NAJWIEKSZY_SKOK_KOLKA = 20;
 
 export interface Sterowanie {
   wybraneNarzedzie(): Narzedzie | null;
@@ -16,6 +18,8 @@ export interface Sterowanie {
   /** Usuwa to, co przerwane narzędzie zdążyło pokazać na żywo. */
   przerwij(): void;
   przesunWidok(dx: number, dy: number): void;
+  /** Zmienia przybliżenie (w granicach zakresu) tak, że miejsce pod punktem płótna zostaje pod nim. */
+  przyblizDo(przyblizenie: number, naPlotnie: Punkt): void;
 }
 
 interface Ruch {
@@ -25,32 +29,41 @@ interface Ruch {
   palce: boolean;
   /** Wskaźniki biorące udział w ruchu i ich miejsca w oknie. Więcej niż jeden mogą mieć tylko palce. */
   wskazniki: Map<number, Punkt>;
+  /** Jak daleko od siebie były wskaźniki, gdy ręka ostatnio łapała lub przesuwała tablicę. */
+  rozstaw: number;
+}
+
+/** Przy przesuwaniu dwoma palcami tablica idzie za punktem między nimi. */
+function srodek(wskazniki: Map<number, Punkt>): Punkt {
+  const punkty = [...wskazniki.values()];
+  return {
+    x: punkty.reduce((suma, { x }) => suma + x, 0) / punkty.length,
+    y: punkty.reduce((suma, { y }) => suma + y, 0) / punkty.length,
+  };
+}
+
+/** Średnia odległość wskaźników od ich środka. Jeden wskaźnik daje zero. */
+function rozstaw(wskazniki: Map<number, Punkt>): number {
+  const srodkowy = srodek(wskazniki);
+  return [...wskazniki.values()].reduce((suma, punkt) => suma + odleglosc(punkt, srodkowy), 0) / wskazniki.size;
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, przesunWidok } = sterowanie;
+  const { wybraneNarzedzie, reka, przerwij, przesunWidok, przyblizDo } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
 
-  function miejsce({ x, y }: Punkt): Punkt {
+  function naPlotnie({ x, y }: Punkt): Punkt {
     const { left, top } = kontener.getBoundingClientRect();
-    return punktNaTablicy(widok, { x: x - left, y: y - top });
+    return { x: x - left, y: y - top };
   }
 
+  /** Punkt dla narzędzia, które zmienia tablicę. */
   function punkt(zdarzenie: PointerEvent): PunktWskaznika {
-    const naTablicy = miejsce({ x: zdarzenie.clientX, y: zdarzenie.clientY });
+    const naTablicy = punktNaTablicy(widok, naPlotnie({ x: zdarzenie.clientX, y: zdarzenie.clientY }));
     // Mysz i palec też podają jakiś nacisk, ale nic on nie znaczy.
     return zdarzenie.pointerType === "pen" ? { ...naTablicy, nacisk: Math.round(zdarzenie.pressure * 1000) } : naTablicy;
-  }
-
-  /** Przy przesuwaniu dwoma palcami tablica idzie za punktem między nimi. */
-  function srodek(wskazniki: Map<number, Punkt>): Punkt {
-    const punkty = [...wskazniki.values()];
-    return {
-      x: punkty.reduce((suma, { x }) => suma + x, 0) / punkty.length,
-      y: punkty.reduce((suma, { y }) => suma + y, 0) / punkty.length,
-    };
   }
 
   function zapamietaj({ wskazniki }: Ruch, { pointerId, clientX, clientY }: PointerEvent) {
@@ -61,6 +74,27 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function dolacz(trwajacy: Ruch, zdarzenie: PointerEvent) {
     zapamietaj(trwajacy, zdarzenie);
     kontener.setPointerCapture(zdarzenie.pointerId);
+  }
+
+  /** Miejsce tablicy między wskaźnikami, bez zaokrąglania: dla ręki, która przesuwa widok. */
+  function miejsceSrodka({ wskazniki }: Ruch): Punkt {
+    return miejsceNaTablicy(widok, naPlotnie(srodek(wskazniki)));
+  }
+
+  /** Narzędzie, które przesuwa widok, łapie tablicę między wskaźnikami. */
+  function zlap(trwajacy: Ruch) {
+    trwajacy.rozstaw = rozstaw(trwajacy.wskazniki);
+    trwajacy.narzedzie.nacisnieto(miejsceSrodka(trwajacy));
+  }
+
+  /** Rozsunięcie palców przybliża, a potem ręka przesuwa złapane miejsce z powrotem pod ich środek. */
+  function ciagnij(trwajacy: Ruch) {
+    const teraz = rozstaw(trwajacy.wskazniki);
+    if (trwajacy.rozstaw > 0 && teraz > 0) {
+      przyblizDo((widok.przyblizenie * teraz) / trwajacy.rozstaw, naPlotnie(srodek(trwajacy.wskazniki)));
+    }
+    trwajacy.rozstaw = teraz;
+    trwajacy.narzedzie.przesunieto([miejsceSrodka(trwajacy)]);
   }
 
   /** O tym, co widać pod kursorem, decyduje App.scss. */
@@ -83,9 +117,11 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
       przycisk: button === SRODKOWY ? 4 : 1,
       palce: zdarzenie.pointerType === "touch",
       wskazniki: new Map(),
+      rozstaw: 0,
     };
     dolacz(ruch, zdarzenie);
-    ruch.narzedzie.nacisnieto(punkt(zdarzenie));
+    if (ruch.narzedzie.przesuwaWidok) zlap(ruch);
+    else ruch.narzedzie.nacisnieto(punkt(zdarzenie));
     pokazKursor();
   }
 
@@ -96,26 +132,34 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
       przerwij();
       trwajacy.narzedzie = reka;
     }
-    reka.nacisnieto(miejsce(srodek(trwajacy.wskazniki)));
+    zlap(trwajacy);
     pokazKursor();
   }
 
   function przesunieto(zdarzenie: PointerEvent) {
     if (!ruch?.wskazniki.has(zdarzenie.pointerId)) return;
-    const { narzedzie, przycisk, wskazniki } = ruch;
+    const { narzedzie, przycisk, palce } = ruch;
     if (narzedzie.przesuwaWidok && !(zdarzenie.buttons & przycisk)) {
       zakoncz(); // puszczenie przycisku nie dotarło, np. wypadło poza oknem
       return;
     }
     zapamietaj(ruch, zdarzenie); // także przy rysowaniu: drugi palec liczy środek od miejsca, w którym jest pierwszy
-    if (narzedzie.przesuwaWidok) narzedzie.przesunieto([miejsce(srodek(wskazniki))]);
-    else narzedzie.przesunieto(zdarzenie.getCoalescedEvents().map(punkt));
+    if (!narzedzie.przesuwaWidok) narzedzie.przesunieto(zdarzenie.getCoalescedEvents().map(punkt));
+    else if (!palce) ciagnij(ruch);
+  }
+
+  /**
+   * Przeglądarka zgłasza każdy palec osobnym `pointermove`, a po nich wszystkie razem jednym `touchmove`. Dopiero wtedy
+   * odległość między palcami jest prawdziwa: z połowy ruchu przybliżenie dochodziłoby do granicy i już nie wracało.
+   */
+  function przesunietoPalce() {
+    if (ruch?.palce && ruch.narzedzie.przesuwaWidok) ciagnij(ruch);
   }
 
   function puszczono(zdarzenie: PointerEvent) {
     if (!ruch?.wskazniki.delete(zdarzenie.pointerId)) return;
     // Po dwóch palcach narzędziem jest już ręka, więc ten, który został, przesuwa dalej i nie rysuje.
-    if (ruch.wskazniki.size > 0) ruch.narzedzie.nacisnieto(miejsce(srodek(ruch.wskazniki)));
+    if (ruch.wskazniki.size > 0) zlap(ruch);
     else zakoncz();
   }
 
@@ -126,16 +170,23 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   }
 
   function przewinieto(zdarzenie: WheelEvent) {
-    if (zdarzenie.ctrlKey) return; // przybliżanie
-    zdarzenie.preventDefault(); // bez tego gest w bok cofa w historii przeglądarki
+    zdarzenie.preventDefault(); // bez tego gest w bok cofa w historii przeglądarki, a z Ctrl powiększa się strona
     if (ruch) return;
-    przesunWidok(dlugoscNaTablicy(widok, zdarzenie.deltaX), dlugoscNaTablicy(widok, zdarzenie.deltaY));
+    const { ctrlKey, metaKey, clientX, clientY, deltaX, deltaY } = zdarzenie;
+    // Rozsuwanie palców na gładziku przeglądarka zgłasza jako kółko z Ctrl.
+    if (ctrlKey || metaKey) {
+      const skok = Math.min(NAJWIEKSZY_SKOK_KOLKA, Math.max(-NAJWIEKSZY_SKOK_KOLKA, deltaY));
+      przyblizDo(widok.przyblizenie * Math.exp(-skok / 100), naPlotnie({ x: clientX, y: clientY }));
+    } else {
+      przesunWidok(dlugoscNaTablicy(widok, deltaX), dlugoscNaTablicy(widok, deltaY));
+    }
   }
 
   const sluchanie = new AbortController();
   const { signal } = sluchanie;
   kontener.addEventListener("pointerdown", nacisnieto, { signal });
   kontener.addEventListener("pointermove", przesunieto, { signal });
+  kontener.addEventListener("touchmove", przesunietoPalce, { signal, passive: true });
   kontener.addEventListener("pointerup", puszczono, { signal });
   kontener.addEventListener("pointercancel", puszczono, { signal }); // system przerwał ruch: to, co narysowane, zostaje
   kontener.addEventListener("lostpointercapture", puszczono, { signal });
@@ -151,6 +202,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   return {
     /** Do wywołania po zmianie wybranego narzędzia. */
     pokazKursor,
+    trwaRuch: () => ruch !== null,
     usun: () => sluchanie.abort(),
   };
 }

@@ -91,7 +91,7 @@ it("zapomina wybrane elementy z serwera, ale nie moje niepotwierdzone", () => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2, 500))]);
   elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("moja") }));
 
-  elementy.zapomnij(({ x0 }) => x0 < 100);
+  elementy.zapomnij(({ obrys }) => obrys.x0 < 100);
 
   expect(widoczne()).toEqual(["b", "moja"]);
 });

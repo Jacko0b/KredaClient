@@ -27,7 +27,8 @@ export interface DoNarysowania {
   zmieniony: Obrys | null;
 }
 
-interface Polozony {
+/** Element razem ze swoim miejscem. Nigdy się nie zmienia: nowy stan, nawet taki sam, to nowy obiekt. */
+export interface Polozony {
   element: ElementTablicy;
   obrys: Obrys;
   kolejnosc: number;
@@ -78,9 +79,15 @@ export class Elementy {
     }]));
   }
 
+  /** To, co ma serwer w obszarze. Moich niepotwierdzonych zmian tu nie widać. */
+  zSerwera(obszar: Obrys): Set<Polozony> {
+    const stany = [...this.wpisy.values()].flatMap(({ zSerwera }) => zSerwera ?? []);
+    return new Set(stany.filter(({ obrys }) => nachodza(obrys, obszar)));
+  }
+
   /** Usuwa z pamięci wybrane elementy z serwera. Moich niepotwierdzonych zmian nie rusza. */
-  zapomnij(ktore: (obrys: Obrys, id: string) => boolean) {
-    const wybrane = [...this.wpisy].filter(([id, { zSerwera }]) => zSerwera && ktore(zSerwera.obrys, id));
+  zapomnij(ktore: (stan: Polozony) => boolean) {
+    const wybrane = [...this.wpisy].filter(([, { zSerwera }]) => zSerwera && ktore(zSerwera));
     this.przyjmij(wybrane.map(([id]) => ({ operacja: "usun", id })));
   }
 

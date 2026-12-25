@@ -2,7 +2,7 @@
  * Które kawałki tablicy ma ta karta i w jakiej wersji. Po powrocie prosi dzięki temu tylko o różnice. Zasady wersji opisuje
  * PROTOKOL.md serwera w „Kolejności przy wejściu”.
  */
-import type { Elementy } from "../tablica/elementy";
+import type { Elementy, Polozony } from "../tablica/elementy";
 import { nachodza, type Obrys } from "../tablica/geometria";
 import { obrysKawalka, type NumerKawalka } from "../tablica/kawalki";
 import type { DoSerwera, PorcjaKawalka } from "./protokol";
@@ -20,6 +20,8 @@ interface Kawalek extends NumerKawalka {
   wczytuje: boolean;
   /** Prosiliśmy o całość, więc porcje sprzed tej z `odNowa` są spóźnioną odpowiedzią na poprzednią prośbę. */
   czekaNaCalosc: boolean;
+  /** Co było w kawałku, gdy zaczął przychodzić od nowa. Po ostatniej porcji zapomina to, o czym serwer nic już nie powiedział. */
+  sprzedCalosci: Set<Polozony>;
 }
 
 const klucz = ({ x, y }: NumerKawalka) => `${x},${y}`;
@@ -52,6 +54,7 @@ export class Kawalki {
       this.znane.delete(klucz(numer)); // wstawiony od nowa trafia na koniec, czyli do ostatnio oglądanych
       this.znane.set(klucz(numer), {
         x, y, wersja, obrys: obrysKawalka(numer), ogladany: true, wczytuje: true, czekaNaCalosc: wersja === 0,
+        sprzedCalosci: new Set(),
       });
       return { x, y, wersja };
     });
@@ -65,15 +68,19 @@ export class Kawalki {
     if (porcja.odNowa) {
       kawalek.czekaNaCalosc = false;
       kawalek.wersja = 0;
-      this.elementy.zapomnij((obrys) => nachodza(obrys, kawalek.obrys));
+      kawalek.wczytuje = true; // mogła już przyjść w całości spóźniona odpowiedź na poprzednią prośbę
+      // Nie zapominamy od razu: gdy wczytywanie się urwie, elementów wspólnych z sąsiednim kawałkiem nikt by już nie przysłał.
+      kawalek.sprzedCalosci = this.elementy.zSerwera(kawalek.obrys);
     }
     if (porcja.usuniete.length > 0) {
       const usuniete = new Set(porcja.usuniete);
       // Element, który przeszedł do innego kawałka i już tam przyszedł, nie leży w tym, więc zostaje.
-      this.elementy.zapomnij((obrys, id) => usuniete.has(id) && nachodza(obrys, kawalek.obrys));
+      this.elementy.zapomnij(({ element, obrys }) => usuniete.has(element.id) && nachodza(obrys, kawalek.obrys));
     }
     this.elementy.przyjmij(porcja.elementy.map((element) => ({ operacja: "dodaj", element })));
     if (!porcja.dalej) {
+      this.elementy.zapomnij((stan) => kawalek.sprzedCalosci.has(stan));
+      kawalek.sprzedCalosci.clear();
       kawalek.wersja = porcja.wersja;
       kawalek.wczytuje = false;
     }
@@ -99,6 +106,6 @@ export class Kawalki {
     }
     if (this.znane.size === przed) return;
     const zostaja = [...this.znane.values()];
-    this.elementy.zapomnij((obrys) => !zostaja.some((kawalek) => nachodza(obrys, kawalek.obrys)));
+    this.elementy.zapomnij(({ obrys }) => !zostaja.some((kawalek) => nachodza(obrys, kawalek.obrys)));
   }
 }

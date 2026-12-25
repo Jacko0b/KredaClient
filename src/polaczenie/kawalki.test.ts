@@ -1,6 +1,6 @@
 /** Testy wersji kawałków: o co prosić po powrocie i co usunąć, gdy przyjdą różnice albo cały kawałek. */
 import { beforeEach, expect, it } from "vitest";
-import { Elementy, type ElementZSerwera } from "../tablica/elementy";
+import { Elementy, type ElementZSerwera, type Lista } from "../tablica/elementy";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
 import { Kawalki } from "./kawalki";
 import type { PorcjaKawalka } from "./protokol";
@@ -84,6 +84,51 @@ it("gdy oba kawałki przychodzą od nowa, wspólny element zostaje tylko wtedy, 
   kawalki.przyjmij(calosc(B, 9, wspolne[1]));
 
   expect(widoczne()).toEqual(["obecny"]);
+});
+
+it("przerwane wczytywanie całego kawałka nie zabiera elementu wspólnego z wczytanym sąsiadem", () => {
+  const C = { x: 2, y: 0 };
+  popros(B, C);
+  kawalki.przyjmij(calosc(B, 5, element("wspolny", BOK - 100, BOK + 100)));
+  kawalki.przyjmij(calosc(C, 5));
+  popros(A, B, C);
+  kawalki.przyjmij({ ...calosc(A, 5, element("a", 100)), dalej: true });
+  expect(widoczne()).toEqual(["a", "wspolny"]);
+
+  expect(popros(B, C)).toMatchObject({ kawalki: [{ wersja: 5 }, { wersja: 5 }] });
+  kawalki.przyjmij(roznice(B, 5, {}));
+  kawalki.przyjmij(roznice(C, 5, {}));
+
+  expect(kawalki.wczytane()).toBe(true);
+  expect(widoczne()).toEqual(["wspolny"]);
+});
+
+it("po ostatniej porcji całego kawałka zostaje to, co przyszło w porcjach, w zmianie i w potwierdzeniu", () => {
+  popros(A);
+  kawalki.przyjmij(calosc(A, 5, element("wymazany", 100), element("w porcji", 200), element("zmieniony", 300), element("moj", 400)));
+  popros(A);
+  kawalki.przyjmij({ ...calosc(A, 9), dalej: true });
+  expect(widoczne()).toHaveLength(4);
+
+  const moja: Lista = { id: "lista", zmiany: [{ operacja: "zmien", element: element("moj", 450) }] };
+  elementy.wykonaj(moja);
+  elementy.zatwierdz(moja, { moj: 1 });
+  elementy.przyjmij([{ operacja: "zmien", element: element("zmieniony", 350) }]);
+  kawalki.przyjmij(roznice(A, 9, { elementy: [element("w porcji", 200)] }));
+
+  expect(widoczne()).toEqual(["moj", "w porcji", "zmieniony"]);
+});
+
+it("wersja nie rośnie, gdy po spóźnionej odpowiedzi kawałek zaczyna przychodzić jeszcze raz", () => {
+  popros(A);
+  popros(A);
+  kawalki.przyjmij(calosc(A, 5));
+  kawalki.przyjmij({ ...calosc(A, 6), dalej: true });
+
+  kawalki.podniesWersje(7);
+
+  expect(kawalki.wczytane()).toBe(false);
+  expect(popros(A)).toMatchObject({ kawalki: [{ wersja: 0 }] });
 });
 
 it("element, który przeszedł do sąsiedniego kawałka, zostaje bez względu na kolejność odpowiedzi", () => {

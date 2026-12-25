@@ -1,5 +1,6 @@
 /**
- * Połączenie WebSocket z jedną tablicą, które po zerwaniu samo wraca. Decyduje, kiedy łączyć się ponownie, a kiedy przestać.
+ * Połączenie WebSocket z jedną tablicą, które po zerwaniu samo wraca. Decyduje, kiedy uznać je za zerwane, kiedy łączyć się
+ * ponownie, a kiedy przestać.
  * Treści wiadomości nie zna, poza tą, po której wiadomo, że serwer wpuścił nas na tablicę.
  */
 import { KOD_ODMOWY, mojNick, type OdSerwera } from "./protokol";
@@ -28,6 +29,9 @@ export interface Lacze {
 const ODSTEPY = [500, 1000, 2000, 4000, 8000, 15000];
 const ODCHYLENIE = 0.2; // po restarcie serwera nie wracają dzięki temu wszyscy naraz
 
+/** Serwer odzywa się częściej (`puls`), ale na wolnym łączu duża porcja kawałka idzie długo i dopiero cała jest wiadomością. */
+const NAJDLUZSZA_CISZA = 30_000;
+
 /** `nick` to osoba, w której imieniu rozmawiamy. Każde nowe połączenie należy do tej, która jest akurat zalogowana. */
 export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomosci, poOdmowie }: SluchaczeLacza): Lacze {
   const adres = `${location.origin.replace(/^http/, "ws")}${adresTablicy(tablica)}/ws`;
@@ -37,6 +41,7 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
   let gniazdo: WebSocket | null = null;
   let nieudane = 0;
   let nastepnaProba: ReturnType<typeof setTimeout> | undefined;
+  let koniecCiszy: ReturnType<typeof setTimeout> | undefined;
 
   function zmienEtap(nowy: EtapLacza) {
     etap = nowy;
@@ -44,13 +49,14 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
   }
 
   function polacz() {
+    odlaczGniazdo();
     clearTimeout(nastepnaProba);
     const nowe = new WebSocket(adres);
-    const poprzednie = gniazdo;
     gniazdo = nowe;
-    poprzednie?.close();
+    pilnujCiszy();
     nowe.onmessage = ({ data }) => {
       if (gniazdo !== nowe) return;
+      pilnujCiszy();
       const wiadomosc: OdSerwera = JSON.parse(data);
       if (etap !== "polaczono" && wiadomosc.typ === "osoby") {
         if (mojNick(wiadomosc) !== nick) {
@@ -67,7 +73,36 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
     };
   }
 
+  function pilnujCiszy() {
+    clearTimeout(koniecCiszy);
+    koniecCiszy = setTimeout(uznajZaZerwane, NAJDLUZSZA_CISZA);
+  }
+
+  function odlaczGniazdo() {
+    clearTimeout(koniecCiszy);
+    const odlaczane = gniazdo;
+    gniazdo = null;
+    odlaczane?.close();
+  }
+
+  /** Nie czeka na `onclose`, bo bez sieci przeglądarka zgłasza je dopiero po jej powrocie. */
+  function uznajZaZerwane() {
+    odlaczGniazdo();
+    zmienEtap("ponawianie");
+    zaplanujProbe();
+  }
+
+  function poUtracieSieci() {
+    if (etap === "laczenie" || etap === "polaczono") uznajZaZerwane();
+  }
+
+  function zaplanujProbe() {
+    const odstep = ODSTEPY[Math.min(nieudane++, ODSTEPY.length - 1)];
+    nastepnaProba = setTimeout(polacz, odstep * (1 + ODCHYLENIE * (2 * Math.random() - 1)));
+  }
+
   async function poZamknieciu(zamkniete: WebSocket, kod: number) {
+    clearTimeout(koniecCiszy);
     const bylPolaczony = etap === "polaczono";
     zmienEtap("ponawianie");
     // Przeglądarka nie mówi, dlaczego połączenie się nie otworzyło, więc trzeba zapytać o samą tablicę.
@@ -83,8 +118,7 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
         return;
       }
     }
-    const odstep = ODSTEPY[Math.min(nieudane++, ODSTEPY.length - 1)];
-    nastepnaProba = setTimeout(polacz, odstep * (1 + ODCHYLENIE * (2 * Math.random() - 1)));
+    zaplanujProbe();
   }
 
   function odmow(powod: PowodOdmowy) {
@@ -100,11 +134,10 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
   function zamknij() {
     sluchanie.abort();
     clearTimeout(nastepnaProba);
-    const ostatnie = gniazdo;
-    gniazdo = null;
-    ostatnie?.close();
+    odlaczGniazdo();
   }
 
+  window.addEventListener("offline", poUtracieSieci, { signal: sluchanie.signal });
   window.addEventListener("online", sprobujOdRazu, { signal: sluchanie.signal });
   document.addEventListener("visibilitychange", () => !document.hidden && sprobujOdRazu(), { signal: sluchanie.signal });
   polacz();
@@ -124,7 +157,7 @@ export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomo
 /** Kod odpowiedzi serwera na pytanie o tablicę albo null, gdy nie odpowiada. */
 async function sprawdzDostep(tablica: string): Promise<number | null> {
   try {
-    await pobierzTablice(tablica);
+    await pobierzTablice(tablica, AbortSignal.timeout(NAJDLUZSZA_CISZA));
     return 200;
   } catch (blad) {
     return kodOdmowy(blad);

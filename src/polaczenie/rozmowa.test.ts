@@ -1,4 +1,4 @@
-/** Testy rozmowy z serwerem na atrapie WebSocketu: potwierdzenia, powrót po zerwaniu, odmowa i zamknięcie. */
+/** Testy rozmowy z serwerem na atrapie WebSocketu: potwierdzenia, wykrycie zerwania i powrót, odmowa i zamknięcie. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Elementy } from "../tablica/elementy";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
@@ -221,8 +221,86 @@ it("próbuje coraz rzadziej, a po powrocie sieci od razu", async () => {
   const przed = AtrapaGniazda.otwarte.length;
   window.dispatchEvent(new Event("online"));
   expect(AtrapaGniazda.otwarte).toHaveLength(przed + 1);
-  await minelo(60_000);
+  await minelo(29_000); // po 30 sekundach bez odpowiedzi skończyłaby się sama próba
   expect(AtrapaGniazda.otwarte, "bez drugiej próby z dawnego odliczania").toHaveLength(przed + 1);
+});
+
+const utrataSieci = () => window.dispatchEvent(new Event("offline"));
+
+it.each([
+  { sygnal: "po zdarzeniu offline", utrac: async () => utrataSieci() },
+  { sygnal: "po 30 sekundach ciszy", utrac: () => minelo(30_000) },
+])("$sygnal łączy się ponownie bez czekania na zamknięcie gniazda, a jego spóźnione zdarzenia pomija", async ({ utrac }) => {
+  const { stan, dodaj, widoczne } = zacznij();
+  gniazdo().wpusc();
+  const porzucone = gniazdo();
+
+  await utrac();
+  expect(stan()).toMatchObject({ etap: "ponawianie", osoby: [] });
+  expect(porzucone.close).toHaveBeenCalled();
+  dodaj("bez polaczenia");
+
+  porzucone.wpusc();
+  porzucone.onclose!({ code: 1005 });
+  utrataSieci();
+  expect(stan()).toMatchObject({ etap: "ponawianie", osoby: [] });
+  await minelo(499);
+  expect(AtrapaGniazda.otwarte).toHaveLength(1);
+  await minelo(1);
+  expect(AtrapaGniazda.otwarte).toHaveLength(2);
+  await minelo(20_000);
+  expect(AtrapaGniazda.otwarte, "jedna próba, a nie kilka").toHaveLength(2);
+  expect(fetchMock, "serwer nie odmówił, więc nie ma o co pytać").not.toHaveBeenCalled();
+
+  gniazdo().wpusc();
+  await minelo(100);
+  expect(stan()).toMatchObject({ etap: "polaczono" });
+  expect(gniazdo().listy()).toHaveLength(1);
+  expect(widoczne()).toEqual(["bez polaczenia"]);
+});
+
+it("puls utrzymuje połączenie, a karta na niego nie odpowiada", async () => {
+  const { stan } = zacznij();
+  gniazdo().wpusc();
+  await minelo(100);
+  const przed = gniazdo().wyslane.length;
+
+  for (let i = 0; i < 12; i++) {
+    await minelo(10_000);
+    gniazdo().odbierz({ typ: "puls" });
+  }
+
+  expect(stan()).toMatchObject({ etap: "polaczono" });
+  expect(AtrapaGniazda.otwarte).toHaveLength(1);
+  expect(gniazdo().wyslane).toHaveLength(przed);
+});
+
+it("próba, na którą nikt nie odpowiada, kończy się po 30 sekundach i ustępuje następnej", async () => {
+  const { stan } = zacznij();
+  await minelo(29_999);
+  expect(stan()).toBeUndefined();
+  await minelo(1);
+  expect(stan()).toMatchObject({ etap: "ponawianie" });
+  await minelo(500 + 30_000 + 1000);
+  expect(AtrapaGniazda.otwarte).toHaveLength(3);
+});
+
+it("pytanie o dostęp, na które nikt nie odpowiada, nie zatrzymuje prób", async () => {
+  const limit = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  fetchMock.mockImplementation(
+    (_: string, { signal }: RequestInit) =>
+      new Promise((_, odrzuc) => signal!.addEventListener("abort", () => odrzuc(signal!.reason))),
+  );
+  zacznij();
+  gniazdo().onclose!({ code: 1006 });
+  await minelo(20_000);
+  expect(AtrapaGniazda.otwarte).toHaveLength(1);
+
+  expect(timeout).toHaveBeenCalledWith(30_000);
+  limit.abort();
+  await minelo(500);
+  expect(AtrapaGniazda.otwarte).toHaveLength(2);
 });
 
 it.each([
@@ -277,6 +355,7 @@ it("gdy serwer zabronił wracać, a dostęp jest, czeka na przycisk", async () =
   gniazdo().wpusc();
 
   gniazdo().onclose!({ code: 1008 });
+  utrataSieci();
   await minelo(60_000);
   expect(stan()).toMatchObject({ etap: "rozlaczono" });
   expect(AtrapaGniazda.otwarte).toHaveLength(1);

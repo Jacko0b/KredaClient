@@ -21,12 +21,17 @@ export function opisAwarii(blad: unknown): string {
     : "Brak połączenia z serwerem. Spróbuj ponownie.";
 }
 
-/** Wysyła żądanie, z podanymi danymi jako JSON, i zwraca tylko udaną odpowiedź. */
-export async function zapytaj(metoda: string, sciezka: string, dane?: unknown): Promise<Response> {
+/** Wysyła żądanie, z podanymi danymi jako JSON, i zwraca tylko udaną odpowiedź. Koniec `sygnal` przerywa żądanie. */
+export async function zapytaj(
+  metoda: string,
+  sciezka: string,
+  dane?: unknown,
+  sygnal?: AbortSignal,
+): Promise<Response> {
   const tresc = dane === undefined
     ? {}
     : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(dane) };
-  const odpowiedz = await fetch(sciezka, { method: metoda, ...tresc });
+  const odpowiedz = await fetch(sciezka, { method: metoda, signal: sygnal, ...tresc });
   if (!odpowiedz.ok) throw new Odmowa(odpowiedz);
   return odpowiedz;
 }

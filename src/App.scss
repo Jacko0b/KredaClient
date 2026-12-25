@@ -13,8 +13,10 @@ $color-error:       #b3261e;
 
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
-// Okno dość szerokie, żeby panel rysowania stał w jednym rzędzie z nagłówkiem. W węższym leży pod nim.
-$panel-obok:        "(min-width: 1024px)";
+// Okno dość szerokie, żeby obok poziomego paska zmieścił się panel przybliżania. W węższym stoi nad paskiem.
+$przyblizanie-obok: "(min-width: 640px)";
+// Okno z pionowym paskiem dość szerokie, żeby panel rysowania stał w jednym rzędzie z nagłówkiem.
+$panel-obok:        "#{$pasek-pionowy} and (min-width: 1024px)";
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -598,16 +600,29 @@ html:has(#Board) {
   }
 
   // —— panel rysowania ——————————————————————————————————————————————
+  // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
   .panel-rysowania {
     @include na-srodku-w-poziomie;
-    top: 72px;
+    bottom: 140px; // nad przybliżaniem, które stoi nad paskiem
     width: 266px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
     flex-direction: column;
     gap: 4px;
     padding: 6px;
 
-    @media #{$panel-obok} { top: 16px; }
+    @media #{$przyblizanie-obok} { bottom: 84px; }
+    // Z prawej strony pionowego paska, pod nagłówkiem.
+    @media #{$pasek-pionowy} {
+      top: 72px;
+      right: auto;
+      bottom: auto;
+      left: 84px;
+    }
+    @media #{$panel-obok} {
+      top: 16px;
+      right: 0;
+      left: 0;
+    }
   }
   .rzad, .szerokosci, .kolory {
     display: flex;
@@ -655,8 +670,7 @@ html:has(#Board) {
     display: flex;
     align-items: center;
 
-    // Na wąskim ekranie obok poziomego paska nie ma miejsca, więc panel stoi nad nim.
-    @media (min-width: 640px), #{$pasek-pionowy} { bottom: 16px; }
+    @media #{$przyblizanie-obok}, #{$pasek-pionowy} { bottom: 16px; }
 
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki panelu
     span {

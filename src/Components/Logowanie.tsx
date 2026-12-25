@@ -1,6 +1,7 @@
 /** Ekran logowania. Nie ma własnego adresu: zastępuje ekran, który wymaga sesji, i znika po zalogowaniu. */
 import { type FormEvent, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useAutorNiewyslanych } from "../polaczenie/niewyslane";
 import { type Sesja, zaloguj } from "../polaczenie/sesja";
 import { Odmowa, opisAwarii } from "../polaczenie/zapytanie";
 import { Komunikat } from "./Komunikat";
@@ -23,6 +24,18 @@ function opisBledu(blad: unknown): string {
   return opisAwarii(blad);
 }
 
+/** Zostaje na ekranie przez całe logowanie, także obok błędu. */
+function NiewyslaneZmiany({ sesja, autor }: { sesja: Sesja; autor: string }) {
+  return (
+    <Komunikat rodzaj="informacja">
+      <strong>{sesja === "wygasla" && "Sesja wygasła. "}Masz niewysłane zmiany.</strong>
+      <br />
+      Zaloguj się jako <strong>{autor}</strong>, a wyślą się same. Przepadną, gdy zaloguje się ktoś inny albo zamkniesz lub
+      odświeżysz tę kartę.
+    </Komunikat>
+  );
+}
+
 interface LogowanieProps {
   sesja: Sesja;
   /** Powrót do zakładania konta. Podaje go tylko ekran, z którego da się je założyć. */
@@ -36,6 +49,9 @@ export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
   const poleNick = useRef<HTMLInputElement>(null);
   const poleHaslo = useRef<HTMLInputElement>(null);
   const powod = powodLogowania(sesja, pathname);
+  const autor = useAutorNiewyslanych();
+  // Zmiany mogą wysłać się, gdy ten ekran jest otwarty. Wpisany nick i fokus mają wtedy zostać na miejscu.
+  const [autorNaStart] = useState(autor);
 
   const wyslij = async (zdarzenie: FormEvent) => {
     zdarzenie.preventDefault();
@@ -64,8 +80,9 @@ export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
 
   return (
     <Okienko logo naglowek="Kreda">
+      {autor && <NiewyslaneZmiany sesja={sesja} autor={autor} />}
       {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
-      {!blad && !trwa && powod && <Komunikat rodzaj="informacja">{powod}</Komunikat>}
+      {!autor && !blad && !trwa && powod && <Komunikat rodzaj="informacja">{powod}</Komunikat>}
       <form onSubmit={wyslij}>
         <Pole
           etykieta="Nick"
@@ -73,10 +90,18 @@ export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          autoFocus
+          defaultValue={autorNaStart ?? ""}
+          autoFocus={!autorNaStart}
           readOnly={trwa}
         />
-        <Pole etykieta="Hasło" ref={poleHaslo} type="password" autoComplete="current-password" readOnly={trwa} />
+        <Pole
+          etykieta="Hasło"
+          ref={poleHaslo}
+          type="password"
+          autoComplete="current-password"
+          autoFocus={!!autorNaStart}
+          readOnly={trwa}
+        />
         <button className="przycisk glowny" disabled={trwa}>
           {trwa ? "Logowanie…" : "Zaloguj się"}
         </button>

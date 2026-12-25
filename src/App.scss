@@ -278,6 +278,23 @@ html:has(#Board) {
   }
 }
 
+// Okna nad ekranem: „Zaproś” i wiadomość o przepadłych zmianach.
+dialog {
+  width: min(360px, 100vw - 32px);
+  max-width: none;
+  margin: auto;
+  color: $color-text;
+
+  &::backdrop { background-color: rgba($color-text, 0.2); }
+
+  h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .okienko { line-height: 24px; }
+}
+
 // —— moje tablice ———————————————————————————————————————————————————————
 .moje-tablice {
   header {
@@ -364,11 +381,7 @@ html:has(#Board) {
 .okno-zaproszen {
   position: fixed;
   inset: 72px 16px auto auto;
-  width: min(360px, 100vw - 32px);
-  max-width: none;
   overflow: hidden; // pasek przewijania .tresc nie wystaje poza zaokrąglone rogi
-  color: $color-text;
-  &::backdrop { background-color: rgba($color-text, 0.2); }
 
   // Przewija się treść, a nie samo okno: naciśnięcie paska przewijania okna wyglądałoby jak kliknięcie tła.
   .tresc {
@@ -381,10 +394,6 @@ html:has(#Board) {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
-  }
-  h2 {
-    font-size: 18px;
-    line-height: 24px;
   }
   .zamknij {
     width: 44px;

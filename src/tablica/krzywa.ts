@@ -2,7 +2,11 @@
  * Gładka linia prowadzona przez punkty kreski: krzywa przez środki odcinków. Jedyna definicja jej kształtu,
  * z której korzysta rysowanie, trafianie i upraszczanie. Regułę opisuje też PROTOKOL.md serwera.
  */
-import { pomiedzy, type Punkt } from "./geometria";
+import { nachodza, pomiedzy, WSZYSTKO, type Obrys, type Punkt } from "./geometria";
+
+// Od tylu odcinków łuki nie dzielą się dalej, więc ostatni podział daje ich najwyżej dwa razy tyle. Własna długa kreska jest
+// wtedy podzielona do ułamka piksela, a cudza może mieć tysiące ogromnych łuków przechodzących przez ekran.
+const WYSTARCZY_ODCINKOW = 10_000;
 
 /** `promien` to połowa grubości linii w tym punkcie. */
 export interface PunktLinii extends Punkt {
@@ -30,22 +34,48 @@ export function luki(punkty: PunktLinii[]): Luk[] {
   }));
 }
 
-/** Kolejne punkty łuku po `od`. Łamana przez nie odchodzi od łuku, także grubością, najwyżej o `dokladnosc`. */
-export function punktyLuku({ od, sterujacy, cel }: Luk, dokladnosc: number): PunktLinii[] {
-  const wygiecie = Math.max(
-    Math.hypot(od.x - 2 * sterujacy.x + cel.x, od.y - 2 * sterujacy.y + cel.y),
-    Math.abs(od.promien - 2 * sterujacy.promien + cel.promien),
-  );
-  const ile = Math.max(1, Math.ceil(Math.sqrt(wygiecie / (4 * dokladnosc))));
-  return Array.from({ length: ile }, (_, i) => {
-    const czesc = (i + 1) / ile;
-    return naOdcinku(naOdcinku(od, sterujacy, czesc), naOdcinku(sterujacy, cel, czesc), czesc);
-  });
+/**
+ * Dzieli łuki na części tak proste, że odcinek od `od` do `cel` odchodzi od części, także grubością, najwyżej
+ * o `dokladnosc`. Pomija części, których linia nie sięga `obszar`, więc praca zależy od tego, co w nim leży, a nie od
+ * długości łuków.
+ */
+export function podzielNaOdcinki(luki: Luk[], dokladnosc: number, obszar: Obrys = WSZYSTKO): Luk[] {
+  const wObszarze = (luk: Luk) => nachodza(obrysLuku(luk), obszar);
+  const zaKrzywy = (luk: Luk) => odejscieOdOdcinka(luk) > dokladnosc;
+
+  let czesci = luki.filter(wObszarze);
+  while (czesci.length < WYSTARCZY_ODCINKOW && czesci.some(zaKrzywy)) {
+    czesci = czesci.flatMap((luk) => (zaKrzywy(luk) ? polowy(luk).filter(wObszarze) : [luk]));
+  }
+  return czesci;
 }
 
-/** Cała krzywa zamieniona na łamaną o podanej dokładności. */
-export function lamana(punkty: PunktLinii[], dokladnosc: number): PunktLinii[] {
-  return [punkty[0], ...luki(punkty).flatMap((luk) => punktyLuku(luk, dokladnosc))];
+/** Prostokąt trzech punktów powiększony o promień: linia wzdłuż łuku nigdzie poza niego nie wychodzi. */
+function obrysLuku({ od, sterujacy, cel }: Luk): Obrys {
+  const promien = Math.max(od.promien, sterujacy.promien, cel.promien);
+  return {
+    x0: Math.min(od.x, sterujacy.x, cel.x) - promien,
+    y0: Math.min(od.y, sterujacy.y, cel.y) - promien,
+    x1: Math.max(od.x, sterujacy.x, cel.x) + promien,
+    y1: Math.max(od.y, sterujacy.y, cel.y) + promien,
+  };
+}
+
+/** Połowa łuku odchodzi od swojego odcinka cztery razy mniej niż cały łuk. */
+function odejscieOdOdcinka({ od, sterujacy, cel }: Luk): number {
+  const polozenie = Math.hypot(od.x - 2 * sterujacy.x + cel.x, od.y - 2 * sterujacy.y + cel.y);
+  const promien = Math.abs(od.promien - 2 * sterujacy.promien + cel.promien);
+  return Math.max(polozenie, promien) / 4;
+}
+
+function polowy({ od, sterujacy, cel }: Luk): [Luk, Luk] {
+  const przed = naOdcinku(od, sterujacy, 0.5);
+  const po = naOdcinku(sterujacy, cel, 0.5);
+  const srodek = naOdcinku(przed, po, 0.5);
+  return [
+    { od, sterujacy: przed, cel: srodek },
+    { od: srodek, sterujacy: po, cel },
+  ];
 }
 
 export function naOdcinku(od: PunktLinii, cel: PunktLinii, czesc: number): PunktLinii {

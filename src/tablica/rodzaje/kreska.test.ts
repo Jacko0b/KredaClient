@@ -1,6 +1,9 @@
-/** Testy kreski: zapis punktów z naciskiem, obrys, trafianie i przesuwanie. */
-import { describe, expect, it } from "vitest";
+/** Testy kreski: zapis punktów z naciskiem, obrys, trafianie, przesuwanie i praca przy skrajnych współrzędnych. */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { najblizszaCzesc } from "../geometria";
 import { kreska, kreskaZPunktow, promienLinii, punktyKreski } from "./kreska";
+
+vi.mock("../geometria", { spy: true }); // działa jak zwykle, a testy liczą wywołania
 
 const STYL = { kolor: "#000000", grubosc: 40, krycie: 100 };
 
@@ -65,4 +68,48 @@ it("przesuwa całą kreskę i nie rusza pierwotnej", () => {
 
   expect(punktyKreski(przesunieta)).toEqual([{ x: 100, y: -50 }, { x: 110, y: -30 }]);
   expect(element.x).toBe(0);
+});
+
+describe("kreska z największą liczbą punktów i skrajnymi współrzędnymi", () => {
+  const DALEKO = 1_000_000_000;
+  const EKRAN = { x0: -20_000, y0: -12_000, x1: 20_000, y1: 12_000 };
+  // Przy 5000 łuków to najwyżej cztery odcinki na łuk. Bez granicy byłoby ich kilkadziesiąt tysięcy.
+  const NAJWIECEJ_ODCINKOW = 20_000;
+
+  const naroznik = (i: number) => ({ x: i % 2 ? DALEKO : -DALEKO, y: i % 4 < 2 ? DALEKO : -DALEKO });
+  const KSZTALTY: [string, (i: number) => { x: number; y: number }][] = [
+    ["po narożnikach", naroznik],
+    // Każdy łuk ma wierzchołek na ekranie, a jego końce leżą daleko poza nim.
+    ["z wierzchołkami na ekranie", (i) => ({ x: (i % 4) * 500 + (i % 2 ? DALEKO : -DALEKO), y: i % 2 ? 0 : (i % 7) * 1000 })],
+    ["od środka ekranu", (i) => (i % 2 ? naroznik((i - 1) / 2) : { x: i, y: -i })],
+    // Bez skrajnych współrzędnych, ale z największą liczbą odcinków: wszystkie łuki leżą w całości na ekranie.
+    ["po całym ekranie", (i) => ({ x: Math.round(20_000 * Math.sin(i * 2.1)), y: Math.round(12_000 * Math.cos(i * 1.7)) })],
+  ];
+  const przypadki = KSZTALTY.flatMap(([ksztalt, miejsce]) =>
+    [undefined, 700].map((nacisk) => {
+      const punkty = Array.from({ length: 5000 }, (_, i) => ({ ...miejsce(i), nacisk }));
+      return { ksztalt, nacisk, element: kreskaZPunktow("a", STYL, punkty) };
+    }),
+  );
+
+  beforeEach(() => void vi.mocked(najblizszaCzesc).mockClear());
+
+  it.each(przypadki)("rysuje się z ograniczonej liczby odcinków: $ksztalt, nacisk $nacisk", ({ element }) => {
+    const ctx = {
+      ...{ beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(), stroke: vi.fn() },
+      ...{ arc: vi.fn(), quadraticCurveTo: vi.fn(), getTransform: () => ({ a: 0.05 }) },
+    };
+
+    kreska.narysuj(ctx as never, element, EKRAN);
+
+    const odcinki = ctx.arc.mock.calls.length + ctx.quadraticCurveTo.mock.calls.length;
+    expect(odcinki).toBeGreaterThan(0);
+    expect(odcinki).toBeLessThanOrEqual(NAJWIECEJ_ODCINKOW);
+  });
+
+  it.each(przypadki)("trafianie sprawdza ograniczoną liczbę odcinków: $ksztalt, nacisk $nacisk", ({ element }) => {
+    for (const punkt of [{ x: 0, y: 0 }, { x: 3000, y: 5000 }]) kreska.trafiony(element, punkt, 200);
+
+    expect(vi.mocked(najblizszaCzesc).mock.calls.length).toBeLessThanOrEqual(2 * NAJWIECEJ_ODCINKOW);
+  });
 });

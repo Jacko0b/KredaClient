@@ -3,7 +3,7 @@
  * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło, a po zmianie
  * przybliżenia rysuje wszystko od nowa.
  */
-import { czescWspolna, suma, type Obrys } from "./geometria";
+import { czescWspolna, suma, WSZYSTKO, type Obrys } from "./geometria";
 import {
   obszarNaEkranie,
   obszarNaTablicy,
@@ -19,8 +19,6 @@ import {
  * ustawienie w pełnej dokładności, której płótno nie zachowuje.
  */
 type Rysowanie = (ctx: CanvasRenderingContext2D, obszar: Obrys, uklad: Uklad) => void;
-
-const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 
 export interface Warstwa {
   /** Prosi o narysowanie od nowa podanego obszaru tablicy, a bez niego całej warstwy, w najbliższej klatce. */

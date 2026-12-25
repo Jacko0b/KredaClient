@@ -3,7 +3,7 @@
  * i Peuckera), a potem dokłada tam, gdzie krzywa z wybranych odchodzi od krzywej ze wszystkich.
  */
 import { najblizszaCzesc, odleglosc, type Punkt } from "./geometria";
-import { luki, naOdcinku, punktyLuku, type PunktLinii } from "./krzywa";
+import { luki, naOdcinku, podzielNaOdcinki, type Luk, type PunktLinii } from "./krzywa";
 
 // Czas i głębokość rekurencji rosną z liczbą punktów, więc długa linia upraszcza się blokami. Końce bloków zostają.
 const BLOK = 1000;
@@ -48,7 +48,7 @@ function wybierzDlaLamanej(linia: PunktLinii[], tolerancja: number): number[] {
 /** Dzieli na pół odstępy między wybranymi punktami, dopóki krzywa z wybranych nie przylega do krzywej ze wszystkich. */
 function dopasujKrzywa(linia: PunktLinii[], zostaja: number[], tolerancja: number): number[] {
   const dokladnosc = tolerancja / 4;
-  const wzor = luki(linia).map((luk) => punktyLuku(luk, dokladnosc));
+  const wzor = luki(linia).map((luk) => podzielNaOdcinki([luk], dokladnosc));
   for (;;) {
     const doPodzialu = zleOdstepy(wzor, linia, zostaja, tolerancja, dokladnosc);
     const gestsze = zostaja.flatMap((numer, i) => {
@@ -65,13 +65,13 @@ function dopasujKrzywa(linia: PunktLinii[], zostaja: number[], tolerancja: numbe
  * `i + 1`. Łuk `i` wzoru steruje punktem `i + 1` linii.
  */
 function zleOdstepy(
-  wzor: PunktLinii[][],
+  wzor: Luk[][],
   linia: PunktLinii[],
   zostaja: number[],
   tolerancja: number,
   dokladnosc: number,
 ): Set<number> {
-  const uproszczone = luki(zostaja.map((i) => linia[i])).map((luk) => [luk.od, ...punktyLuku(luk, dokladnosc)]);
+  const uproszczone = luki(zostaja.map((i) => linia[i])).map((luk) => podzielNaOdcinki([luk], dokladnosc));
   const zle = new Set<number>();
   let wybrany = 0; // ostatni wybrany punkt nie dalej niż punkt sterujący łukiem wzoru
   for (let punkt = 1; punkt < linia.length - 1; punkt++) {
@@ -79,14 +79,14 @@ function zleOdstepy(
     // Obok pominiętego punktu biegną łuki obu sąsiednich wybranych, a obok wybranego tylko jego własny.
     const sterujace = zostaja[wybrany] === punkt ? [wybrany] : [wybrany, wybrany + 1];
     const obok = sterujace.map((i) => uproszczone[Math.min(Math.max(i - 1, 0), uproszczone.length - 1)]);
-    const przylega = wzor[punkt - 1].every((miejsce) => obok.some((luk) => lezyNa(luk, miejsce, tolerancja)));
+    const przylega = wzor[punkt - 1].every(({ cel }) => obok.some((odcinki) => lezyNa(odcinki, cel, tolerancja)));
     if (!przylega) sterujace.forEach((i) => zle.add(i - 1).add(i));
   }
   return zle;
 }
 
-function lezyNa(lamana: PunktLinii[], punkt: PunktLinii, tolerancja: number): boolean {
-  return lamana.some((cel, i) => i > 0 && roznicaOdOdcinka(punkt, lamana[i - 1], cel) <= tolerancja);
+function lezyNa(odcinki: Luk[], punkt: PunktLinii, tolerancja: number): boolean {
+  return odcinki.some(({ od, cel }) => roznicaOdOdcinka(punkt, od, cel) <= tolerancja);
 }
 
 /** Większa z różnic: położenia i połowy grubości. */

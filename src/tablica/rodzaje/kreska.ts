@@ -1,14 +1,14 @@
 /** Kreska: gładka linia wzdłuż punktów, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, najblizszaCzesc, odleglosc, pomiedzy, type Punkt } from "../geometria";
+import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Obrys, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
-import { lamana, luki, naOdcinku, type PunktLinii } from "../krzywa";
+import { luki, naOdcinku, podzielNaOdcinki, type PunktLinii } from "../krzywa";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
 const NAJCIENSZA_CZESC = 0.35; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
-// Punktów w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba, a porcje poza rysowanym obszarem nic nie kosztują.
+// Odcinków w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba.
 const PORCJA = 10;
-// W pikselach płótna. Łamana przy 0,25 leży już prawie na krzywej, ale w powiększeniu widać na grubej linii kanty.
+// W pikselach płótna. Linia z odcinków przy 0,25 leży już prawie na krzywej, ale w powiększeniu widać na grubej linii kanty.
 const DOKLADNOSC_RYSOWANIA = 0.05;
 const DOKLADNOSC_TRAFIANIA = 1;
 
@@ -87,7 +87,7 @@ export const kreska: Rodzaj<Kreska> = {
     const kropka = element.przesuniecia.every(([dx, dy]) => dx === 0 && dy === 0);
     const narysujLinie = maNacisk || kropka ? wypelnijLinie : pociagnijLinie;
     const widoczny = czescWspolna(kreska.obrys(element), obszar);
-    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element));
+    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element, obszar));
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {
@@ -105,8 +105,8 @@ export const kreska: Rodzaj<Kreska> = {
   },
 
   trafiony(element, punkt, promien) {
-    return lamana(liniaKreski(element), DOKLADNOSC_TRAFIANIA).some((cel, i, linia) => {
-      const od = linia[Math.max(0, i - 1)];
+    const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_TRAFIANIA, otoczenie(punkt, promien));
+    return odcinki.some(({ od, cel }) => {
       const najblizszy = naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel));
       return odleglosc(punkt, najblizszy) <= promien + najblizszy.promien;
     });
@@ -131,23 +131,28 @@ function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
 }
 
 /**
- * Linia o zmiennej grubości albo kropka: koło w każdym punkcie łamanej i czworokąt od poprzedniego, także z poprzedniej porcji.
- * Wszystko obiega się w tę samą stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
+ * Linia o zmiennej grubości albo kropka: czworokąt wzdłuż każdego odcinka i koło na jego końcu. Koło na początku ma tylko
+ * pierwszy, bo przed innymi leży albo koło poprzedniego, albo część linii spoza obszaru. Wszystko obiega się w tę samą
+ * stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
  */
-function wypelnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
+function wypelnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {
   const skala = ctx.getTransform().a;
+  const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_RYSOWANIA / skala, obszar);
   ctx.fillStyle = element.kolor;
-  ctx.beginPath();
-  lamana(liniaKreski(element), DOKLADNOSC_RYSOWANIA / skala).forEach((punkt, i, linia) => {
-    if (i > 0 && i % PORCJA === 0) {
-      ctx.fill();
-      ctx.beginPath();
+  for (let i = 0; i < odcinki.length; i += PORCJA) {
+    ctx.beginPath();
+    if (i === 0) dodajKolo(ctx, odcinki[0].od);
+    for (const { od, cel } of odcinki.slice(i, i + PORCJA)) {
+      dodajKolo(ctx, cel);
+      dodajOdcinek(ctx, od, cel);
     }
-    ctx.moveTo(punkt.x + punkt.promien, punkt.y);
-    ctx.arc(punkt.x, punkt.y, punkt.promien, 0, 2 * Math.PI);
-    if (i > 0) dodajOdcinek(ctx, linia[i - 1], punkt);
-  });
-  ctx.fill();
+    ctx.fill();
+  }
+}
+
+function dodajKolo(ctx: CanvasRenderingContext2D, { x, y, promien }: PunktLinii) {
+  ctx.moveTo(x + promien, y);
+  ctx.arc(x, y, promien, 0, 2 * Math.PI);
 }
 
 function dodajOdcinek(ctx: CanvasRenderingContext2D, od: PunktLinii, cel: PunktLinii) {

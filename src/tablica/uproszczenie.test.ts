@@ -1,7 +1,7 @@
 /** Testy usuwania zbędnych punktów: prosta, zakręt, zygzak, zmiana grubości i cofanie się po tej samej linii. */
 import { expect, it } from "vitest";
 import { najblizszaCzesc, odleglosc } from "./geometria";
-import { lamana, naOdcinku } from "./krzywa";
+import { luki, naOdcinku, podzielNaOdcinki } from "./krzywa";
 import { usunZbednePunkty } from "./uproszczenie";
 
 type PunktLinii = { x: number; y: number; promien?: number };
@@ -15,17 +15,12 @@ it("z prostej zostawia końce", () => {
 
 /** Największa odległość krzywej ze wszystkich punktów od krzywej z tych, które zostały. */
 function roznicaKrzywych(wszystkie: PunktLinii[], zostaly: PunktLinii[]): number {
-  const krzywa = (punkty: PunktLinii[]) => lamana(punkty.map(({ x, y, promien = 10 }) => ({ x, y, promien })), 0.01);
-  const [poczatek, ...dalsze] = krzywa(zostaly);
-  const odleglosci = krzywa(wszystkie).map((punkt) => {
-    let od = poczatek;
-    let najblizej = Infinity;
-    for (const cel of dalsze) {
-      najblizej = Math.min(najblizej, odleglosc(punkt, naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel))));
-      od = cel;
-    }
-    return najblizej;
-  });
+  const krzywa = (punkty: PunktLinii[]) =>
+    podzielNaOdcinki(luki(punkty.map(({ x, y, promien = 10 }) => ({ x, y, promien }))), 0.01);
+  const uproszczona = krzywa(zostaly);
+  const odleglosci = krzywa(wszystkie).map(({ cel: punkt }) =>
+    Math.min(...uproszczona.map(({ od, cel }) => odleglosc(punkt, naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel))))),
+  );
   return Math.max(...odleglosci);
 }
 

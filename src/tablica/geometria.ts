@@ -13,6 +13,8 @@ export interface Obrys {
   y1: number;
 }
 
+export const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+
 export function nachodza(a: Obrys, b: Obrys): boolean {
   return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }

@@ -163,7 +163,7 @@ it("pen, który przy naciśnięciu podaje dokładnie 0,5, nie mierzy nacisku i r
     pen("pointerdown", 0, naPoczatku);
     pen("pointermove", 20, potem);
     pen("pointerup", 20, 0);
-    return wykonaj.mock.lastCall![0][0].element.przesuniecia;
+    return wykonaj.mock.lastCall![0][0][0].element.przesuniecia;
   };
 
   expect(narysuj(0.5, 0.6)).toEqual([[200, 0]]);

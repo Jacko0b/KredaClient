@@ -43,9 +43,14 @@ export async function wyloguj(): Promise<void> {
 }
 
 /** Żądanie, które wymaga zalogowania. */
-export async function zapytajJakoOsoba(metoda: string, sciezka: string, dane?: unknown): Promise<Response> {
+export async function zapytajJakoOsoba(
+  metoda: string,
+  sciezka: string,
+  dane?: unknown,
+  sygnal?: AbortSignal,
+): Promise<Response> {
   try {
-    const odpowiedz = await zapytaj(metoda, sciezka, dane);
+    const odpowiedz = await zapytaj(metoda, sciezka, dane, sygnal);
     if (sesja === "nieznana") zmienSesje("trwa");
     return odpowiedz;
   } catch (blad) {

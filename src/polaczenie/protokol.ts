@@ -47,4 +47,5 @@ export type OdSerwera =
   | { typ: "potwierdzenie"; id: string; wersja: number; kolejnosc?: Record<string, number> }
   | { typ: "blad"; id?: string; powod: string }
   | ({ typ: "punkty"; karta: number } & CzescKreski)
+  | { typ: "puls" } // świadczy tylko o tym, że łącze działa
   | { typ: "kursor" | "widok" }; // jeszcze ich nie pokazujemy

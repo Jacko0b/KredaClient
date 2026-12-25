@@ -36,6 +36,7 @@ export interface OpisTablicy {
   nick: string;
 }
 
-export async function pobierzTablice(id: string): Promise<OpisTablicy> {
-  return (await zapytajJakoOsoba("GET", adresTablicy(id))).json();
+/** Koniec `sygnal` przerywa czekanie na odpowiedź. */
+export async function pobierzTablice(id: string, sygnal?: AbortSignal): Promise<OpisTablicy> {
+  return (await zapytajJakoOsoba("GET", adresTablicy(id), undefined, sygnal)).json();
 }

@@ -124,6 +124,7 @@ export function utworzRozmowe(tablica: string, elementy: Elementy, ekran: Slucha
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
     zmienStan({ odrzucono: false });
+    // Usuwanie nie ma kolejności, więc jej brak świadczy o powtórce tylko przy dodanych i zmienionych elementach.
     if (lista.zmiany.every((zmiana) => zmiana.operacja === "usun" || zmiana.element.id in kolejnosc)) {
       elementy.zatwierdz(lista, kolejnosc);
     } else {

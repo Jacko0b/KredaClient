@@ -482,6 +482,7 @@ html:has(#Board) {
       font-weight: 600;
       &::before {
         content: "";
+        box-sizing: border-box; // ogólna reguła nie obejmuje pseudoelementów
         flex-shrink: 0;
         width: 10px;
         height: 10px;

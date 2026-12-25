@@ -29,8 +29,11 @@ export function Zaproszenie() {
     naTablice: (id: string) => navigate(`/tablica/${id}`, { replace: true }),
     nieDziala: () => setNieczynny(klucz),
   };
-  if (sesja === "wygasla" || (sesja === "brak" && maKonto)) return <Logowanie sesja={sesja} />;
-  if (sesja === "brak") return <NoweKonto {...wejscie} mamKonto={() => setMaKonto(true)} />;
+  if (sesja === "wygasla") return <Logowanie sesja={sesja} />;
+  if (sesja === "brak") {
+    if (maKonto) return <Logowanie sesja={sesja} nieMamKonta={() => setMaKonto(false)} />;
+    return <NoweKonto {...wejscie} mamKonto={() => setMaKonto(true)} />;
+  }
   return <Dolaczanie {...wejscie} />;
 }
 

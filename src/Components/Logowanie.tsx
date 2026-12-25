@@ -23,7 +23,13 @@ function opisBledu(blad: unknown): string {
   return opisAwarii(blad);
 }
 
-export function Logowanie({ sesja }: { sesja: Sesja }) {
+interface LogowanieProps {
+  sesja: Sesja;
+  /** Powrót do zakładania konta. Podaje go tylko ekran, z którego da się je założyć. */
+  nieMamKonta?: () => void;
+}
+
+export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
   const { pathname } = useLocation();
   const [blad, setBlad] = useState<string | null>(null);
   const [trwa, setTrwa] = useState(false);
@@ -74,6 +80,11 @@ export function Logowanie({ sesja }: { sesja: Sesja }) {
         <button className="przycisk glowny" disabled={trwa}>
           {trwa ? "Logowanie…" : "Zaloguj się"}
         </button>
+        {nieMamKonta && (
+          <button type="button" className="przycisk" disabled={trwa} onClick={nieMamKonta}>
+            Nie mam konta
+          </button>
+        )}
       </form>
     </Okienko>
   );

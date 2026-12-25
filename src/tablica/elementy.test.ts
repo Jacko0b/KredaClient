@@ -53,6 +53,18 @@ it("potwierdzona zmiana wygląda tak samo, więc niczego nie rysuje od nowa", ()
   expect(widoczne()).toEqual(["pod", "a", "nad"]);
 });
 
+it("moja kreska, która po potwierdzeniu trafia pod cudzą, rysuje się od nowa", () => {
+  const moja = lista({ operacja: "dodaj", element: kropka("moja") });
+  elementy.wykonaj(moja);
+  elementy.przyjmij([dodaj(zSerwera("cudza", 6))]);
+  expect(widoczne()).toEqual(["cudza", "moja"]);
+
+  elementy.zatwierdz(moja, { moja: 5 });
+
+  expect(widoczne()).toEqual(["moja", "cudza"]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
+});
+
 it("po odrzuceniu mojej zmiany wraca to, co ma serwer, także gdy zmieniło się w międzyczasie", () => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
   const moja = lista({ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" });
@@ -105,6 +117,14 @@ it("element nad wszystkimi wystarczy dorysować, a włożony pod inne trzeba od�
   expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([moj]), zmieniony: null });
   elementy.przyjmij([dodaj(podMoim)]);
   expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: obrys });
+});
+
+it("element, który przychodzi drugi raz, odświeża swoje miejsce, zamiast rysować się na sobie", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
+
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
+
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
 });
 
 it("usunięcie nieznanego elementu niczego nie zmienia", () => {

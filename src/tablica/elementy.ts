@@ -112,13 +112,13 @@ export class Elementy {
   }
 
   /** Jedyna droga zmiany wpisów: porównuje, co było widać przed zmianą i po niej, i mówi płótnu, co narysować. */
-  private popraw(poprawki: [id: string, popraw: (wpis: Wpis) => void][]) {
+  private popraw(poprawki: [id: string, poprawka: (wpis: Wpis) => void][]) {
     const nowe = new Set<ElementTablicy>();
     const zmienione: Obrys[] = [];
-    for (const [id, popraw] of poprawki) {
+    for (const [id, poprawka] of poprawki) {
       const wpis = this.wpisy.get(id) ?? { zSerwera: null, moje: [] };
       const przed = widoczny(wpis);
-      popraw(wpis);
+      poprawka(wpis);
       const po = widoczny(wpis);
       if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
       else this.wpisy.delete(id);
@@ -127,12 +127,23 @@ export class Elementy {
         if (przed) zmienione.push(przed.obrys);
         if (po && !przed && this.naWierzchu(po)) nowe.add(po.element);
         else if (po) zmienione.push(po.obrys);
+      } else if (przed && po && this.schodziPodInny(przed, po)) {
+        zmienione.push(po.obrys);
       }
       if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
     }
     if (nowe.size > 0 || zmienione.length > 0) {
       this.poZmianie?.({ nowe, zmieniony: zmienione.length > 0 ? zmienione.reduce(suma) : null });
     }
+  }
+
+  /** Czy ten sam element trafił pod coś, nad czym dotąd leżał. */
+  private schodziPodInny(przed: Polozony, po: Polozony): boolean {
+    if (po.kolejnosc >= przed.kolejnosc) return false;
+    return [...this.wpisy.values()].some((wpis) => {
+      const inny = widoczny(wpis);
+      return inny && inny.kolejnosc > po.kolejnosc && inny.kolejnosc < przed.kolejnosc && nachodza(inny.obrys, po.obrys);
+    });
   }
 
   private naWierzchu({ kolejnosc }: Polozony): boolean {

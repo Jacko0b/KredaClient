@@ -2,7 +2,7 @@
  * Rozmowa na żywo o jednej tablicy: łączy `Elementy` z serwerem. Wysyła moje zmiany i ruch, przyjmuje cudze, prosi o kawałki,
  * na które patrzę, i mówi ekranowi, w jakim stanie jest połączenie.
  */
-import type { Elementy, Lista, Zmiana } from "../tablica/elementy";
+import type { Elementy, Lista, MojaZmiana } from "../tablica/elementy";
 import type { Obrys } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
@@ -41,7 +41,7 @@ export interface SluchaczeRozmowy {
 
 export interface Rozmowa {
   /** Pokazuje moje zmiany od razu i wysyła je w tle jako jedną listę. */
-  wykonaj(zmiany: Zmiana[]): void;
+  wykonaj(zmiany: MojaZmiana[]): void;
   /** Co właśnie rysuję. Pusta lista, gdy nic. */
   pokazRuch(elementy: ElementTablicy[]): void;
   patrzNa(obszar: Obrys): void;
@@ -54,7 +54,7 @@ export interface Rozmowa {
 export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy, ekran: SluchaczeRozmowy): Rozmowa {
   let sluchacze: SluchaczeRozmowy | null = ekran;
   let stan = STAN_POCZATKOWY;
-  /** Zapisane listy, o których miejscu wśród innych elementów dowiemy się dopiero z kawałków. */
+  /** Listy zapisane przed zerwaniem połączenia. O tym, co z nich zostało, dowiemy się dopiero z kawałków. */
   let bezKolejnosci: Lista[] = [];
 
   const kawalki = new Kawalki(elementy);
@@ -128,12 +128,11 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     }
   }
 
-  function potwierdz(id: string, kolejnosc: Record<string, number> = {}) {
+  function potwierdz(id: string, kolejnosc?: Record<string, number>) {
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
     zmienStan({ odrzucono: false });
-    // Usuwanie nie ma kolejności, więc jej brak świadczy o powtórce tylko przy dodanych i zmienionych elementach.
-    if (lista.zmiany.every((zmiana) => zmiana.operacja === "usun" || zmiana.element.id in kolejnosc)) {
+    if (kolejnosc) {
       elementy.zatwierdz(lista, kolejnosc);
     } else {
       bezKolejnosci.push(lista);

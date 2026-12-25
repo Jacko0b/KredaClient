@@ -68,10 +68,10 @@ export function prowadzenieKreski(
     puszczono() {
       if (pominiety) punkty.push(pominiety); // linia kończy się tam, gdzie puszczono wskaźnik
       otoczenie.pokazNaZywo([]);
-      naElementy(punkty, uprosc).forEach((punktyElementu, i) => {
-        const element = kreskaZPunktow(i === 0 ? id : crypto.randomUUID(), otoczenie.styl, punktyElementu);
-        otoczenie.wykonaj([{ operacja: "dodaj", element }]);
-      });
+      const elementy = naElementy(punkty, uprosc).map((punktyElementu, i) =>
+        kreskaZPunktow(i === 0 ? id : crypto.randomUUID(), otoczenie.styl, punktyElementu),
+      );
+      otoczenie.wykonaj(elementy.map((element) => [{ operacja: "dodaj", element }]));
     },
   };
 }

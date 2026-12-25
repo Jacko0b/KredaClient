@@ -13,6 +13,9 @@ const NAJWIEKSZY_SKOK_KOLKA = 20;
 /** Tyle według Pointer Events podaje przeglądarka, gdy pen nie mierzy nacisku. */
 const NACISK_NIEZNANY = 0.5;
 
+/** Zastępuje narzędzie przerwane w połowie ruchu. */
+const BEZCZYNNE: Narzedzie = { nacisnieto() {}, przesunieto() {}, puszczono() {} };
+
 export interface Sterowanie {
   wybraneNarzedzie(): Narzedzie | null;
   /** Narzędzie do przesuwania środkowym przyciskiem, ze spacją i dwoma palcami. */
@@ -175,6 +178,16 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     pokazKursor();
   }
 
+  function trwaZmienianie(): boolean {
+    return ruch !== null && ruch.narzedzie !== BEZCZYNNE && !ruch.narzedzie.przesuwaWidok;
+  }
+
+  function przerwijZmienianie() {
+    if (!ruch || !trwaZmienianie()) return;
+    przerwij();
+    ruch.narzedzie = BEZCZYNNE;
+  }
+
   function przewinieto(zdarzenie: WheelEvent) {
     zdarzenie.preventDefault(); // bez tego gest w bok cofa w historii przeglądarki, a z Ctrl powiększa się strona
     if (ruch) return;
@@ -209,6 +222,8 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     /** Do wywołania po zmianie wybranego narzędzia. */
     pokazKursor,
     trwaRuch: () => ruch !== null,
+    trwaZmienianie,
+    przerwijZmienianie,
     usun: () => sluchanie.abort(),
   };
 }

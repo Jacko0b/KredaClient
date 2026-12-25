@@ -47,7 +47,7 @@ export function gumka(otoczenie: Otoczenie): Narzedzie {
     },
     puszczono() {
       if (zebrane.size === 0) return;
-      otoczenie.wykonaj([...zebrane.keys()].map((id) => ({ operacja: "usun", id })));
+      otoczenie.wykonaj([[...zebrane.keys()].map((id) => ({ operacja: "usun", id }))]);
       otoczenie.ukryj([]); // dopiero po usunięciu, bo inaczej elementy mogłyby mignąć
     },
   };

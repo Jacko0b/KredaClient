@@ -23,9 +23,9 @@ function przygotuj() {
     przesunWidok: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
     ukryj: (doUkrycia: ElementTablicy[]) => void ukryte.push(doUkrycia.map(({ id }) => id)),
-    wykonaj(nowe: Zmiana[]) {
-      elementy.wykonaj({ id: crypto.randomUUID(), zmiany: nowe });
-      zmiany.push(nowe);
+    wykonaj(listy: Zmiana[][]) {
+      listy.forEach((lista) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany: lista }));
+      zmiany.push(...listy);
     },
   };
   return { elementy, zmiany, naZywo, ukryte, otoczenie };

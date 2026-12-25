@@ -1,5 +1,6 @@
 /** Panel w prawym dolnym rogu tablicy: przyciski przybliżania i bieżący procent. */
 import { nastepnyProg } from "../tablica/widok";
+import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 
 type Props = {
   procent: number;
@@ -9,21 +10,19 @@ type Props = {
 
 export function Przyblizanie({ procent, przybliz }: Props) {
   const przycisk = (kierunek: 1 | -1, nazwa: string, ikona: string) => (
-    <button
-      type="button"
-      aria-label={nazwa}
+    <PrzyciskNarzedzia
+      nazwa={nazwa}
+      ikona={ikona}
       disabled={nastepnyProg(procent, kierunek) === undefined}
       onClick={() => przybliz(kierunek)}
-    >
-      <img src={ikona} alt="" />
-    </button>
+    />
   );
 
   return (
     <div className="panel przyblizanie" role="group" aria-label="Przybliżenie">
-      {przycisk(-1, "Pomniejsz", "/dash.svg")}
+      {przycisk(-1, "Oddal", "/dash.svg")}
       <span aria-live="polite">{procent}%</span>
-      {przycisk(1, "Powiększ", "/plus-lg.svg")}
+      {przycisk(1, "Przybliż", "/plus-lg.svg")}
     </div>
   );
 }

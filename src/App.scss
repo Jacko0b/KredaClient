@@ -11,6 +11,9 @@ $color-text-soft:   #595959;
 $color-field:       #767676;  // ramka pola do wpisywania, przy której $color-border jest zbyt blady
 $color-error:       #b3261e;
 
+// Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
+$pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
+
 // —— global resets —————————————————————————————————————————————————————
 * {
   margin: 0;
@@ -101,6 +104,35 @@ html:has(#Board) {
   &:disabled {
     opacity: 0.6;
     pointer-events: none;
+  }
+}
+
+// Przycisk z samą ikoną: narzędzia i przybliżanie.
+.przycisk-narzedzia {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 16px; // równo z łukiem paska narzędzi
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  img {
+    width: 24px;
+    height: 24px;
+  }
+  &:hover:enabled:not([aria-pressed="true"]) { background-color: color.adjust($color-bg, $lightness: -5%); }
+  // Obwódka, bo żółty na białym ma mały kontrast i sam kolor nie wystarcza.
+  &[aria-pressed="true"] {
+    background-color: $color-active;
+    box-shadow: inset 0 0 0 2px $color-text;
+  }
+  &:disabled {
+    opacity: 0.25;
+    cursor: default;
   }
 }
 
@@ -442,145 +474,95 @@ html:has(#Board) {
     }
   }
 
-  // —— Footer ————————————————————————————————————————————————————————
-  #Footer {
+  // —— pasek narzędzi ————————————————————————————————————————————————
+  .pasek-narzedzi {
     position: fixed;
-    bottom: 1rem;
-    left: 0;
-    right: 0;
-    height: 3rem;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 69;
-    // Obok paska narzędzi da się rysować.
-    pointer-events: none;
-    > * { pointer-events: auto; }
+    display: flex;
+    gap: 4px;
+    padding: 6px;
 
-    // środkowa część: narzędzia
-    #PencilBox {
-      position: absolute;
-      left: 50%;
+    @media #{$pasek-pionowy} {
+      flex-direction: column;
       top: 50%;
-      transform: translate(-50%, -50%);
-      display: flex;
-      align-items: center;
-      padding: 0.125rem 0.5rem;
-      margin: 0 auto;
-      border: 2px solid $color-border;
-      border-radius: 1.5rem;
-      background-color: $color-bg;
-      > button, .pencil-container > button {
-        margin: 0;
-        padding: 0.5rem; // razem z ikoną daje pole dotyku większe niż 44 px
-        border: none;
-        border-radius: 50%;
-        background: none;
-        cursor: pointer;
-        opacity: 0.6;
-        transition: opacity .2s;
+      bottom: auto;
+      left: 16px;
+      transform: translateY(-50%);
+    }
+  }
 
-        img {
-          display: block;
-          width: 1.8rem;
-          height: 1.8rem;
-          transition: transform .2s;
-        }
-        &[aria-pressed="true"] {
-          background-color: $color-active;
-          opacity: 1;
-        }
-        &:hover:enabled { opacity: 1; }
-        &[aria-pressed="true"] img,
-        &:hover:enabled img { transform: scale(1.1); }
-        &:disabled {
-          opacity: 0.25;
-          cursor: default;
-        }
+  .pencil-container {
+    position: relative;
+
+    // Kolory widać pod myszą i przy chodzeniu klawiaturą. Samo kliknięcie nie zostawia ich otwartych nad tablicą.
+    // Ukrywa je przezroczystość, bo do elementu z display: none nie da się dojść klawiszem Tab.
+    &:not(:hover, :has(:focus-visible)) #Panel {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  // okno wyboru kolorów: nad poziomym paskiem, na prawo od pionowego
+  #Panel {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+
+    @media #{$pasek-pionowy} {
+      top: 50%;
+      bottom: auto;
+      left: 100%;
+      transform: translateY(-50%);
+      padding-left: 16px; // przezroczysty most: mysz jadąca do próbki nie wychodzi poza Ołówek i jego kolory
+    }
+  }
+
+  // kontener na pojedyncze próbki kolorów
+  #Colors {
+    display: flex;
+    gap: 0.5rem;
+    padding: 8px;
+    border: 2px solid $color-border;
+    border-radius: 16px;
+    background-color: $color-bg;
+
+    // każda próbka to małe kółko
+    button {
+      border: none;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+
+      // efekt hover
+      &:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
       }
-
-      .pencil-container{
-        position: relative;
-
-        // Kolory widać pod myszą i przy chodzeniu klawiaturą. Samo kliknięcie nie zostawia ich otwartych nad tablicą.
-        // Ukrywa je przezroczystość, bo do elementu z display: none nie da się dojść klawiszem Tab.
-        &:not(:hover, :has(:focus-visible)) #Panel {
-          opacity: 0;
-          pointer-events: none;
-        }
-
-        // okno wyboru kolorów
-        #Panel {
-          position: absolute;
-          bottom: 2.65rem;               // podnieś panel nad dolny pasek
-          left: 50%;
-          transform: translateX(-50%);
-          padding: 0.5rem;
-          border: 1px solid $color-border;
-          border-radius: 0.25rem;
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-          border: 2px solid $color-border;
-          z-index: 10;
-          background-color: $color-bg;
-          // kontener na pojedyncze próbki kolorów
-          #Colors {
-            display: flex;
-            gap: 0.5rem;
-
-            // każda próbka to małe kółko
-            button {
-              border: none;
-              width: 1.5rem;
-              height: 1.5rem;
-              border-radius: 50%;
-              cursor: pointer;
-              transition: transform 0.15s, box-shadow 0.15s;
-
-              // efekt hover
-              &:hover {
-                transform: scale(1.1);
-                box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
-              }
-              // biała przerwa oddziela obwódkę od próbki w tym samym kolorze
-              &[aria-pressed="true"] { box-shadow: 0 0 0 2px $color-bg, 0 0 0 4px $color-front; }
-            }
-          }
-        }
-      }
-    }//#PencilBox
-  }//#Footer
+      // biała przerwa oddziela obwódkę od próbki w tym samym kolorze
+      &[aria-pressed="true"] { box-shadow: 0 0 0 2px $color-bg, 0 0 0 4px $color-front; }
+    }
+  }
 
   // —— przybliżanie ——————————————————————————————————————————————————
   .przyblizanie {
     position: fixed;
     right: 16px;
-    bottom: 16px;
+    bottom: 120px;
     z-index: 69;
     display: flex;
     align-items: center;
 
-    // Na wąskim ekranie obok paska narzędzi nie ma miejsca, więc panel stoi nad nim i nad wyborem kolorów.
-    @media (max-width: 639px) { bottom: 112px; }
+    // Na wąskim ekranie obok poziomego paska nie ma miejsca, więc panel stoi nad nim i nad wyborem kolorów.
+    @media (min-width: 640px), #{$pasek-pionowy} { bottom: 16px; }
 
-    button {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 44px;
-      height: 44px;
-      border: none;
-      border-radius: 22px;
-      background: none;
-      cursor: pointer;
-      transition: background-color 0.15s;
-
-      &:hover:enabled { background-color: color.adjust($color-bg, $lightness: -5%); }
-      &:disabled {
-        opacity: 0.25;
-        cursor: default;
-      }
-    }
-    img {
-      width: 24px;
-      height: 24px;
-    }
+    .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki panelu
     span {
       width: 52px;
       text-align: center;

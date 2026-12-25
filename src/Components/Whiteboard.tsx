@@ -4,10 +4,9 @@ import { Link } from "react-router-dom";
 import type { Rola } from "../polaczenie/tablice";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Styl } from "../tablica/rodzaje/kreska";
 import { KOLORY } from "./kolory";
+import { PasekNarzedzi } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
-import { WyborKoloru } from "./WyborKoloru";
 import { Zapros } from "./Zapros";
 
 function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola }) {
@@ -45,23 +44,16 @@ function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
       <div ref={kontenerRef} className={`plotno ${narzedzie}`} />
-      <Footer
+      <PasekNarzedzi
         wybrane={narzedzie}
         wybierzNarzedzie={setNarzedzie}
         wybranyStyl={styl}
         wybierzStyl={setStyl}
-        />
+      />
       <Przyblizanie procent={procent} przybliz={(kierunek) => plotnoRef.current?.przyblizKrokiem(kierunek)} />
     </div>
   );
 }
-
-type FooterProps = {
-  wybrane: NazwaNarzedzia;
-  wybierzNarzedzie: (narzedzie: NazwaNarzedzia) => void;
-  wybranyStyl: Styl;
-  wybierzStyl: (styl: Styl) => void;
-};
 
 function Header({ nazwa }: { nazwa: string }) {
   return (
@@ -70,46 +62,6 @@ function Header({ nazwa }: { nazwa: string }) {
         <img src="/logo_1.svg" alt="" />
       </Link>
       <h1>{nazwa}</h1>
-    </div>
-  );
-}
-
-// Przycisk bez narzędzia czeka na swoje zadanie i nie daje się wybrać.
-const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] = [
-  { nazwa: "Zaznaczanie", ikona: "/cursor.svg" },
-  { nazwa: "Łapka", ikona: "/Hand.svg", narzedzie: "lapka" },
-  { nazwa: "Ołówek", ikona: "/pencil.svg", narzedzie: "olowek" },
-  { nazwa: "Gumka", ikona: "/Rubber.svg", narzedzie: "gumka" },
-  { nazwa: "Obraz", ikona: "/image.svg" },
-  { nazwa: "Tekst", ikona: "/Text.svg" },
-];
-
-function Footer({ wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl }: FooterProps) {
-  return (
-    <div id="Footer">
-      <div id="PencilBox">
-        {PRZYCISKI.map(({ nazwa, ikona, narzedzie }) => {
-          const przycisk = (
-            <button
-              key={nazwa}
-              type="button"
-              aria-label={nazwa}
-              aria-pressed={narzedzie === wybrane}
-              disabled={!narzedzie}
-              onClick={() => narzedzie && wybierzNarzedzie(narzedzie)}
-            >
-              <img src={ikona} alt="" />
-            </button>
-          );
-          if (narzedzie !== "olowek") return przycisk;
-          return (
-            <div key={nazwa} className="pencil-container">
-              {przycisk}
-              {wybrane === "olowek" && <WyborKoloru wybrany={wybranyStyl} wybierz={wybierzStyl} />}
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }

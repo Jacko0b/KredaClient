@@ -155,15 +155,10 @@ it("po potwierdzeniu samego usuwania, które nie podaje kolejności, element nie
   expect(widoczne()).toEqual([]);
 });
 
-it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia, a przy samym usuwaniu go nie ma", async () => {
+it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia, także przy samym usuwaniu", async () => {
   const { stan, dodaj, usun, widoczne } = zacznij();
   gniazdo().wpusc();
   const odrzucOstatnia = () => gniazdo().odbierz({ typ: "blad", id: gniazdo().listy().at(-1)!.id, powod: "nie" });
-
-  usun("nieznany");
-  await minelo(20);
-  odrzucOstatnia();
-  expect(stan()).toMatchObject({ odrzucono: false });
 
   dodaj("a");
   await minelo(20);
@@ -175,6 +170,12 @@ it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia,
   await minelo(20);
   gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy().at(-1)!.id, wersja: 1, kolejnosc: { b: 1 } });
   expect(stan()).toMatchObject({ odrzucono: false });
+
+  usun("b");
+  await minelo(20);
+  odrzucOstatnia();
+  expect(widoczne()).toEqual(["b"]);
+  expect(stan()).toMatchObject({ odrzucono: true });
 });
 
 it("listy większej niż wiadomość nie wysyła, bo serwer zerwałby połączenie", async () => {

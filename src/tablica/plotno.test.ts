@@ -7,7 +7,9 @@ import { kreskaZPunktow } from "./rodzaje/kreska";
 const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
 function atrapaPlotna() {
-  const funkcje = ["save", "restore", "setTransform", "beginPath", "moveTo", "lineTo", "stroke", "clearRect"] as const;
+  const funkcje = [
+    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "lineTo", "stroke", "clearRect",
+  ] as const;
   return Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
 }
 let ctx: ReturnType<typeof atrapaPlotna>;
@@ -36,8 +38,8 @@ function przygotuj() {
   const poRuchu = vi.fn();
   const elementy = new Elementy();
   const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu });
-  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) => {
-    const opis = { clientX, clientY, pointerId, pointerType: "mouse" };
+  const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
+    const opis = { clientX, clientY, pointerId, pointerType };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
   };
   const dodajKropke = (id: string, x: number, y: number) =>
@@ -98,8 +100,30 @@ it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
   expect(wykonaj).not.toHaveBeenCalled();
   plotno.wybierz("gumka", STYL);
   wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
 
   expect(wykonaj).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+});
+
+it("element dotknięty gumką znika w trakcie ruchu, a po drugim palcu wraca i nic nie wychodzi", () => {
+  const { kontener, plotno, wykonaj, wskaznik, dodajKropke } = przygotuj();
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+  dodajKropke("a", 100, 200);
+  plotno.wybierz("gumka", STYL);
+  const kresekPoKlatce = () => {
+    ctx.stroke.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    return ctx.stroke.mock.calls.length;
+  };
+
+  wskaznik("pointerdown", 10, 20, 1, "touch");
+  expect(kresekPoKlatce()).toBe(0);
+  wskaznik("pointerdown", 50, 50, 2, "touch");
+  expect(kresekPoKlatce()).toBe(1);
+  wskaznik("pointerup", 10, 20, 1, "touch");
+  wskaznik("pointerup", 50, 50, 2, "touch");
+
+  expect(wykonaj).not.toHaveBeenCalled();
 });
 
 it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, a poza ekranem wcale", () => {

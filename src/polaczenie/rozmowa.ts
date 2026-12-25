@@ -19,7 +19,7 @@ export interface StanRozmowy {
   etap: EtapLacza;
   /** Nicki obecnych bez powtórzeń, ja pierwszy. Bez połączenia nie wiadomo, kto jest, więc lista jest pusta. */
   osoby: string[];
-  /** Serwer nie przyjął mojej ostatniej zmiany, a nie było to samo usuwanie. */
+  /** Serwer nie przyjął mojej ostatniej zmiany. */
   odrzucono: boolean;
 }
 
@@ -156,8 +156,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
     elementy.wycofaj(lista);
-    // Samo usuwanie zwykle przegrywa z kimś, kto przed chwilą wymazał to samo, więc nie ma o czym mówić.
-    if (lista.zmiany.some(({ operacja }) => operacja !== "usun")) zmienStan({ odrzucono: true });
+    zmienStan({ odrzucono: true });
     zamknijGdySkonczone();
   }
 

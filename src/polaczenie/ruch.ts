@@ -123,9 +123,11 @@ export class RuchInnych {
 
 /**
  * Część zwykle zaczyna się w ostatnim znanym punkcie. Nie wolno go powtórzyć, bo linia miałaby tam załamanie. Gdy
- * poprzednia część po drodze przepadła, dalszy ciąg łączy z początkiem prosta linia.
+ * poprzednia część po drodze przepadła, dalszy ciąg łączy z początkiem prosta linia. Początek części nie niesie nacisku,
+ * więc dostaje ostatni znany: bez niego linia pena miałaby tam pełną grubość.
  */
-function dalszyCiag({ x, y }: PunktKreski, czesc: Kreska): Kreska {
+function dalszyCiag({ x, y, nacisk }: PunktKreski, czesc: Kreska): Kreska {
   if (x === czesc.x && y === czesc.y) return czesc;
-  return kreskaZPunktow(czesc.id, czesc, [{ x, y }, ...punktyKreski(czesc)]);
+  const [poczatek, ...reszta] = punktyKreski(czesc);
+  return kreskaZPunktow(czesc.id, czesc, [{ x, y }, { ...poczatek, nacisk }, ...reszta]);
 }

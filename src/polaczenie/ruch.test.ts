@@ -65,8 +65,7 @@ it("po zgubionej części prowadzi prostą do następnej i odświeża też konie
   ruch.dopisz(1, czesc(500, [100, 0, 700])); // część od 200 do 500 przepadła
 
   const punkty = punktyKreski(widoczne()[0]).map(({ x, nacisk }) => [x, nacisk]);
-  expect(punkty.at(-1)).toEqual([600, 700]);
-  expect(punkty.map(([x]) => x)).toEqual([0, 50, 100, 200, 500, 600]);
+  expect(punkty).toEqual([[0, 300], [50, 400], [100, 500], [200, 600], [500, 600], [600, 700]]);
   expect(pokaz.mock.lastCall![1]).toEqual({ x0: 30, y0: -20, x1: 620, y1: 20 });
 });
 

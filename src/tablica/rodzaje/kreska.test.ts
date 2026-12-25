@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { najblizszaCzesc } from "../geometria";
 import { kreska, kreskaZPunktow, promienLinii, punktyKreski } from "./kreska";
 
-vi.mock("../geometria", { spy: true }); // działa jak zwykle, a testy liczą wywołania
+// Działa jak zwykle, a testy liczą wywołania. Śledzenie całego modułu wielokrotnie wydłużyłoby podział łuków.
+vi.mock("../geometria", async (oryginal) => {
+  const geometria = await oryginal<typeof import("../geometria")>();
+  return { ...geometria, najblizszaCzesc: vi.fn(geometria.najblizszaCzesc) };
+});
 
 const STYL = { kolor: "#000000", grubosc: 40, krycie: 100 };
 

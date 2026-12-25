@@ -29,12 +29,12 @@ class AtrapaGniazda {
   listy() {
     return this.wyslane.filter(({ typ }) => typ === "zmiana");
   }
-  /** Serwer wpuszcza kartę 2 na tablicę, na której jest już Ola w dwóch kartach. */
-  wpusc() {
+  /** Serwer wpuszcza kartę 2 na tablicę, na której jest już Ola w dwóch kartach. Rozmowę zaczął Kuba. */
+  wpusc(nick = "kuba") {
     this.odbierz({
       typ: "osoby",
       ty: 2,
-      osoby: [{ karta: 1, nick: "ola" }, { karta: 2, nick: "kuba" }, { karta: 3, nick: "ola" }],
+      osoby: [{ karta: 1, nick: "ola" }, { karta: 2, nick }, { karta: 3, nick: "ola" }],
     });
   }
   /** Odpowiada na prośbę o kawałki. */
@@ -71,16 +71,16 @@ afterEach(async () => {
 function zacznij() {
   const elementy = new Elementy();
   const stany: StanRozmowy[] = [];
-  const poUtracieDostepu = vi.fn();
-  rozmowa = utworzRozmowe("abc", elementy, {
+  const poKoncu = vi.fn();
+  rozmowa = utworzRozmowe("abc", "kuba", elementy, {
     poStanie: (stan) => stany.push(stan),
-    poUtracieDostepu,
+    poKoncu,
     poRuchuInnych: () => {},
   });
   rozmowa.patrzNa(EKRAN);
   return {
     stan: () => stany.at(-1),
-    poUtracieDostepu,
+    poKoncu,
     widoczne: () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id),
     dodaj: (id: string) => rozmowa.wykonaj([{ operacja: "dodaj", element: kreska(id) }]),
     usun: (id: string) => rozmowa.wykonaj([{ operacja: "usun", id }]),
@@ -230,7 +230,7 @@ it.each([
   { polaczony: false, kod: 1006, odpowiedz: 401 },
 ])("po odmowie $odpowiedz (kod $kod) nie próbuje dalej", async ({ polaczony, kod, odpowiedz }) => {
   odpowiedzNaPytanie(odpowiedz);
-  const { poUtracieDostepu, dodaj } = zacznij();
+  const { poKoncu, dodaj } = zacznij();
   if (polaczony) gniazdo().wpusc();
   dodaj("a");
 
@@ -239,7 +239,35 @@ it.each([
 
   expect(AtrapaGniazda.otwarte).toHaveLength(1);
   // O braku sesji mówi ekran logowania, który zastępuje tablicę.
-  expect(poUtracieDostepu.mock.calls).toEqual(odpowiedz === 404 ? [[true]] : []);
+  expect(poKoncu.mock.calls).toEqual(odpowiedz === 404 ? [[{ powod: "tablica", przepadly: true }]] : []);
+});
+
+const zamykanieKartyPyta = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+it.each([
+  { kiedy: "przy pierwszym połączeniu", bylPolaczony: false, wyszedl: false },
+  { kiedy: "po zerwaniu", bylPolaczony: true, wyszedl: false },
+  { kiedy: "po zerwaniu i wyjściu z tablicy", bylPolaczony: true, wyszedl: true },
+])("$kiedy jako inna osoba nic nie wysyła i kończy rozmowę", async ({ bylPolaczony, wyszedl }) => {
+  const { stan, poKoncu, dodaj } = zacznij();
+  if (bylPolaczony) {
+    gniazdo().wpusc();
+    gniazdo().onclose!({ code: 1006 });
+  }
+  dodaj("a");
+  if (wyszedl) rozmowa.zakoncz();
+  await minelo(500);
+
+  const ostatnie = gniazdo();
+  ostatnie.wpusc("ola");
+  await minelo(60_000);
+
+  expect(ostatnie.wyslane).toEqual([]);
+  expect(ostatnie.close).toHaveBeenCalled();
+  expect(gniazdo(), "bez następnych prób").toBe(ostatnie);
+  expect(zamykanieKartyPyta()).toBe(false);
+  expect(stan()?.etap).not.toBe("polaczono");
+  expect(poKoncu.mock.calls).toEqual(wyszedl ? [] : [[{ powod: "osoba", przepadly: true }]]);
 });
 
 it("gdy serwer zabronił wracać, a dostęp jest, czeka na przycisk", async () => {
@@ -263,13 +291,12 @@ it("po wyjściu z tablicy zamyka połączenie dopiero, gdy serwer potwierdzi zmi
   gniazdo().wpusc();
   dodaj("a");
   await minelo(100);
-  const zamykanieKarty = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
   rozmowa.zakoncz();
   expect(gniazdo().close).not.toHaveBeenCalled();
-  expect(zamykanieKarty()).toBe(true);
+  expect(zamykanieKartyPyta()).toBe(true);
 
   gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy()[0].id, wersja: 1, kolejnosc: { a: 1 } });
   expect(gniazdo().close).toHaveBeenCalled();
-  expect(zamykanieKarty()).toBe(false);
+  expect(zamykanieKartyPyta()).toBe(false);
 });

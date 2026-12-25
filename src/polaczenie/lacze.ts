@@ -2,17 +2,20 @@
  * Połączenie WebSocket z jedną tablicą, które po zerwaniu samo wraca. Decyduje, kiedy łączyć się ponownie, a kiedy przestać.
  * Treści wiadomości nie zna, poza tą, po której wiadomo, że serwer wpuścił nas na tablicę.
  */
-import { KOD_ODMOWY, type OdSerwera } from "./protokol";
+import { KOD_ODMOWY, mojNick, type OdSerwera } from "./protokol";
 import { adresTablicy, pobierzTablice } from "./tablice";
 import { kodOdmowy } from "./zapytanie";
 
 export type EtapLacza = "laczenie" | "polaczono" | "ponawianie" | "rozlaczono";
 
+/** Brak dostępu do tablicy, brak sesji albo inna osoba zalogowana w tej przeglądarce. */
+export type PowodOdmowy = "tablica" | "sesja" | "osoba";
+
 export interface SluchaczeLacza {
   poEtapie(etap: EtapLacza): void;
   poWiadomosci(wiadomosc: OdSerwera): void;
-  /** Koniec prób: nie ma już dostępu do tablicy albo sesji. */
-  poOdmowie(powod: "tablica" | "sesja"): void;
+  /** Koniec prób. */
+  poOdmowie(powod: PowodOdmowy): void;
 }
 
 export interface Lacze {
@@ -25,7 +28,8 @@ export interface Lacze {
 const ODSTEPY = [500, 1000, 2000, 4000, 8000, 15000];
 const ODCHYLENIE = 0.2; // po restarcie serwera nie wracają dzięki temu wszyscy naraz
 
-export function utworzLacze(tablica: string, { poEtapie, poWiadomosci, poOdmowie }: SluchaczeLacza): Lacze {
+/** `nick` to osoba, w której imieniu rozmawiamy. Każde nowe połączenie należy do tej, która jest akurat zalogowana. */
+export function utworzLacze(tablica: string, nick: string, { poEtapie, poWiadomosci, poOdmowie }: SluchaczeLacza): Lacze {
   const adres = `${location.origin.replace(/^http/, "ws")}${adresTablicy(tablica)}/ws`;
   const sluchanie = new AbortController();
   let etap: EtapLacza = "laczenie";
@@ -49,6 +53,10 @@ export function utworzLacze(tablica: string, { poEtapie, poWiadomosci, poOdmowie
       if (gniazdo !== nowe) return;
       const wiadomosc: OdSerwera = JSON.parse(data);
       if (etap !== "polaczono" && wiadomosc.typ === "osoby") {
+        if (mojNick(wiadomosc) !== nick) {
+          odmow("osoba");
+          return;
+        }
         nieudane = 0;
         zmienEtap("polaczono");
       }
@@ -67,8 +75,7 @@ export function utworzLacze(tablica: string, { poEtapie, poWiadomosci, poOdmowie
       const odpowiedz = await sprawdzDostep(tablica);
       if (gniazdo !== zamkniete) return;
       if (odpowiedz === 404 || odpowiedz === 401) {
-        zamknij();
-        poOdmowie(odpowiedz === 404 ? "tablica" : "sesja");
+        odmow(odpowiedz === 404 ? "tablica" : "sesja");
         return;
       }
       if (odpowiedz === 200 && kod === KOD_ODMOWY) {
@@ -78,6 +85,11 @@ export function utworzLacze(tablica: string, { poEtapie, poWiadomosci, poOdmowie
     }
     const odstep = ODSTEPY[Math.min(nieudane++, ODSTEPY.length - 1)];
     nastepnaProba = setTimeout(polacz, odstep * (1 + ODCHYLENIE * (2 * Math.random() - 1)));
+  }
+
+  function odmow(powod: PowodOdmowy) {
+    zamknij();
+    poOdmowie(powod);
   }
 
   /** Gdy wróciła sieć albo osoba, nie ma na co czekać. */

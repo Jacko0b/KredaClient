@@ -4,8 +4,8 @@
  */
 import { useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { STAN_POCZATKOWY, utworzRozmowe, type Rozmowa } from "../polaczenie/rozmowa";
-import type { Rola } from "../polaczenie/tablice";
+import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
+import type { OpisTablicy } from "../polaczenie/tablice";
 import { Elementy } from "../tablica/elementy";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
@@ -15,15 +15,13 @@ import { PasekNarzedzi } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
 import { Zapros } from "./Zapros";
 
-interface WhiteboardProps {
+interface WhiteboardProps extends OpisTablicy {
   id: string;
-  nazwa: string;
-  rola: Rola;
-  /** Musi być stała między odświeżeniami. `przepadly` mówi, czy były niezapisane zmiany. */
-  poUtracieDostepu: (przepadly: boolean) => void;
+  /** Musi być stała między odświeżeniami. */
+  poKoncu: (koniec: KoniecRozmowy) => void;
 }
 
-function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
+function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   const tablicaRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
@@ -36,9 +34,9 @@ function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
 
   useEffect(() => {
     const elementy = new Elementy();
-    const rozmowa = utworzRozmowe(id, elementy, {
+    const rozmowa = utworzRozmowe(id, nick, elementy, {
       poStanie: setStan,
-      poUtracieDostepu,
+      poKoncu,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
     });
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
@@ -53,7 +51,7 @@ function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
       plotno.usun();
       rozmowa.zakoncz();
     };
-  }, [id, poUtracieDostepu]);
+  }, [id, nick, poKoncu]);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);

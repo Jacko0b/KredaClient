@@ -32,6 +32,8 @@ export const adresTablicy = (id: string) => `/api/tablice/${encodeURIComponent(i
 export interface OpisTablicy {
   nazwa: string;
   rola: Rola;
+  /** Osoba, która o nią zapytała. */
+  nick: string;
 }
 
 export async function pobierzTablice(id: string): Promise<OpisTablicy> {

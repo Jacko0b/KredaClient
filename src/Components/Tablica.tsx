@@ -1,6 +1,7 @@
-/** Wejście na tablicę z adresu: pyta serwer o jej nazwę, po zgodzie pokazuje rysowanie, a po utracie dostępu komunikat. */
+/** Wejście na tablicę z adresu: pyta serwer o jej nazwę, po zgodzie pokazuje rysowanie, a po końcu rozmowy komunikat. */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import { pobierzTablice, type OpisTablicy } from "../polaczenie/tablice";
 import { usePobrane } from "../polaczenie/usePobrane";
 import { kodOdmowy } from "../polaczenie/zapytanie";
@@ -23,13 +24,12 @@ export function Tablica() {
 }
 
 function OtwartaTablica({ id, opis }: { id: string; opis: OpisTablicy }) {
-  /** Czy razem z dostępem przepadły niezapisane zmiany. Dopóki jest dostęp, null. */
-  const [przepadly, setPrzepadly] = useState<boolean | null>(null);
-  if (przepadly !== null) return <UtraconyDostep przepadly={przepadly} />;
+  const [koniec, setKoniec] = useState<KoniecRozmowy | null>(null);
+  if (koniec) return <ZamknietaTablica {...koniec} />;
   return (
     <>
       <TytulKarty nazwa={opis.nazwa} />
-      <Whiteboard id={id} {...opis} poUtracieDostepu={setPrzepadly} />
+      <Whiteboard id={id} {...opis} poKoncu={setKoniec} />
     </>
   );
 }
@@ -45,12 +45,24 @@ function TytulKarty({ nazwa }: { nazwa: string }) {
   return null;
 }
 
+const POWODY_ZAMKNIECIA: Record<KoniecRozmowy["powod"], { naglowek: string; tresc: string }> = {
+  tablica: {
+    naglowek: "Nie masz już dostępu do tej tablicy",
+    tresc: "Właściciel mógł usunąć Cię z tablicy. Żeby wrócić, poproś o nowe zaproszenie.",
+  },
+  osoba: {
+    naglowek: "W tej przeglądarce zalogowano inne konto",
+    tresc: "Żeby dalej rysować, otwórz tablicę jeszcze raz.",
+  },
+};
+
 /** Pojawia się bez działania osoby, więc czytnik ekranu odczytuje go od razu. */
-function UtraconyDostep({ przepadly }: { przepadly: boolean }) {
+function ZamknietaTablica({ powod, przepadly }: KoniecRozmowy) {
+  const { naglowek, tresc } = POWODY_ZAMKNIECIA[powod];
   return (
-    <NieZnaleziono naglowek="Nie masz już dostępu do tej tablicy">
+    <NieZnaleziono naglowek={naglowek}>
       <span role="alert">
-        Właściciel mógł usunąć Cię z tablicy. Żeby wrócić, poproś o nowe zaproszenie.
+        {tresc}
         {przepadly && " Ostatnie zmiany nie zostały zapisane."}
       </span>
     </NieZnaleziono>

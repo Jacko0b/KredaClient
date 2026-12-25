@@ -8,7 +8,7 @@ import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
-import { utworzLacze, type EtapLacza } from "./lacze";
+import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
 import { najwyzejCo } from "./odstep";
 import type { DoSerwera, Obecny, OdSerwera } from "./protokol";
 import { RuchInnych, wysylanieKreski } from "./ruch";
@@ -25,10 +25,17 @@ export interface StanRozmowy {
 
 export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], odrzucono: false };
 
+export interface KoniecRozmowy {
+  /** O braku sesji mówi ekran logowania, który zastępuje tablicę. */
+  powod: Exclude<PowodOdmowy, "sesja">;
+  /** Czy były zmiany, których serwer nie zapisał. */
+  przepadly: boolean;
+}
+
 export interface SluchaczeRozmowy {
   poStanie(stan: StanRozmowy): void;
-  /** Nie mam już dostępu do tablicy. `przepadly` mówi, czy były zmiany, których serwer nie zapisał. */
-  poUtracieDostepu(przepadly: boolean): void;
+  /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
+  poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
 }
 
@@ -43,7 +50,8 @@ export interface Rozmowa {
   zakoncz(): void;
 }
 
-export function utworzRozmowe(tablica: string, elementy: Elementy, ekran: SluchaczeRozmowy): Rozmowa {
+/** Rozmowa należy do osoby o podanym nicku i tylko jako ona wysyła zmiany. */
+export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy, ekran: SluchaczeRozmowy): Rozmowa {
   let sluchacze: SluchaczeRozmowy | null = ekran;
   let stan = STAN_POCZATKOWY;
   /** Zapisane listy, o których miejscu wśród innych elementów dowiemy się dopiero z kawałków. */
@@ -51,7 +59,7 @@ export function utworzRozmowe(tablica: string, elementy: Elementy, ekran: Slucha
 
   const kawalki = new Kawalki(elementy);
   const ruchInnych = new RuchInnych((kreski, zmieniony) => sluchacze?.poRuchuInnych(kreski, zmieniony));
-  const lacze = utworzLacze(tablica, { poEtapie, poWiadomosci, poOdmowie });
+  const lacze = utworzLacze(tablica, nick, { poEtapie, poWiadomosci, poOdmowie });
   const kolejka = new Kolejka({
     jestPolaczenie,
     wyslij: lacze.wyslij,
@@ -86,15 +94,15 @@ export function utworzRozmowe(tablica: string, elementy: Elementy, ekran: Slucha
     }
   }
 
-  function poOdmowie(powod: "tablica" | "sesja") {
-    if (powod === "tablica") sluchacze?.poUtracieDostepu(!kolejka.pusta());
+  function poOdmowie(powod: PowodOdmowy) {
+    if (powod !== "sesja") sluchacze?.poKoncu({ powod, przepadly: !kolejka.pusta() });
     posprzataj();
   }
 
   function poWiadomosci(wiadomosc: OdSerwera) {
     switch (wiadomosc.typ) {
       case "osoby":
-        zmienStan({ osoby: nicki(wiadomosc.osoby, wiadomosc.ty) });
+        zmienStan({ osoby: nicki(nick, wiadomosc.osoby) });
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
         break;
       case "kawalek":
@@ -189,7 +197,6 @@ export function utworzRozmowe(tablica: string, elementy: Elementy, ekran: Slucha
   };
 }
 
-function nicki(osoby: Obecny[], ty: number): string[] {
-  const ja = osoby.filter(({ karta }) => karta === ty);
-  return [...new Set([...ja, ...osoby].map(({ nick }) => nick))];
+function nicki(moj: string, osoby: Obecny[]): string[] {
+  return [...new Set([moj, ...osoby.map(({ nick }) => nick)])];
 }

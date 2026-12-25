@@ -31,8 +31,17 @@ export interface PorcjaKawalka extends NumerKawalka {
   usuniete: string[];
 }
 
+export interface Osoby {
+  typ: "osoby";
+  /** Numer tej karty. */
+  ty: number;
+  osoby: Obecny[];
+}
+
+export const mojNick = ({ ty, osoby }: Osoby) => osoby.find(({ karta }) => karta === ty)?.nick;
+
 export type OdSerwera =
-  | { typ: "osoby"; ty: number; osoby: Obecny[] }
+  | Osoby
   | ({ typ: "kawalek" } & PorcjaKawalka)
   | { typ: "zmiana"; wersja: number; zmiany: Zmiana<ElementZSerwera>[] }
   | { typ: "potwierdzenie"; id: string; wersja: number; kolejnosc?: Record<string, number> }

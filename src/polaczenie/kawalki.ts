@@ -65,8 +65,7 @@ export class Kawalki {
     if (porcja.odNowa) {
       kawalek.czekaNaCalosc = false;
       kawalek.wersja = 0;
-      // Element, który leży też w innym znanym kawałku, zostaje: o tym, czy zniknął, powie tamten.
-      this.elementy.zapomnij((obrys) => nachodza(obrys, kawalek.obrys) && !this.wZnanym(obrys));
+      this.elementy.zapomnij((obrys) => nachodza(obrys, kawalek.obrys));
     }
     if (porcja.usuniete.length > 0) {
       const usuniete = new Set(porcja.usuniete);
@@ -90,10 +89,6 @@ export class Kawalki {
   /** Czy przyszło wszystko, o co prosiliśmy. */
   wczytane(): boolean {
     return ![...this.znane.values()].some(({ ogladany, wczytuje }) => ogladany && wczytuje);
-  }
-
-  private wZnanym(obrys: Obrys): boolean {
-    return [...this.znane.values()].some((kawalek) => kawalek.wersja > 0 && nachodza(obrys, kawalek.obrys));
   }
 
   /** Zapomina kawałki ponad limit, od najdawniej oglądanych, i te, których nie zdążyliśmy wczytać, a już ich nie widać. */

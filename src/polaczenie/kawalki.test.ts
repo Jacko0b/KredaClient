@@ -63,14 +63,27 @@ it("spóźnione porcje sprzed ponownej prośby o całość pomija", () => {
   expect(kawalki.wczytane()).toBe(false);
 });
 
-it("cały kawałek zastępuje poprzednią treść, ale nie rusza elementu, który leży też w sąsiednim", () => {
+it("cały kawałek zastępuje poprzednią treść, ale nie rusza elementu, który leży tylko w sąsiednim", () => {
   popros(A, B);
-  kawalki.przyjmij(calosc(A, 5, element("stary", 100), element("wspolny", BOK - 100, BOK + 100)));
-  kawalki.przyjmij(calosc(B, 5, element("wspolny", BOK - 100, BOK + 100)));
+  kawalki.przyjmij(calosc(A, 5, element("stary", 100)));
+  kawalki.przyjmij(calosc(B, 5, element("sasiad", BOK + 100)));
 
-  kawalki.przyjmij({ ...calosc(A, 9, element("nowy", 200)), dalej: true });
+  kawalki.przyjmij(calosc(A, 9, element("nowy", 200)));
 
-  expect(widoczne()).toEqual(["nowy", "wspolny"]);
+  expect(widoczne()).toEqual(["nowy", "sasiad"]);
+});
+
+it("gdy oba kawałki przychodzą od nowa, wspólny element zostaje tylko wtedy, gdy nadal jest na serwerze", () => {
+  const wspolne = [element("wymazany", BOK - 100, BOK + 100), element("obecny", BOK - 100, BOK + 100)];
+  popros(A, B);
+  kawalki.przyjmij(calosc(A, 5, ...wspolne));
+  kawalki.przyjmij(calosc(B, 5, ...wspolne));
+  popros(A, B);
+
+  kawalki.przyjmij(calosc(A, 9, wspolne[1]));
+  kawalki.przyjmij(calosc(B, 9, wspolne[1]));
+
+  expect(widoczne()).toEqual(["obecny"]);
 });
 
 it("element, który przeszedł do sąsiedniego kawałka, zostaje bez względu na kolejność odpowiedzi", () => {

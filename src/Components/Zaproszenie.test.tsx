@@ -105,3 +105,36 @@ it("„Mam już konto” prowadzi przez logowanie do dołączenia", async () => 
 
   expect(await screen.findByRole("button", { name: "Dołącz do tablicy" })).toBeDefined();
 });
+
+it("„Nie mam konta” wraca do zakładania konta z tego samego zaproszenia", async () => {
+  fetchMock.mockResolvedValueOnce(status(401)).mockResolvedValueOnce(Response.json("abc"));
+  await pokaz();
+  await screen.findByLabelText("Nick");
+  await kliknij("Mam już konto");
+  await kliknij("Nie mam konta");
+
+  await wypelnij();
+
+  expect(await screen.findByText("tablica")).toBeDefined();
+  const body = JSON.stringify({ nick: "kuba", haslo: "tajne haslo", klucz: "klucz" });
+  expect(fetchMock).toHaveBeenCalledWith("/api/konta", expect.objectContaining({ body }));
+});
+
+it("po wygaśnięciu sesji nie proponuje zakładania konta, także po „Mam już konto”", async () => {
+  fetchMock
+    .mockResolvedValueOnce(status(401))
+    .mockResolvedValueOnce(status(204))
+    .mockResolvedValueOnce(zalogowana())
+    .mockResolvedValueOnce(status(401));
+  await pokaz();
+  await screen.findByLabelText("Nick");
+  await kliknij("Mam już konto");
+  await userEvent.type(screen.getByLabelText("Nick"), "ola");
+  await userEvent.type(screen.getByLabelText("Hasło"), "tajne haslo{Enter}");
+  await screen.findByText("Ola");
+
+  await kliknij("Dołącz do tablicy");
+
+  expect(await screen.findByText("Sesja wygasła. Zaloguj się ponownie.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Nie mam konta" })).toBeNull();
+});

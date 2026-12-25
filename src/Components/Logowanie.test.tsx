@@ -15,10 +15,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function pokaz(sesja: Sesja = "brak", adres = "/") {
+function pokaz(sesja: Sesja = "brak", adres = "/", nieMamKonta?: () => void) {
   render(
     <MemoryRouter initialEntries={[adres]}>
-      <Logowanie sesja={sesja} />
+      <Logowanie sesja={sesja} nieMamKonta={nieMamKonta} />
     </MemoryRouter>,
   );
 }
@@ -80,15 +80,24 @@ it.each([
   expect(JSON.parse(fetchMock.mock.lastCall![1].body)).toEqual({ nick: "ola", haslo: "tajne haslo" });
 });
 
-it("w czasie czekania blokuje przycisk i pola", async () => {
+it("bez funkcji powrotu nie ma przycisku „Nie mam konta”", () => {
+  pokaz();
+
+  expect(screen.queryByRole("button", { name: "Nie mam konta" })).toBeNull();
+});
+
+it("w czasie czekania blokuje przyciski i pola", async () => {
   let odpowiedz: (tresc: Response) => void;
   fetchMock.mockReturnValue(new Promise<Response>((gotowe) => (odpowiedz = gotowe)));
-  pokaz();
+  pokaz("brak", "/zaproszenie", () => {});
+  const nieMamKonta = screen.getByRole<HTMLButtonElement>("button", { name: "Nie mam konta" });
 
   await wyslij();
 
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Logowanie…" }).disabled).toBe(true);
+  expect(nieMamKonta.disabled).toBe(true);
   expect([nick().readOnly, haslo().readOnly]).toEqual([true, true]);
   await act(async () => odpowiedz(new Response(null, { status: 500 })));
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zaloguj się" }).disabled).toBe(false);
+  expect(nieMamKonta.disabled).toBe(false);
 });

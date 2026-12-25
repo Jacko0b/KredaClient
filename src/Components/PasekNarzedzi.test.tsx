@@ -1,28 +1,27 @@
-/** Testy paska narzędzi: który Escape zamyka kolory ołówka. */
+/** Testy paska narzędzi: który Escape zamyka panel rysowania. */
 import { fireEvent, render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { KOLORY } from "./kolory";
 import { PasekNarzedzi } from "./PasekNarzedzi";
+import { STYLE_POCZATKOWE } from "./wygladKresek";
 
-it("Escape zamyka kolory, ale nie ten z okna dialogowego", () => {
-  const pokazKolory = vi.fn();
+it("Escape zamyka panel rysowania, ale nie ten z okna dialogowego", () => {
+  const pokazPanel = vi.fn();
   const { getByText } = render(
     <>
       <PasekNarzedzi
-        wybrane="olowek"
-        wybierzNarzedzie={vi.fn()}
-        wybranyStyl={KOLORY[0].styl}
-        wybierzStyl={vi.fn()}
-        koloryOtwarte
-        pokazKolory={pokazKolory}
+        wybrane="rysowanie"
+        wybierz={vi.fn()}
+        rysowanie={{ wybrane: "olowek", wybierz: vi.fn(), styl: STYLE_POCZATKOWE.olowek, zmienStyl: vi.fn() }}
+        panelOtwarty
+        pokazPanel={pokazPanel}
       />
       <dialog open>okno</dialog>
     </>,
   );
 
   fireEvent.keyDown(getByText("okno"), { key: "Escape" });
-  expect(pokazKolory).not.toHaveBeenCalled();
+  expect(pokazPanel).not.toHaveBeenCalled();
 
   fireEvent.keyDown(document.body, { key: "Escape" });
-  expect(pokazKolory).toHaveBeenCalledWith(false);
+  expect(pokazPanel).toHaveBeenCalledWith(false);
 });

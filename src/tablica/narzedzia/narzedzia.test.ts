@@ -1,10 +1,12 @@
-/** Testy ołówka i gumki na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
+/** Testy ołówka, zakreślacza i gumki na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
 import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
-import { NAJWIECEJ_PUNKTOW, olowek } from "./olowek";
+import { olowek } from "./olowek";
+import { NAJWIECEJ_PUNKTOW } from "./prowadzenieKreski";
+import { zakreslacz } from "./zakreslacz";
 
 const STYL = { kolor: "#f76c00", grubosc: 30, krycie: 100 };
 const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
@@ -116,6 +118,38 @@ it("ołówek dzieli kreskę za długą dla protokołu na części, które stykaj
   expect(czesci.flatMap((punkty, i) => punkty.slice(i === 0 ? 0 : 1, i === 2 ? undefined : -1))).toEqual(
     zygzak.map((punkt) => expect.objectContaining(punkt)),
   );
+});
+
+it("zakreślacz pomija nacisk pena na żywo i w gotowej kresce", () => {
+  const { elementy, naZywo, otoczenie } = przygotuj();
+  const narzedzie = zakreslacz(otoczenie);
+
+  narzedzie.nacisnieto({ x: 0, y: 0, nacisk: 100 });
+  narzedzie.przesunieto([{ x: 100, y: 0, nacisk: 500 }, { x: 100, y: 100, nacisk: 900 }]);
+  expect(naZywo.at(-1)).toMatchObject([{ przesuniecia: [[100, 0], [0, 100]] }]);
+  narzedzie.puszczono();
+
+  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ przesuniecia: [[100, 0], [0, 100]] }]);
+});
+
+it("bardzo długa kreska zakreślacza jest jednym elementem, który mieści się w protokole", () => {
+  const { elementy, otoczenie } = przygotuj();
+  const narzedzie = zakreslacz(otoczenie);
+  // Pętelki o promieniu 10 px z punktem co 3 px: przy zwykłej tolerancji potrzebne są wszystkie.
+  const petelki = Array.from({ length: 2 * NAJWIECEJ_PUNKTOW }, (_, i) => ({
+    x: Math.round(i * 8 + 100 * Math.cos(i * 0.3)),
+    y: Math.round(100 * Math.sin(i * 0.3)),
+  }));
+
+  narzedzie.nacisnieto(petelki[0]);
+  narzedzie.przesunieto(petelki.slice(1));
+  narzedzie.puszczono();
+
+  const kreski = elementy.wObszarze(WSZEDZIE);
+  expect(kreski).toHaveLength(1);
+  const punkty = punktyKreski(kreski[0]);
+  expect(punkty.length).toBeLessThanOrEqual(NAJWIECEJ_PUNKTOW);
+  expect([punkty[0], punkty.at(-1)]).toMatchObject([petelki[0], petelki.at(-1)!]);
 });
 
 it("gumka po puszczeniu usuwa jedną listą elementy przecięte szybkim ruchem, a inne zostawia", () => {

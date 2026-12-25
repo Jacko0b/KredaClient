@@ -13,8 +13,8 @@ $color-error:       #b3261e;
 
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
-// Okno dość szerokie, żeby kolory ołówka stały w jednym rzędzie z nagłówkiem. W węższym leżą pod nim.
-$kolory-w-rzedzie:  "(min-width: 820px)";
+// Okno dość szerokie, żeby panel rysowania stał obok nagłówka. W węższym leży pod nim.
+$panel-obok:        "(min-width: 820px)";
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -448,8 +448,8 @@ html:has(#Board) {
     border-radius: 24px;
     background-color: $color-bg;
 
-    // Zostawia miejsce na kolory na środku okna: połowa ich panelu (150), margines i przerwa (po 16).
-    @media #{$kolory-w-rzedzie} { max-width: min(320px, 50vw - 182px); }
+    // Zostawia miejsce na panel rysowania na środku okna: połowa panelu (133), margines i przerwa (po 16).
+    @media #{$panel-obok} { max-width: min(320px, 50vw - 165px); }
 
     a {
       flex-shrink: 0;
@@ -562,6 +562,7 @@ html:has(#Board) {
     user-select: none;
 
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
+    &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
     &[data-przesuwanie="mozna"] { cursor: grab; }
@@ -594,16 +595,32 @@ html:has(#Board) {
     }
   }
 
-  // —— kolory ołówka ————————————————————————————————————————————————
-  .kolory {
+  // —— panel rysowania ——————————————————————————————————————————————
+  .panel-rysowania {
     @include na-srodku-w-poziomie;
     top: 72px;
+    width: 266px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
+    flex-direction: column;
     gap: 4px;
     padding: 6px;
 
-    @media #{$kolory-w-rzedzie} { top: 16px; }
-
+    @media #{$panel-obok} { top: 16px; }
+  }
+  .rzad, .szerokosci, .kolory {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  // Kreska oddziela szerokości od narzędzi.
+  .szerokosci::before {
+    content: "";
+    width: 2px;
+    height: 28px;
+    margin: 0 4px;
+    background-color: $color-border;
+  }
+  .kolory {
     button {
       display: flex;
       justify-content: center;
@@ -618,6 +635,7 @@ html:has(#Board) {
     span {
       width: 28px;
       height: 28px;
+      border: 1px solid $color-field; // bez niej blade kolory giną na białym
       border-radius: 50%;
     }
     // Przerwa w kolorze tła oddziela pierścień od próbki w tym samym kolorze.

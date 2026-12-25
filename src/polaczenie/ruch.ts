@@ -1,6 +1,6 @@
 /** Kreski, które ktoś jeszcze rysuje: wysyłanie mojej po kawałku i składanie cudzych z takich kawałków. */
 import { suma, type Obrys } from "../tablica/geometria";
-import { NAJWIECEJ_PUNKTOW } from "../tablica/narzedzia/olowek";
+import { NAJWIECEJ_PUNKTOW } from "../tablica/narzedzia/prowadzenieKreski";
 import type { ElementTablicy } from "../tablica/rodzaje";
 import {
   kreska,

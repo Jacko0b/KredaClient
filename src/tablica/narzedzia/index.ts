@@ -13,4 +13,4 @@ export const narzedzia = { olowek, zakreslacz, gumka, lapka } satisfies Record<
 export type NazwaNarzedzia = keyof typeof narzedzia;
 
 /** Narzędzia, które zostawiają kreskę i mają własny styl. */
-export type NarzedzieRysowania = "olowek" | "zakreslacz";
+export type NarzedzieRysowania = Extract<NazwaNarzedzia, "olowek" | "zakreslacz">;

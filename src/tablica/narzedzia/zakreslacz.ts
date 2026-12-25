@@ -23,7 +23,7 @@ function zmiescWElemencie(punkty: PunktWskaznika[], uprosc: Uprosc): PunktWskazn
   let potrzebne = uprosc(punkty, tolerancja);
   while (potrzebne.length > NAJWIECEJ_PUNKTOW) {
     tolerancja *= 2;
-    potrzebne = uprosc(potrzebne, tolerancja);
+    potrzebne = uprosc(punkty, tolerancja);
   }
   return potrzebne;
 }

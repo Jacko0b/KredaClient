@@ -47,6 +47,13 @@ it("cofa od ostatniego działania, a ponawia w odwrotnej kolejności", () => {
   expect(poZmianie).toHaveBeenLastCalledWith(true, false);
 });
 
+it("następne działania nie zgłaszają ekranowi tego samego stanu przycisków", () => {
+  historia.wykonaj([[dodanie("a")]]);
+  historia.wykonaj([[dodanie("b")]]);
+
+  expect(poZmianie.mock.calls).toEqual([[true, false]]);
+});
+
 it("bez historii nic nie wysyła", () => {
   historia.cofnij();
   historia.ponow();

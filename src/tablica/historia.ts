@@ -10,13 +10,14 @@ export type Dzialanie = MojaZmiana[][];
 export interface OtoczenieHistorii {
   /** Wykonuje jedną listę zmian. */
   wykonaj(zmiany: MojaZmiana[]): void;
-  /** Woła się po każdym działaniu, cofnięciu i ponowieniu. */
+  /** Woła się tylko wtedy, gdy któraś z odpowiedzi jest inna niż poprzednio. Na początku obie to „nie”. */
   poZmianie(moznaCofnac: boolean, moznaPonowic: boolean): void;
 }
 
 export class Historia {
   private doCofniecia: Dzialanie[] = [];
   private doPonowienia: Dzialanie[] = [];
+  private zgloszone = { cofnac: false, ponowic: false };
   private readonly elementy: Elementy;
   private readonly otoczenie: OtoczenieHistorii;
 
@@ -48,6 +49,15 @@ export class Historia {
       return odwrotna;
     });
     naStos.push(odwrotne.reverse());
-    this.otoczenie.poZmianie(this.doCofniecia.length > 0, this.doPonowienia.length > 0);
+    this.zglos();
+  }
+
+  /** Bez porównania każda kreska odświeżałaby ekran, choć przyciski się nie zmieniają. */
+  private zglos() {
+    const cofnac = this.doCofniecia.length > 0;
+    const ponowic = this.doPonowienia.length > 0;
+    if (cofnac === this.zgloszone.cofnac && ponowic === this.zgloszone.ponowic) return;
+    this.zgloszone = { cofnac, ponowic };
+    this.otoczenie.poZmianie(cofnac, ponowic);
   }
 }

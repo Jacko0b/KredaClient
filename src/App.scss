@@ -147,6 +147,38 @@ html:has(#Board) {
   }
 }
 
+// Osobne reguły dla WebKit i Firefoksa: nieznany pseudoelement unieważniłby całą wspólną regułę.
+@mixin tor-suwaka {
+  height: 4px;
+  border-radius: 2px;
+  background-color: $color-field;
+}
+@mixin uchwyt-suwaka {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px solid $color-text;
+  border-radius: 50%;
+  background-color: $color-active;
+}
+.suwak {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track { @include tor-suwaka; }
+  &::-moz-range-track { @include tor-suwaka; }
+  &::-webkit-slider-thumb {
+    @include uchwyt-suwaka;
+    appearance: none;
+    margin-top: -10px; // środek uchwytu na środku toru
+  }
+  &::-moz-range-thumb { @include uchwyt-suwaka; }
+}
+
 .komunikat {
   display: flex;
   gap: 8px;
@@ -601,7 +633,7 @@ html:has(#Board) {
   .panel-rysowania {
     @include na-srodku-w-poziomie;
     top: 72px;
-    width: 266px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
+    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -609,21 +641,32 @@ html:has(#Board) {
 
     @media #{$panel-obok} { top: 16px; }
   }
-  .rzad, .szerokosci, .kolory {
+  .rzad, .kolory {
     display: flex;
     align-items: center;
     gap: 4px;
   }
-  // Kreska oddziela szerokości od narzędzi.
-  .szerokosci::before {
-    content: "";
+  // Kreska oddziela narzędzia od ich grubości.
+  .rozdzielnik {
     width: 2px;
     height: 28px;
     margin: 0 4px;
     background-color: $color-border;
   }
+  .podglad-kreski {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    span {
+      width: 40px;
+      border-radius: 20px;
+    }
+  }
   .kolory {
-    button {
+    button, label {
       display: flex;
       justify-content: center;
       align-items: center;
@@ -634,16 +677,47 @@ html:has(#Board) {
       background: none;
       cursor: pointer;
     }
-    span {
+    button > span, label > span {
       width: 28px;
       height: 28px;
-      border: 1px solid $color-field; // bez niej blade kolory giną na białym
       border-radius: 50%;
     }
+    button > span { border: 1px solid $color-field; } // bez niej blade kolory giną na białym
+
+    // „Własny kolor”: tęczowy pierścień, a w środku wybrany kolor spoza palety.
+    label {
+      position: relative;
+      &:has(:focus-visible) {
+        outline: 3px solid $color-text;
+        outline-offset: 2px;
+      }
+      > span {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+      }
+      span span {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background-color: $color-bg;
+      }
+    }
+    // Niewidoczne, ale na całym polu: to ono przyjmuje dotyk i fokus i otwiera okno wyboru.
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
     // Przerwa w kolorze tła oddziela pierścień od próbki w tym samym kolorze.
     @mixin pierscien($kolor) { box-shadow: 0 0 0 2px $color-bg, 0 0 0 5px $kolor; }
-    button:hover span { @include pierscien($color-border); }
-    button[aria-pressed="true"] span { @include pierscien($color-text); }
+    button:hover > span, label:hover > span { @include pierscien($color-border); }
+    button[aria-pressed="true"] > span, label[aria-current="true"] > span { @include pierscien($color-text); }
   }
 
   // —— przybliżanie ——————————————————————————————————————————————————

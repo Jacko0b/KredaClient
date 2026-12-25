@@ -10,12 +10,13 @@ import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
+import type { Styl } from "../tablica/rodzaje/kreska";
 import { sluchajSkrotow } from "../tablica/skroty";
 import { CofnijPonow } from "./CofnijPonow";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
-import { STYLE_POCZATKOWE } from "./wygladKresek";
+import { odczytajStyle, zapiszStyle } from "./ustawieniaRysowania";
 import { Zapros } from "./Zapros";
 
 interface WhiteboardProps extends OpisTablicy {
@@ -32,7 +33,7 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   const historiaRef = useRef<Historia | null>(null);
   const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
   const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
-  const [style, setStyle] = useState(STYLE_POCZATKOWE);
+  const [style, setStyle] = useState(odczytajStyle);
   const [panelOtwarty, setPanelOtwarty] = useState(false);
   const [procent, setProcent] = useState(100);
   const [stan, setStan] = useState(STAN_POCZATKOWY);
@@ -74,6 +75,12 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
+
+  const zmienStyl = (nowy: Styl) => {
+    const nowe = { ...style, [rysujace]: nowy };
+    setStyle(nowe);
+    zapiszStyle(nowe);
+  };
 
   /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
   const cofnij = useCallback(() => {
@@ -123,7 +130,7 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
           wybrane: rysujace,
           wybierz: setRysujace,
           styl,
-          zmienStyl: (nowy) => setStyle({ ...style, [rysujace]: nowy }),
+          zmienStyl,
         }}
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}

@@ -143,14 +143,14 @@ it("lista zapisana przed zerwaniem nie znika z ekranu, a po wczytaniu kawałków
   expect(widoczne()).toEqual(["zostala"]);
 });
 
-it("po potwierdzeniu samego usuwania, które nie podaje kolejności, element nie wraca", async () => {
+it("po potwierdzeniu samego usuwania, które ma pustą kolejność, element nie wraca", async () => {
   const { usun, widoczne } = zacznij();
   gniazdo().wpusc();
   gniazdo().dajKawalki(1, [{ ...kreska("a"), kolejnosc: 1, wersja: 1 }]);
 
   usun("a");
   await minelo(20);
-  gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy()[0].id, wersja: 2 });
+  gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy()[0].id, wersja: 2, kolejnosc: {} });
 
   expect(widoczne()).toEqual([]);
 });
@@ -379,4 +379,23 @@ it("po wyjściu z tablicy zamyka połączenie dopiero, gdy serwer potwierdzi zmi
   gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy()[0].id, wersja: 1, kolejnosc: { a: 1 } });
   expect(gniazdo().close).toHaveBeenCalled();
   expect(zamykanieKartyPyta()).toBe(false);
+});
+
+it("element usunięty i przywrócony tuż przed zerwaniem zostaje, gdy serwer potwierdza obie listy jako powtórki", async () => {
+  const { usun, widoczne } = zacznij();
+  const a = { ...kreska("a"), kolejnosc: 1 };
+  gniazdo().wpusc();
+  gniazdo().dajKawalki(1, [a]);
+  usun("a");
+  rozmowa.wykonaj([{ operacja: "dodaj", id: "a" }]);
+  await minelo(100);
+  gniazdo().onclose!({ code: 1006 });
+  await minelo(500);
+  gniazdo().wpusc();
+  await minelo(100);
+
+  gniazdo().dajKawalki(3, [a]);
+  for (const { id } of gniazdo().listy()) gniazdo().odbierz({ typ: "potwierdzenie", id, wersja: 3 });
+
+  expect(widoczne()).toEqual(["a"]);
 });

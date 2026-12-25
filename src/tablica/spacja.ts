@@ -1,12 +1,12 @@
 /** Spacja trzymana poza polem do pisania: włącza przesuwanie tablicy myszą. */
+import { wPolu } from "./pole";
 
 /** Woła `poZmianie`, gdy spacja zostaje wciśnięta albo puszczona. Słucha do przerwania `signal`. */
 export function pilnujSpacji(poZmianie: (wcisnieta: boolean) => void, signal: AbortSignal) {
   window.addEventListener(
     "keydown",
     ({ code, target }) => {
-      const wPolu = target instanceof Element && target.closest("input, textarea, [contenteditable]");
-      if (code === "Space" && !wPolu) poZmianie(true);
+      if (code === "Space" && !wPolu(target)) poZmianie(true);
     },
     { signal },
   );

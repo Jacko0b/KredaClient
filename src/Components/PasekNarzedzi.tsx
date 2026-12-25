@@ -1,71 +1,72 @@
 /**
- * Pasek z narzędziami tablicy, a przy Ołówku wybór koloru, który otwiera i zamyka. Czy pasek stoi pionowo, czy leży
+ * Pasek z narzędziami tablicy, a przy „Rysowaniu” panel, który otwiera i zamyka. Czy pasek stoi pionowo, czy leży
  * poziomo, decyduje App.scss.
  */
 import { Fragment, useEffect, useRef } from "react";
-import type { NazwaNarzedzia } from "../tablica/narzedzia";
-import type { Styl } from "../tablica/rodzaje/kreska";
+import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
+import { PanelRysowania, type Rysowanie } from "./PanelRysowania";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
-import { WyborKoloru } from "./WyborKoloru";
+import { IKONY_RYSOWANIA } from "./wygladKresek";
 
-// Przycisk bez narzędzia czeka na swoje zadanie i nie daje się wybrać.
-const PRZYCISKI: { nazwa: string; ikona: string; narzedzie?: NazwaNarzedzia }[] = [
+/** „Rysowanie” to jeden przycisk dla wszystkich narzędzi rysowania. Które z nich rysuje, wybiera się w panelu. */
+export type WyborWPasku = "rysowanie" | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
+
+// Przycisk bez wyboru czeka na swoje zadanie i nie daje się nacisnąć.
+const przyciski = (ikonaRysowania: string): { nazwa: string; ikona: string; wybor?: WyborWPasku }[] => [
   { nazwa: "Zaznaczanie", ikona: "/cursor.svg" },
-  { nazwa: "Łapka", ikona: "/Hand.svg", narzedzie: "lapka" },
-  { nazwa: "Ołówek", ikona: "/pencil.svg", narzedzie: "olowek" },
-  { nazwa: "Gumka", ikona: "/Rubber.svg", narzedzie: "gumka" },
+  { nazwa: "Łapka", ikona: "/Hand.svg", wybor: "lapka" },
+  { nazwa: "Rysowanie", ikona: ikonaRysowania, wybor: "rysowanie" },
+  { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },
   { nazwa: "Obraz", ikona: "/image.svg" },
   { nazwa: "Tekst", ikona: "/Text.svg" },
 ];
 
 type Props = {
-  wybrane: NazwaNarzedzia;
-  wybierzNarzedzie: (narzedzie: NazwaNarzedzia) => void;
-  wybranyStyl: Styl;
-  wybierzStyl: (styl: Styl) => void;
-  koloryOtwarte: boolean;
-  pokazKolory: (otwarte: boolean) => void;
+  wybrane: WyborWPasku;
+  wybierz: (wybor: WyborWPasku) => void;
+  rysowanie: Rysowanie;
+  panelOtwarty: boolean;
+  pokazPanel: (otwarty: boolean) => void;
 };
 
-export function PasekNarzedzi(props: Props) {
-  const { wybrane, wybierzNarzedzie, wybranyStyl, wybierzStyl, koloryOtwarte, pokazKolory } = props;
-  const olowekRef = useRef<HTMLButtonElement>(null);
+export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel }: Props) {
+  const rysowanieRef = useRef<HTMLButtonElement>(null);
 
   // Na oknie, bo po kliknięciu tła panelu fokus nie jest na żadnym przycisku.
   useEffect(() => {
-    if (!koloryOtwarte) return;
+    if (!panelOtwarty) return;
     const zamknijEscapem = ({ key, target }: KeyboardEvent) => {
       // Escape w oknie dialogowym zamyka tylko to okno.
       if (key !== "Escape" || (target instanceof Element && target.closest("dialog"))) return;
-      pokazKolory(false);
-      olowekRef.current!.focus();
+      pokazPanel(false);
+      rysowanieRef.current!.focus();
     };
     window.addEventListener("keydown", zamknijEscapem);
     return () => window.removeEventListener("keydown", zamknijEscapem);
-  }, [koloryOtwarte, pokazKolory]);
+  }, [panelOtwarty, pokazPanel]);
 
   return (
     <div className="panel pasek-narzedzi" role="group" aria-label="Narzędzia">
-      {PRZYCISKI.map(({ nazwa, ikona, narzedzie }) => {
-        const olowek = narzedzie === "olowek";
+      {przyciski(IKONY_RYSOWANIA[rysowanie.wybrane]).map(({ nazwa, ikona, wybor }) => {
+        const otwieraPanel = wybor === "rysowanie";
         return (
           <Fragment key={nazwa}>
             <PrzyciskNarzedzia
-              ref={olowek ? olowekRef : undefined}
+              ref={otwieraPanel ? rysowanieRef : undefined}
               nazwa={nazwa}
               ikona={ikona}
-              wybrany={narzedzie === wybrane}
-              rozwiniety={olowek ? koloryOtwarte : undefined}
-              disabled={!narzedzie}
+              wybrany={wybor === wybrane}
+              rozwiniety={otwieraPanel ? panelOtwarty : undefined}
+              disabled={!wybor}
               onClick={() => {
-                if (!narzedzie) return;
-                wybierzNarzedzie(narzedzie);
-                // Otwarty panel oznacza aktywny Ołówek, więc ponowne naciśnięcie go zamyka.
-                pokazKolory(olowek && !koloryOtwarte);
+                if (!wybor) return;
+                wybierz(wybor);
+                // Otwarty panel oznacza aktywne „Rysowanie”, więc ponowne naciśnięcie go zamyka.
+                pokazPanel(otwieraPanel && !panelOtwarty);
               }}
             />
-            {/* Zaraz za Ołówkiem, żeby klawisz Tab szedł z niego do próbek. */}
-            {olowek && koloryOtwarte && <WyborKoloru wybrany={wybranyStyl} wybierz={wybierzStyl} />}
+            {/* Zaraz za przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
+            {otwieraPanel && panelOtwarty && <PanelRysowania {...rysowanie} />}
           </Fragment>
         );
       })}

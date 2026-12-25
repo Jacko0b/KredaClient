@@ -61,7 +61,7 @@ it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej
   wskaznik("pointerup", 10, 20);
 
   expect(wykonaj.mock.calls).toEqual([
-    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]],
+    [[[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]]],
   ]);
 });
 
@@ -79,7 +79,7 @@ it("sam ruch, przed naciśnięciem i po puszczeniu, niczego nie rysuje", () => {
 
   expect(requestAnimationFrame).not.toHaveBeenCalled();
   expect(wykonaj.mock.calls).toEqual([
-    [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[200, 0]] }) }]],
+    [[[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[200, 0]] }) }]]],
   ]);
 });
 
@@ -103,7 +103,7 @@ it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
   wskaznik("pointerdown", 10, 20);
   wskaznik("pointerup", 10, 20);
 
-  expect(wykonaj).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+  expect(wykonaj).toHaveBeenCalledWith([[{ operacja: "usun", id: "a" }]]);
 });
 
 it("element dotknięty gumką znika w trakcie ruchu, a po drugim palcu wraca i nic nie wychodzi", () => {
@@ -163,7 +163,7 @@ it("pen, który przy naciśnięciu podaje dokładnie 0,5, nie mierzy nacisku i r
     pen("pointerdown", 0, naPoczatku);
     pen("pointermove", 20, potem);
     pen("pointerup", 20, 0);
-    return wykonaj.mock.lastCall![0][0].element.przesuniecia;
+    return wykonaj.mock.lastCall![0][0][0].element.przesuniecia;
   };
 
   expect(narysuj(0.5, 0.6)).toEqual([[200, 0]]);
@@ -193,5 +193,36 @@ it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących 
 
   palec("pointerdown", 3, 0);
   palec("pointerup", 3, 0);
-  expect(wykonaj).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -1000, y: 0 }) }]);
+  expect(wykonaj).toHaveBeenCalledWith([[{ operacja: "dodaj", element: expect.objectContaining({ x: -1000, y: 0 }) }]]);
+});
+
+it("przerwana kreska przepada, a reszta ruchu nic nie robi, choć następny rysuje", () => {
+  const { plotno, wykonaj, poRuchu, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  expect(plotno.trwaZmienianie()).toBe(false);
+
+  wskaznik("pointerdown", 10, 20);
+  expect(plotno.trwaZmienianie()).toBe(true);
+  plotno.przerwijZmienianie();
+  expect(plotno.trwaZmienianie()).toBe(false);
+  expect(poRuchu).toHaveBeenLastCalledWith([]);
+  poRuchu.mockClear();
+  wskaznik("pointermove", 30, 20);
+  wskaznik("pointerup", 30, 20);
+  expect(poRuchu).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+  expect(wykonaj).toHaveBeenCalledTimes(1);
+});
+
+it("przesuwanie widoku nie jest zmienianiem tablicy, więc nie da się go tak przerwać", () => {
+  const { plotno, wskaznik } = przygotuj();
+  plotno.wybierz("lapka", STYL);
+
+  wskaznik("pointerdown", 10, 20);
+  expect(plotno.trwaZmienianie()).toBe(false);
+  plotno.przerwijZmienianie();
+  expect(vi.mocked(requestAnimationFrame)).not.toHaveBeenCalled();
 });

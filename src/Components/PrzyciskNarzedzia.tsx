@@ -1,4 +1,4 @@
-/** Kwadratowy przycisk z samą ikoną, wspólny dla paska narzędzi i panelu przybliżania. */
+/** Kwadratowy przycisk z samą ikoną, wspólny dla paska narzędzi, cofania i panelu przybliżania. */
 import type { Ref } from "react";
 
 type Props = {
@@ -11,9 +11,11 @@ type Props = {
   disabled?: boolean;
   /** Tylko dla przycisku, który otwiera panel: czy panel jest otwarty. */
   rozwiniety?: boolean;
+  /** Skróty klawiszowe w zapisie `aria-keyshortcuts`. */
+  skroty?: string;
 };
 
-export function PrzyciskNarzedzia({ nazwa, ikona, onClick, wybrany, disabled, rozwiniety, ref }: Props) {
+export function PrzyciskNarzedzia({ nazwa, ikona, onClick, wybrany, disabled, rozwiniety, skroty, ref }: Props) {
   return (
     <button
       ref={ref}
@@ -22,6 +24,7 @@ export function PrzyciskNarzedzia({ nazwa, ikona, onClick, wybrany, disabled, ro
       aria-label={nazwa}
       aria-pressed={wybrany}
       aria-expanded={rozwiniety}
+      aria-keyshortcuts={skroty}
       disabled={disabled}
       onClick={onClick}
     >

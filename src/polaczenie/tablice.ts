@@ -29,6 +29,13 @@ export async function utworzTablice(): Promise<string> {
 /** Początek adresu wszystkich żądań o jedną tablicę. */
 export const adresTablicy = (id: string) => `/api/tablice/${encodeURIComponent(id)}`;
 
-export async function pobierzTablice(id: string): Promise<{ nazwa: string; rola: Rola }> {
+export interface OpisTablicy {
+  nazwa: string;
+  rola: Rola;
+  /** Osoba, która o nią zapytała. */
+  nick: string;
+}
+
+export async function pobierzTablice(id: string): Promise<OpisTablicy> {
   return (await zapytajJakoOsoba("GET", adresTablicy(id))).json();
 }

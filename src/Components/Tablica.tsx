@@ -1,7 +1,8 @@
-/** Wejście na tablicę z adresu: pyta serwer o jej nazwę, a dopiero po zgodzie pokazuje rysowanie. */
-import { useCallback, useEffect } from "react";
+/** Wejście na tablicę z adresu: pyta serwer o jej nazwę, po zgodzie pokazuje rysowanie, a po końcu rozmowy komunikat. */
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { pobierzTablice } from "../polaczenie/tablice";
+import type { KoniecRozmowy } from "../polaczenie/rozmowa";
+import { pobierzTablice, type OpisTablicy } from "../polaczenie/tablice";
 import { usePobrane } from "../polaczenie/usePobrane";
 import { kodOdmowy } from "../polaczenie/zapytanie";
 import { NieZnaleziono } from "./NieZnaleziono";
@@ -11,23 +12,59 @@ import Whiteboard from "./Whiteboard";
 export function Tablica() {
   const { id = "" } = useParams();
   const { pobrane, sprobujPonownie } = usePobrane(useCallback(() => pobierzTablice(id), [id]));
-  const nazwa = pobrane.etap === "gotowe" ? pobrane.dane.nazwa : null;
 
+  if (pobrane.etap === "ladowanie") return <main className="srodek">Wczytywanie tablicy…</main>;
+  if (pobrane.etap === "gotowe") return <OtwartaTablica key={id} id={id} opis={pobrane.dane} />;
+  if (!nieMaTablicy(pobrane.blad)) return <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
+  return (
+    <NieZnaleziono naglowek="Nie ma takiej tablicy">
+      Mogła zostać usunięta albo nie masz do niej dostępu.
+    </NieZnaleziono>
+  );
+}
+
+function OtwartaTablica({ id, opis }: { id: string; opis: OpisTablicy }) {
+  const [koniec, setKoniec] = useState<KoniecRozmowy | null>(null);
+  if (koniec) return <ZamknietaTablica {...koniec} />;
+  return (
+    <>
+      <TytulKarty nazwa={opis.nazwa} />
+      <Whiteboard id={id} {...opis} poKoncu={setKoniec} />
+    </>
+  );
+}
+
+function TytulKarty({ nazwa }: { nazwa: string }) {
   useEffect(() => {
-    if (nazwa === null) return;
     const zwyklyTytul = document.title;
     document.title = `${nazwa} – Kreda`;
     return () => {
       document.title = zwyklyTytul;
     };
   }, [nazwa]);
+  return null;
+}
 
-  if (pobrane.etap === "ladowanie") return <main className="srodek">Wczytywanie tablicy…</main>;
-  if (pobrane.etap === "gotowe") return <Whiteboard id={id} {...pobrane.dane} />;
-  if (!nieMaTablicy(pobrane.blad)) return <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
+const POWODY_ZAMKNIECIA: Record<KoniecRozmowy["powod"], { naglowek: string; tresc: string }> = {
+  tablica: {
+    naglowek: "Nie masz już dostępu do tej tablicy",
+    tresc: "Właściciel mógł usunąć Cię z tablicy. Żeby wrócić, poproś o nowe zaproszenie.",
+  },
+  osoba: {
+    naglowek: "W tej przeglądarce zalogowano inne konto",
+    tresc: "Żeby dalej rysować, otwórz tablicę jeszcze raz.",
+  },
+};
+
+/** Pojawia się bez działania osoby, więc czytnik ekranu odczytuje go od razu. */
+function ZamknietaTablica({ powod, przepadly }: KoniecRozmowy) {
+  const { naglowek, tresc } = POWODY_ZAMKNIECIA[powod];
   return (
-    <NieZnaleziono naglowek="Nie ma takiej tablicy">
-      Mogła zostać usunięta albo nie masz do niej dostępu.
+    <NieZnaleziono naglowek={naglowek}>
+      <span role="alert">
+        {tresc}
+        {przepadly && " Ostatnie zmiany nie zostały zapisane."}
+      </span>
     </NieZnaleziono>
   );
 }

@@ -8,7 +8,7 @@ export default defineConfig({
         host: '127.0.0.1', // sam "localhost" bywa tylko adresem IPv6
         port: 8080,
         strictPort: true, // serwer przyjmuje zmiany tylko z adresu, który ma w KREDA_ADRESY
-        proxy: { '/api': `http://localhost:${process.env.PORT_SERWERA ?? 5000}` },
+        proxy: { '/api': { target: `http://localhost:${process.env.PORT_SERWERA ?? 5000}`, ws: true } },
     },
     test: {
         globals: true, // Testing Library sama sprząta po teście tylko wtedy, gdy widzi globalne afterEach

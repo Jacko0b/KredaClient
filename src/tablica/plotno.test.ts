@@ -1,5 +1,6 @@
-/** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a przyjęte zmiany są na tablicy i nie wracają. */
+/** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a to, co trafi do `Elementy`, jest na tablicy. */
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
+import { Elementy } from "./elementy";
 import { utworzPlotno } from "./plotno";
 import { kreskaZPunktow } from "./rodzaje/kreska";
 
@@ -26,35 +27,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+let ostatniaKolejnosc = 0;
+
 function przygotuj() {
   const kontener = document.createElement("div");
   kontener.setPointerCapture = vi.fn();
-  const poZmianie = vi.fn();
-  const plotno = utworzPlotno(kontener, { poZmianie });
+  const wykonaj = vi.fn();
+  const poRuchu = vi.fn();
+  const elementy = new Elementy();
+  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu });
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1) => {
     const opis = { clientX, clientY, pointerId, pointerType: "mouse" };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
   };
-  return { kontener, poZmianie, plotno, wskaznik };
+  const dodajKropke = (id: string, x: number, y: number) =>
+    elementy.przyjmij([
+      { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
+    ]);
+  return { kontener, wykonaj, poRuchu, plotno, wskaznik, dodajKropke };
 }
 
 it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
-  const { plotno, poZmianie, wskaznik } = przygotuj();
+  const { plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
 
   wskaznik("pointerdown", 10, 20);
   wskaznik("pointerdown", 500, 500, 2);
   wskaznik("pointerup", 500, 500, 2);
-  expect(poZmianie).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
   wskaznik("pointerup", 10, 20);
 
-  expect(poZmianie.mock.calls).toEqual([
+  expect(wykonaj.mock.calls).toEqual([
     [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [], ...STYL }) }]],
   ]);
 });
 
 it("sam ruch, przed naciśnięciem i po puszczeniu, niczego nie rysuje", () => {
-  const { plotno, poZmianie, wskaznik } = przygotuj();
+  const { plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
 
   wskaznik("pointermove", 300, 300);
@@ -66,38 +75,47 @@ it("sam ruch, przed naciśnięciem i po puszczeniu, niczego nie rysuje", () => {
   wskaznik("pointermove", 400, 400);
 
   expect(requestAnimationFrame).not.toHaveBeenCalled();
-  expect(poZmianie.mock.calls).toEqual([
+  expect(wykonaj.mock.calls).toEqual([
     [[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[200, 0]] }) }]],
   ]);
 });
 
-it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
-  const { plotno, poZmianie, wskaznik } = przygotuj();
+it("rysowana kreska wychodzi po każdym ruchu, a na końcu pusta lista", () => {
+  const { plotno, poRuchu, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
 
-  plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow("a", STYL, [{ x: 100, y: 200 }]) }]);
-  expect(poZmianie).not.toHaveBeenCalled();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 30, 20);
+  expect(poRuchu).toHaveBeenLastCalledWith([expect.objectContaining({ przesuniecia: [[200, 0]] })]);
+  wskaznik("pointerup", 30, 20);
+  expect(poRuchu).toHaveBeenLastCalledWith([]);
+});
+
+it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
+  const { plotno, wykonaj, wskaznik, dodajKropke } = przygotuj();
+
+  dodajKropke("a", 100, 200);
+  expect(wykonaj).not.toHaveBeenCalled();
   plotno.wybierz("gumka", STYL);
   wskaznik("pointerdown", 10, 20);
 
-  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
+  expect(wykonaj).toHaveBeenCalledWith([{ operacja: "usun", id: "a" }]);
 });
 
 it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, a poza ekranem wcale", () => {
-  const { kontener, plotno } = przygotuj();
-  const dodajKropke = (id: string, x: number) =>
-    plotno.przyjmij([{ operacja: "dodaj", element: kreskaZPunktow(id, STYL, [{ x, y: 0 }]) }]);
+  const { kontener, dodajKropke } = przygotuj();
   for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
 
-  dodajKropke("a", 0);
-  dodajKropke("b", 0);
-  dodajKropke("daleka", 90_000);
+  dodajKropke("a", 0, 0);
+  dodajKropke("b", 0, 0);
+  dodajKropke("daleka", 90_000, 0);
 
   expect(ctx.stroke).toHaveBeenCalledTimes(2);
   expect(ctx.clearRect).not.toHaveBeenCalled();
 });
 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
-  const { kontener, plotno, poZmianie, wskaznik } = przygotuj();
+  const { kontener, plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
   expect(kontener.childElementCount).toBe(3);
 
@@ -106,11 +124,11 @@ it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
   wskaznik("pointerup", 10, 20);
 
   expect(kontener.childElementCount).toBe(0);
-  expect(poZmianie).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
 });
 
 it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących miejsc palców", () => {
-  const { kontener, plotno, poZmianie } = przygotuj();
+  const { kontener, plotno, wykonaj } = przygotuj();
   plotno.wybierz("olowek", STYL);
   const palec = (typ: string, pointerId: number, clientX: number) => {
     const opis = { clientX, clientY: 0, pointerId, pointerType: "touch", button: 0, buttons: 1 };
@@ -128,9 +146,9 @@ it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących 
   ruchPalcow([1, 400], [2, 600]); // środek przesuwa się z 400 na 500, a rozstaw się nie zmienia
   palec("pointerup", 1, 400);
   palec("pointerup", 2, 600);
-  expect(poZmianie).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
 
   palec("pointerdown", 3, 0);
   palec("pointerup", 3, 0);
-  expect(poZmianie).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -1000, y: 0 }) }]);
+  expect(wykonaj).toHaveBeenCalledWith([{ operacja: "dodaj", element: expect.objectContaining({ x: -1000, y: 0 }) }]);
 });

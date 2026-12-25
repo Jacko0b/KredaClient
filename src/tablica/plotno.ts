@@ -2,7 +2,7 @@
  * Płótno tablicy: składa trzy warstwy, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta ani serwera.
  */
 import type { DoNarysowania, Elementy, Zmiana } from "./elementy";
-import type { Obrys, Punkt } from "./geometria";
+import { suma, type Obrys, type Punkt } from "./geometria";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
@@ -39,11 +39,13 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   const widok: Widok = { x: 0, y: 0, przyblizenie: 1 };
   let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
+  /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
+  let ukryte = new Map<string, ElementTablicy>();
   let narzedzie: Narzedzie | null = null;
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
-    narysuj(ctx, elementy.wObszarze(obszar), obszar),
+    narysuj(ctx, nieukryte(obszar), obszar),
   );
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) =>
     narysuj(ctx, [...ruchInnych, ...mojRuch], obszar),
@@ -57,7 +59,10 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   const wskaznik = sluchajWskaznika(kontener, widok, {
     wybraneNarzedzie: () => narzedzie,
     reka: lapka({ przesunWidok }),
-    przerwij: () => pokazMojRuch([]),
+    przerwij: () => {
+      pokazMojRuch([]);
+      ukryj([]);
+    },
     przesunWidok,
     przyblizDo,
   });
@@ -94,10 +99,26 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     sluchacze.poRuchu?.(ruch);
   }
 
+  function nieukryte(obszar: Obrys): ElementTablicy[] {
+    return elementy.wObszarze(obszar).filter(({ id }) => !ukryte.has(id));
+  }
+
+  /** Od nowa rysuje się tylko okolica elementów, które właśnie zniknęły albo wróciły. */
+  function ukryj(doUkrycia: ElementTablicy[]) {
+    const poprzednie = ukryte;
+    ukryte = new Map(doUkrycia.map((element) => [element.id, element]));
+    const zmienione = [
+      ...doUkrycia.filter(({ id }) => !poprzednie.has(id)),
+      ...[...poprzednie.values()].filter(({ id }) => !ukryte.has(id)),
+    ];
+    if (zmienione.length === 0) return;
+    warstwaGotowych.odswiez(zmienione.map((element) => rodzajElementu(element).obrys(element)).reduce(suma));
+  }
+
   elementy.poZmianie = ({ nowe, zmieniony }: DoNarysowania) => {
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
-        narysuj(ctx, elementy.wObszarze(obszar).filter((element) => nowe.has(element)), obszar),
+        narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar),
       );
     }
     if (zmieniony) warstwaGotowych.odswiez(zmieniony);
@@ -110,6 +131,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
         dlugoscNaTablicy: (piksele) => dlugoscNaTablicy(widok, piksele),
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
         pokazNaZywo: pokazMojRuch,
+        ukryj,
         przesunWidok,
         wykonaj: (zmiany) => sluchacze.wykonaj(zmiany),
       });

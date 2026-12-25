@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
-import { gumka } from "./gumka";
+import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
 import { NAJWIECEJ_PUNKTOW, olowek } from "./olowek";
 
 const STYL = { kolor: "#f76c00", grubosc: 30, krycie: 100 };
@@ -13,18 +13,27 @@ function przygotuj() {
   const elementy = new Elementy();
   const zmiany: Zmiana[][] = [];
   const naZywo: ElementTablicy[][] = [];
+  const ukryte: string[][] = [];
   const otoczenie = {
     styl: STYL,
     dlugoscNaTablicy: (piksele: number) => piksele * 10,
     trafione: elementy.trafione.bind(elementy),
     przesunWidok: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
+    ukryj: (doUkrycia: ElementTablicy[]) => void ukryte.push(doUkrycia.map(({ id }) => id)),
     wykonaj(nowe: Zmiana[]) {
       elementy.wykonaj({ id: crypto.randomUUID(), zmiany: nowe });
       zmiany.push(nowe);
     },
   };
-  return { elementy, zmiany, naZywo, otoczenie };
+  return { elementy, zmiany, naZywo, ukryte, otoczenie };
+}
+
+/** Pozioma kreska od x=0 do x=5000. */
+const pozioma = (id: string, y: number) => kreskaZPunktow(id, STYL, [{ x: 0, y }, { x: 5000, y }]);
+
+function dodaj(elementy: Elementy, ...kreski: ElementTablicy[]) {
+  elementy.wykonaj({ id: "lista", zmiany: kreski.map((element) => ({ operacja: "dodaj", element })) });
 }
 
 it("ołówek pokazuje kreskę na żywo, a po puszczeniu dodaje ją bez zbędnych punktów", () => {
@@ -109,18 +118,65 @@ it("ołówek dzieli kreskę za długą dla protokołu na części, które stykaj
   );
 });
 
-it("gumka usuwa element przecięty szybkim ruchem między dwoma punktami, a inne zostawia", () => {
-  const { elementy, zmiany, otoczenie } = przygotuj();
-  const przecieta = kreskaZPunktow("a", STYL, [{ x: 0, y: 0 }, { x: 5000, y: 0 }]);
-  const daleka = kreskaZPunktow("b", STYL, [{ x: 0, y: 9000 }, { x: 5000, y: 9000 }]);
-  const dodane: Zmiana[] = [{ operacja: "dodaj", element: przecieta }, { operacja: "dodaj", element: daleka }];
-  elementy.wykonaj({ id: "lista", zmiany: dodane });
+it("gumka po puszczeniu usuwa jedną listą elementy przecięte szybkim ruchem, a inne zostawia", () => {
+  const { elementy, zmiany, ukryte, otoczenie } = przygotuj();
+  const daleka = pozioma("daleka", 9000);
+  dodaj(elementy, pozioma("a", 0), pozioma("b", 1000), daleka);
   const narzedzie = gumka(otoczenie);
 
   narzedzie.nacisnieto({ x: 2000, y: -3000 });
-  expect(zmiany).toEqual([]);
   narzedzie.przesunieto([{ x: 2000, y: 3000 }]);
+  narzedzie.przesunieto([{ x: 2000, y: -3000 }]); // z powrotem przez te same
+  expect(ukryte.at(-1)).toEqual(["a", "b"]);
+  expect(zmiany).toEqual([]);
+  narzedzie.puszczono();
 
-  expect(zmiany).toEqual([[{ operacja: "usun", id: "a" }]]);
+  expect(zmiany).toEqual([[{ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" }]]);
+  expect(ukryte.at(-1)).toEqual([]);
   expect(elementy.wObszarze(WSZEDZIE)).toEqual([daleka]);
+});
+
+it("gumka po pustym miejscu niczego nie zmienia, a samym kliknięciem usuwa", () => {
+  const { elementy, zmiany, otoczenie } = przygotuj();
+  dodaj(elementy, pozioma("a", 0));
+  const narzedzie = gumka(otoczenie);
+
+  narzedzie.nacisnieto({ x: 0, y: 3000 });
+  narzedzie.przesunieto([{ x: 5000, y: 3000 }]);
+  narzedzie.puszczono();
+  expect(zmiany).toEqual([]);
+
+  narzedzie.nacisnieto({ x: 2000, y: 0 });
+  narzedzie.puszczono();
+  expect(zmiany).toEqual([[{ operacja: "usun", id: "a" }]]);
+});
+
+it("gumka po przerwanym ruchu zaczyna od nowa", () => {
+  const { elementy, zmiany, otoczenie } = przygotuj();
+  dodaj(elementy, pozioma("a", 0), pozioma("b", 1000));
+  const narzedzie = gumka(otoczenie);
+
+  narzedzie.nacisnieto({ x: 2000, y: 0 }); // drugi palec przerywa, więc `puszczono` nie ma
+  narzedzie.nacisnieto({ x: 2000, y: 1000 });
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([[{ operacja: "usun", id: "b" }]]);
+});
+
+it("jedno przeciągnięcie gumką usuwa najwyżej tyle, ile mieści wiadomość, a następne resztę", () => {
+  const { elementy, zmiany, ukryte, otoczenie } = przygotuj();
+  const kreski = Array.from({ length: NAJWIECEJ_ELEMENTOW + 5 }, () => pozioma(crypto.randomUUID(), 0));
+  dodaj(elementy, ...kreski);
+  const narzedzie = gumka(otoczenie);
+
+  narzedzie.nacisnieto({ x: 2000, y: 0 });
+  expect(ukryte.at(-1)).toHaveLength(NAJWIECEJ_ELEMENTOW);
+  narzedzie.puszczono();
+  const wiadomosc = JSON.stringify({ typ: "zmiana", id: crypto.randomUUID(), zmiany: zmiany[0] });
+  expect(wiadomosc.length).toBeLessThanOrEqual(64 * 1024);
+
+  narzedzie.nacisnieto({ x: 2000, y: 0 });
+  narzedzie.puszczono();
+  expect(zmiany.map((lista) => lista.length)).toEqual([NAJWIECEJ_ELEMENTOW, 5]);
+  expect(elementy.wObszarze(WSZEDZIE)).toEqual([]);
 });

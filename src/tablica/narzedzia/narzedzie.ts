@@ -26,6 +26,8 @@ export interface Otoczenie {
    * tylko on rysuje się od nowa. Bez niego rysuje się cała warstwa.
    */
   pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
+  /** Tych elementów nie widać, dopóki trwa ruch. Każde wywołanie zastępuje poprzednie, a pusta lista pokazuje wszystko. */
+  ukryj(elementy: ElementTablicy[]): void;
   wykonaj(zmiany: Zmiana[]): void;
   /** Przesuwa widok o podany odcinek tablicy. */
   przesunWidok(dx: number, dy: number): void;

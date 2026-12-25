@@ -9,6 +9,18 @@ import type { CzescKreski } from "./protokol";
 const ODSTEP = 50;
 /** Autor mógł przerwać kreskę, a protokół nie ma na to wiadomości. */
 const PORZUCONA_PO = 10_000;
+/** Tyle najwyżej pokazujemy na żywo z jednej karty: kresek i punktów we wszystkich razem. Gotowa i tak przychodzi w całości. */
+export const NAJWIECEJ_KRESEK_KARTY = 10;
+export const NAJWIECEJ_PUNKTOW_KARTY = 5000;
+
+interface CudzaKreska {
+  karta: number;
+  /** Następne części dopisują się do niej na miejscu, bo kopiowanie całej przy każdej zwalniałoby długie kreski. */
+  rysowana: Kreska;
+  ostatni: Punkt;
+  obrys: Obrys;
+  koniec: ReturnType<typeof setTimeout>;
+}
 
 /** Zwraca funkcję, która dostaje moją rysowaną kreskę po każdym ruchu, a na końcu `undefined`. */
 export function wysylanieKreski(wyslij: (czesc: CzescKreski) => void): (rysowana?: Kreska) => void {
@@ -34,7 +46,7 @@ export function wysylanieKreski(wyslij: (czesc: CzescKreski) => void): (rysowana
 }
 
 export class RuchInnych {
-  private kreski = new Map<string, { karta: number; rysowana: Kreska; koniec: ReturnType<typeof setTimeout> }>();
+  private kreski = new Map<string, CudzaKreska>();
   private readonly pokaz: (elementy: ElementTablicy[], zmieniony: Obrys) => void;
 
   /** `pokaz` dostaje wszystkie rysowane kreski i obszar, w którym coś się zmieniło. */
@@ -43,17 +55,27 @@ export class RuchInnych {
   }
 
   dopisz(karta: number, { id, x, y, przesuniecia, kolor, grubosc, krycie }: CzescKreski) {
-    let czesc: Kreska = { id, rodzaj: "kreska", x, y, przesuniecia, kolor, grubosc, krycie };
-    let rysowana = czesc;
     const poprzednia = this.kreski.get(id);
+    if (poprzednia && poprzednia.karta !== karta) return;
     if (poprzednia) {
       clearTimeout(poprzednia.koniec);
-      const punkty = punktyKreski(poprzednia.rysowana);
-      czesc = zaczynajacaSieW(punkty[punkty.length - 1], czesc);
-      rysowana = { ...poprzednia.rysowana, przesuniecia: [...poprzednia.rysowana.przesuniecia, ...czesc.przesuniecia] };
+      poprzednia.koniec = this.odliczPorzucenie(id);
     }
-    this.kreski.set(id, { karta, rysowana, koniec: setTimeout(() => this.usun([id]), PORZUCONA_PO) });
-    this.odswiez(kreska.obrys(czesc));
+    const przyslana: Kreska = { id, rodzaj: "kreska", x, y, przesuniecia, kolor, grubosc, krycie };
+    const czesc = poprzednia ? zaczynajacaSieW(poprzednia.ostatni, przyslana) : przyslana;
+    if (!this.miesciSie(karta, czesc)) return;
+
+    const obrys = kreska.obrys(czesc);
+    const ostatni = punktyKreski(czesc).at(-1)!;
+    if (poprzednia) {
+      poprzednia.rysowana.przesuniecia.push(...czesc.przesuniecia);
+      poprzednia.ostatni = ostatni;
+      poprzednia.obrys = suma(poprzednia.obrys, obrys);
+    } else {
+      const rysowana = { ...czesc, przesuniecia: [...czesc.przesuniecia] };
+      this.kreski.set(id, { karta, rysowana, ostatni, obrys, koniec: this.odliczPorzucenie(id) });
+    }
+    this.odswiez(obrys);
   }
 
   /** Usuwa kreski, które są już gotowe albo porzucone. Pozostałych identyfikatorów może nie znać. */
@@ -64,7 +86,7 @@ export class RuchInnych {
       if (!wpis) continue;
       clearTimeout(wpis.koniec);
       this.kreski.delete(id);
-      usuniete.push(kreska.obrys(wpis.rysowana));
+      usuniete.push(wpis.obrys);
     }
     if (usuniete.length > 0) this.odswiez(usuniete.reduce(suma));
   }
@@ -72,6 +94,17 @@ export class RuchInnych {
   /** Usuwa kreski kart, których już nie ma na tablicy. */
   zostawTylko(karty: number[]) {
     this.usun([...this.kreski].filter(([, { karta }]) => !karty.includes(karta)).map(([id]) => id));
+  }
+
+  private odliczPorzucenie(id: string) {
+    return setTimeout(() => this.usun([id]), PORZUCONA_PO);
+  }
+
+  private miesciSie(karta: number, { id, przesuniecia }: Kreska): boolean {
+    const kreskiKarty = [...this.kreski.values()].filter((wpis) => wpis.karta === karta);
+    if (!this.kreski.has(id) && kreskiKarty.length >= NAJWIECEJ_KRESEK_KARTY) return false;
+    const punkty = kreskiKarty.reduce((ile, { rysowana }) => ile + rysowana.przesuniecia.length, 0);
+    return punkty + przesuniecia.length <= NAJWIECEJ_PUNKTOW_KARTY;
   }
 
   private odswiez(zmieniony: Obrys) {

@@ -1,14 +1,15 @@
-/** Panel rysowania: wybór Ołówka albo Zakreślacza oraz szerokość i kolor wybranego. Istnieje tylko, gdy jest otwarty. */
+/** Panel rysowania: wybór Ołówka albo Zakreślacza oraz grubość i kolor wybranego. Istnieje tylko, gdy jest otwarty. */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import type { Styl } from "../tablica/rodzaje/kreska";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
+import { Suwak } from "./Suwak";
 import { WyborKoloru } from "./WyborKoloru";
-import { IKONY_RYSOWANIA, KOLORY, SZEROKOSCI_ZAKRESLACZA } from "./wygladKresek";
+import { GRUBOSCI, IKONY_RYSOWANIA, KOLORY, zKryciem } from "./wygladKresek";
 
-const NARZEDZIA: { nazwa: string; narzedzie: NarzedzieRysowania }[] = [
-  { nazwa: "Ołówek", narzedzie: "olowek" },
-  { nazwa: "Zakreślacz", narzedzie: "zakreslacz" },
-];
+const NARZEDZIA: Record<NarzedzieRysowania, { nazwa: string; czego: string }> = {
+  olowek: { nazwa: "Ołówek", czego: "ołówka" },
+  zakreslacz: { nazwa: "Zakreślacz", czego: "zakreślacza" },
+};
 
 export type Rysowanie = {
   wybrane: NarzedzieRysowania;
@@ -19,36 +20,36 @@ export type Rysowanie = {
 };
 
 export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie) {
+  const { czego } = NARZEDZIA[wybrane];
   return (
     <div className="panel panel-rysowania" role="group" aria-label="Narzędzia rysowania">
       <div className="rzad">
-        {NARZEDZIA.map(({ nazwa, narzedzie }) => (
+        {(Object.keys(NARZEDZIA) as NarzedzieRysowania[]).map((narzedzie) => (
           <PrzyciskNarzedzia
-            key={nazwa}
-            nazwa={nazwa}
+            key={narzedzie}
+            nazwa={NARZEDZIA[narzedzie].nazwa}
             ikona={IKONY_RYSOWANIA[narzedzie]}
             wybrany={narzedzie === wybrane}
             onClick={() => wybierz(narzedzie)}
           />
         ))}
-        {wybrane === "zakreslacz" && (
-          <div className="szerokosci" role="group" aria-label="Szerokość zakreślacza">
-            {SZEROKOSCI_ZAKRESLACZA.map(({ nazwa, grubosc, ikona }) => (
-              <PrzyciskNarzedzia
-                key={nazwa}
-                nazwa={nazwa}
-                ikona={ikona}
-                wybrany={grubosc === styl.grubosc}
-                onClick={() => zmienStyl({ ...styl, grubosc })}
-              />
-            ))}
-          </div>
-        )}
+        <span className="rozdzielnik" />
+        <Suwak
+          etykieta={`Grubość ${czego}`}
+          {...GRUBOSCI[wybrane]}
+          wartosc={styl.grubosc / 10}
+          zmien={(grubosc) => zmienStyl({ ...styl, grubosc: grubosc * 10 })}
+        />
+        {/* Tylko dla oka: wartość czyta już suwak. */}
+        <div className="podglad-kreski" aria-hidden="true">
+          <span style={{ height: styl.grubosc / 10, backgroundColor: zKryciem(styl.kolor, styl.krycie) }} />
+        </div>
       </div>
       <WyborKoloru
-        etykieta={wybrane === "zakreslacz" ? "Kolor zakreślacza" : "Kolor ołówka"}
+        etykieta={`Kolor ${czego}`}
         kolory={KOLORY[wybrane]}
-        styl={styl}
+        wybrany={styl.kolor}
+        krycie={styl.krycie}
         wybierz={(kolor) => zmienStyl({ ...styl, kolor })}
       />
     </div>

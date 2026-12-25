@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { pobierzTablice } from "../polaczenie/tablice";
 import { usePobrane } from "../polaczenie/usePobrane";
 import { kodOdmowy } from "../polaczenie/zapytanie";
+import { NieZnaleziono } from "./NieZnaleziono";
 import { Okienko } from "./Okienko";
 import Whiteboard from "./Whiteboard";
 
@@ -23,21 +24,17 @@ export function Tablica() {
 
   if (pobrane.etap === "ladowanie") return <main className="srodek">Wczytywanie tablicy…</main>;
   if (pobrane.etap === "gotowe") return <Whiteboard id={id} {...pobrane.dane} />;
-  return nieMaTablicy(pobrane.blad) ? <BrakTablicy /> : <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
+  if (!nieMaTablicy(pobrane.blad)) return <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
+  return (
+    <NieZnaleziono naglowek="Nie ma takiej tablicy">
+      Mogła zostać usunięta albo nie masz do niej dostępu.
+    </NieZnaleziono>
+  );
 }
 
 /** Błędny identyfikator (400) wygląda dla użytkownika tak samo jak tablica, której nie ma. */
 function nieMaTablicy(blad: unknown): boolean {
   return [400, 404].includes(kodOdmowy(blad) ?? 0);
-}
-
-function BrakTablicy() {
-  return (
-    <Okienko naglowek="Nie ma takiej tablicy">
-      <p>Mogła zostać usunięta albo nie masz do niej dostępu.</p>
-      <Link className="przycisk glowny" to="/">Moje tablice</Link>
-    </Okienko>
-  );
 }
 
 function NieudaneOtwarcie({ sprobujPonownie }: { sprobujPonownie: () => void }) {

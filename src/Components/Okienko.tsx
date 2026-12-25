@@ -1,4 +1,4 @@
-/** Wąski panel na środku pustego ekranu: logowanie, zaproszenie i odmowa wejścia na tablicę. */
+/** Wąski panel na środku pustego ekranu: logowanie, zaproszenie, odmowa wejścia na tablicę i nieznany adres. */
 import type { ReactNode } from "react";
 
 interface OkienkoProps {

@@ -152,7 +152,7 @@ html:has(#Board) {
   clip-path: inset(50%);
 }
 
-// Wąski panel na środku ekranu: logowanie, zaproszenie i odmowa wejścia na tablicę.
+// Wąski panel na środku ekranu: logowanie, zaproszenie, odmowa wejścia na tablicę i nieznany adres.
 .okienko {
   display: flex;
   flex-direction: column;

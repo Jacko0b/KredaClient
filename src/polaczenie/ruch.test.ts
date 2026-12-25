@@ -39,19 +39,34 @@ function odbiorca() {
   return { ruch, pokaz, widoczne };
 }
 
-it("składa części w tę samą linię, a w miejscu zgubionej prowadzi prostą", () => {
-  const { ruch, pokaz, widoczne } = odbiorca();
-  const czesc = (x: number, ...przesuniecia: CzescKreski["przesuniecia"]): CzescKreski =>
-    ({ id: "a", x, y: 0, przesuniecia, ...STYL });
+const czesc = (x: number, ...przesuniecia: CzescKreski["przesuniecia"]): CzescKreski =>
+  ({ id: "a", x, y: 0, przesuniecia, ...STYL });
 
-  ruch.dopisz(1, czesc(0, [0, 0, 300], [100, 0, 500]));
+it.each<[string, PunktKreski[]]>([
+  ["myszy", [0, 100, 250, 300, 450].map((x) => ({ x, y: x % 200 }))],
+  ["pena", [0, 100, 100, 300, 450].map((x, i) => ({ x, y: x % 200, nacisk: i * 200 }))],
+])("cudza kreska %s ma te same punkty co u autora, choć przychodzi w częściach", (_, punkty) => {
+  const { ruch, widoczne } = odbiorca();
+  const rysuje = wysylanieKreski((nowa) => ruch.dopisz(1, nowa));
+
+  for (let ile = 1; ile <= punkty.length; ile++) {
+    rysuje(kreska(...punkty.slice(0, ile)));
+    vi.advanceTimersByTime(50);
+  }
+
+  expect(widoczne()).toEqual([kreska(...punkty)]);
+});
+
+it("po zgubionej części prowadzi prostą do następnej i odświeża też koniec, od którego ona odchodzi", () => {
+  const { ruch, pokaz, widoczne } = odbiorca();
+
+  ruch.dopisz(1, czesc(0, [0, 0, 300], [50, 0, 400], [50, 0, 500]));
   ruch.dopisz(1, czesc(100, [100, 0, 600]));
   ruch.dopisz(1, czesc(500, [100, 0, 700])); // część od 200 do 500 przepadła
 
   const punkty = punktyKreski(widoczne()[0]).map(({ x, nacisk }) => [x, nacisk]);
-  expect(punkty.at(-1)).toEqual([600, 700]);
-  expect([...new Set(punkty.map(([x]) => x))]).toEqual([0, 100, 200, 500, 600]);
-  expect(pokaz.mock.lastCall![1], "odświeża się też łącząca prosta").toEqual({ x0: 180, y0: -20, x1: 620, y1: 20 });
+  expect(punkty).toEqual([[0, 300], [50, 400], [100, 500], [200, 600], [500, 600], [600, 700]]);
+  expect(pokaz.mock.lastCall![1]).toEqual({ x0: 30, y0: -20, x1: 620, y1: 20 });
 });
 
 it("pokazuje najwyżej tyle punktów jednej karty, ile wynosi limit, w jednej kresce i we wszystkich razem", () => {

@@ -1,12 +1,16 @@
-/** Kreska: linia przez kolejne punkty, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, najblizszaCzesc, odleglosc, pomiedzy, punktPomiedzy, type Punkt } from "../geometria";
+/** Kreska: gładka linia wzdłuż punktów, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
+import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Obrys, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
+import { luki, naOdcinku, podzielNaOdcinki, type PunktLinii } from "../krzywa";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
-const NAJCIENSZA_CZESC = 0.2; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
-// Punktów w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba, a porcje poza rysowanym obszarem nic nie kosztują.
+const NAJCIENSZA_CZESC = 0.35; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
+// Odcinków w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba.
 const PORCJA = 10;
+// W pikselach płótna. Linia z odcinków przy 0,25 leży już prawie na krzywej, ale w powiększeniu widać na grubej linii kanty.
+const DOKLADNOSC_RYSOWANIA = 0.05;
+const DOKLADNOSC_TRAFIANIA = 1;
 
 export interface Styl {
   kolor: string;
@@ -46,9 +50,12 @@ export function kreskaZPunktow(id: string, { kolor, grubosc, krycie }: Styl, pun
   return { id, rodzaj: "kreska", x: poczatek.x, y: poczatek.y, przesuniecia, kolor, grubosc, krycie };
 }
 
+/** Odwrotność `kreskaZPunktow`: zerowe przesunięcie na początku nie jest osobnym punktem. */
 export function punktyKreski({ x, y, przesuniecia }: Kreska): PunktKreski[] {
-  const punkty: PunktKreski[] = [{ x, y, nacisk: przesuniecia[0]?.[2] }];
-  for (const [dx, dy, nacisk] of przesuniecia) {
+  const [dx, dy, nacisk] = przesuniecia[0] ?? [];
+  const punkty: PunktKreski[] = [{ x, y, nacisk }];
+  const niesieNacisk = dx === 0 && dy === 0 && nacisk !== undefined;
+  for (const [dx, dy, nacisk] of niesieNacisk ? przesuniecia.slice(1) : przesuniecia) {
     x += dx;
     y += dy;
     punkty.push({ x, y, nacisk });
@@ -61,13 +68,26 @@ export function promienLinii(grubosc: number, nacisk = NAJWIEKSZY_NACISK): numbe
   return (grubosc / 2) * pomiedzy(NAJCIENSZA_CZESC, 1, nacisk / NAJWIEKSZY_NACISK);
 }
 
+function liniaKreski(element: Kreska): PunktLinii[] {
+  return punktyKreski(element).map(({ x, y, nacisk }) => ({ x, y, promien: promienLinii(element.grubosc, nacisk) }));
+}
+
+/**
+ * Punkty z końca rysowanej kreski, przy których jej wygląd zmieni się po dopisaniu następnych. Ostatni łuk zaczyna się
+ * między trzecim i drugim punktem od końca, a następny punkt zmienia miejsce, w którym ten łuk się kończy.
+ */
+export function zmiennaKoncowka(punkty: PunktKreski[]): PunktKreski[] {
+  return punkty.slice(-3);
+}
+
 export const kreska: Rodzaj<Kreska> = {
   narysuj(ctx, element, obszar) {
-    const punkty = punktyKreski(element);
-    const maNacisk = punkty.some(({ nacisk }) => nacisk !== undefined);
-    const narysujLinie = maNacisk ? wypelnijLinie : pociagnijLinie;
+    const maNacisk = element.przesuniecia.some(([, , nacisk]) => nacisk !== undefined);
+    // Linii bez długości stroke() nie rysuje.
+    const kropka = element.przesuniecia.every(([dx, dy]) => dx === 0 && dy === 0);
+    const narysujLinie = maNacisk || kropka ? wypelnijLinie : pociagnijLinie;
     const widoczny = czescWspolna(kreska.obrys(element), obszar);
-    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element, punkty));
+    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element, obszar));
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {
@@ -85,16 +105,10 @@ export const kreska: Rodzaj<Kreska> = {
   },
 
   trafiony(element, punkt, promien) {
-    const punkty = punktyKreski(element);
-    return punkty.some((cel, i) => {
-      const od = punkty[Math.max(0, i - 1)];
-      const czesc = najblizszaCzesc(punkt, od, cel);
-      const polowaLinii = pomiedzy(
-        promienLinii(element.grubosc, od.nacisk),
-        promienLinii(element.grubosc, cel.nacisk),
-        czesc,
-      );
-      return odleglosc(punkt, punktPomiedzy(od, cel, czesc)) <= promien + polowaLinii;
+    const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_TRAFIANIA, otoczenie(punkt, promien));
+    return odcinki.some(({ od, cel }) => {
+      const najblizszy = naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel));
+      return odleglosc(punkt, najblizszy) <= promien + najblizszy.promien;
     });
   },
 
@@ -103,47 +117,53 @@ export const kreska: Rodzaj<Kreska> = {
   },
 };
 
-function pociagnijLinie(ctx: CanvasRenderingContext2D, { kolor, grubosc }: Kreska, punkty: PunktKreski[]) {
-  ctx.strokeStyle = kolor;
-  ctx.lineWidth = grubosc;
+function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
+  ctx.strokeStyle = element.kolor;
+  ctx.lineWidth = element.grubosc;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(punkty[0].x, punkty[0].y);
-  if (punkty.length === 1) ctx.lineTo(punkty[0].x, punkty[0].y); // kropka
-  for (const { x, y } of punkty.slice(1)) ctx.lineTo(x, y);
+  ctx.moveTo(element.x, element.y);
+  for (const { sterujacy, cel } of luki(liniaKreski(element))) {
+    ctx.quadraticCurveTo(sterujacy.x, sterujacy.y, cel.x, cel.y);
+  }
   ctx.stroke();
 }
 
 /**
- * Linia o zmiennej grubości: koło w każdym punkcie i czworokąt od poprzedniego, także z poprzedniej porcji.
- * Wszystko obiega się w tę samą stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
+ * Linia o zmiennej grubości albo kropka: czworokąt wzdłuż każdego odcinka i koło na jego końcu. Koło na początku ma tylko
+ * pierwszy, bo przed innymi leży albo koło poprzedniego, albo część linii spoza obszaru. Wszystko obiega się w tę samą
+ * stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
  */
-function wypelnijLinie(ctx: CanvasRenderingContext2D, { kolor, grubosc }: Kreska, punkty: PunktKreski[]) {
-  ctx.fillStyle = kolor;
-  ctx.beginPath();
-  punkty.forEach((punkt, i) => {
-    if (i > 0 && i % PORCJA === 0) {
-      ctx.fill();
-      ctx.beginPath();
+function wypelnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {
+  const skala = ctx.getTransform().a;
+  const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_RYSOWANIA / skala, obszar);
+  ctx.fillStyle = element.kolor;
+  for (let i = 0; i < odcinki.length; i += PORCJA) {
+    ctx.beginPath();
+    if (i === 0) dodajKolo(ctx, odcinki[0].od);
+    for (const { od, cel } of odcinki.slice(i, i + PORCJA)) {
+      dodajKolo(ctx, cel);
+      dodajOdcinek(ctx, od, cel);
     }
-    const promien = promienLinii(grubosc, punkt.nacisk);
-    ctx.moveTo(punkt.x + promien, punkt.y);
-    ctx.arc(punkt.x, punkt.y, promien, 0, 2 * Math.PI);
-    if (i > 0) dodajOdcinek(ctx, punkty[i - 1], promienLinii(grubosc, punkty[i - 1].nacisk), punkt, promien);
-  });
-  ctx.fill();
+    ctx.fill();
+  }
 }
 
-function dodajOdcinek(ctx: CanvasRenderingContext2D, od: Punkt, promienOd: number, cel: Punkt, promienCelu: number) {
+function dodajKolo(ctx: CanvasRenderingContext2D, { x, y, promien }: PunktLinii) {
+  ctx.moveTo(x + promien, y);
+  ctx.arc(x, y, promien, 0, 2 * Math.PI);
+}
+
+function dodajOdcinek(ctx: CanvasRenderingContext2D, od: PunktLinii, cel: PunktLinii) {
   const dlugosc = odleglosc(od, cel);
   if (dlugosc === 0) return;
   // Wektor długości 1, prostopadły do odcinka.
   const px = (cel.y - od.y) / dlugosc;
   const py = -(cel.x - od.x) / dlugosc;
-  ctx.moveTo(od.x + px * promienOd, od.y + py * promienOd);
-  ctx.lineTo(cel.x + px * promienCelu, cel.y + py * promienCelu);
-  ctx.lineTo(cel.x - px * promienCelu, cel.y - py * promienCelu);
-  ctx.lineTo(od.x - px * promienOd, od.y - py * promienOd);
+  ctx.moveTo(od.x + px * od.promien, od.y + py * od.promien);
+  ctx.lineTo(cel.x + px * cel.promien, cel.y + py * cel.promien);
+  ctx.lineTo(cel.x - px * cel.promien, cel.y - py * cel.promien);
+  ctx.lineTo(od.x - px * od.promien, od.y - py * od.promien);
   ctx.closePath();
 }

@@ -10,6 +10,8 @@ import { dlugoscNaTablicy, miejsceNaTablicy, punktNaTablicy, type Widok } from "
 const SRODKOWY = 1; // `button` środkowego przycisku myszy
 // Ząbek kółka podaje dużo większe `deltaY` niż gładzik. Bez ograniczenia jeden przeskakiwałby cały zakres.
 const NAJWIEKSZY_SKOK_KOLKA = 20;
+/** Tyle według Pointer Events podaje przeglądarka, gdy pen nie mierzy nacisku. */
+const NACISK_NIEZNANY = 0.5;
 
 /** Zastępuje narzędzie przerwane w połowie ruchu. */
 const BEZCZYNNE: Narzedzie = { nacisnieto() {}, przesunieto() {}, puszczono() {} };
@@ -30,6 +32,8 @@ interface Ruch {
   /** Bit w `buttons` przycisku, który zaczął ruch. */
   przycisk: number;
   palce: boolean;
+  /** Tylko pen, który mierzy nacisk. Rozstrzyga się raz, żeby jedna kreska nie mieszała punktów z naciskiem i bez niego. */
+  mierzyNacisk: boolean;
   /** Wskaźniki biorące udział w ruchu i ich miejsca w oknie. Więcej niż jeden mogą mieć tylko palce. */
   wskazniki: Map<number, Punkt>;
   /** Jak daleko od siebie były wskaźniki, gdy ręka ostatnio łapała lub przesuwała tablicę. */
@@ -63,10 +67,9 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   }
 
   /** Punkt dla narzędzia, które zmienia tablicę. */
-  function punkt(zdarzenie: PointerEvent): PunktWskaznika {
+  function punkt(zdarzenie: PointerEvent, mierzyNacisk: boolean): PunktWskaznika {
     const naTablicy = punktNaTablicy(widok, naPlotnie({ x: zdarzenie.clientX, y: zdarzenie.clientY }));
-    // Mysz i palec też podają jakiś nacisk, ale nic on nie znaczy.
-    return zdarzenie.pointerType === "pen" ? { ...naTablicy, nacisk: Math.round(zdarzenie.pressure * 1000) } : naTablicy;
+    return mierzyNacisk ? { ...naTablicy, nacisk: Math.round(zdarzenie.pressure * 1000) } : naTablicy;
   }
 
   function zapamietaj({ wskazniki }: Ruch, { pointerId, clientX, clientY }: PointerEvent) {
@@ -119,12 +122,14 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
       narzedzie: button === SRODKOWY || spacja ? reka : wybrane,
       przycisk: button === SRODKOWY ? 4 : 1,
       palce: zdarzenie.pointerType === "touch",
+      // Mysz i palec też podają jakiś nacisk, ale nic on nie znaczy.
+      mierzyNacisk: zdarzenie.pointerType === "pen" && zdarzenie.pressure !== NACISK_NIEZNANY,
       wskazniki: new Map(),
       rozstaw: 0,
     };
     dolacz(ruch, zdarzenie);
     if (ruch.narzedzie.przesuwaWidok) zlap(ruch);
-    else ruch.narzedzie.nacisnieto(punkt(zdarzenie));
+    else ruch.narzedzie.nacisnieto(punkt(zdarzenie, ruch.mierzyNacisk));
     pokazKursor();
   }
 
@@ -141,14 +146,15 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
 
   function przesunieto(zdarzenie: PointerEvent) {
     if (!ruch?.wskazniki.has(zdarzenie.pointerId)) return;
-    const { narzedzie, przycisk, palce } = ruch;
+    const { narzedzie, przycisk, palce, mierzyNacisk } = ruch;
     if (narzedzie.przesuwaWidok && !(zdarzenie.buttons & przycisk)) {
       zakoncz(); // puszczenie przycisku nie dotarło, np. wypadło poza oknem
       return;
     }
     zapamietaj(ruch, zdarzenie); // także przy rysowaniu: drugi palec liczy środek od miejsca, w którym jest pierwszy
-    if (!narzedzie.przesuwaWidok) narzedzie.przesunieto(zdarzenie.getCoalescedEvents().map(punkt));
-    else if (!palce) ciagnij(ruch);
+    if (!narzedzie.przesuwaWidok) {
+      narzedzie.przesunieto(zdarzenie.getCoalescedEvents().map((posrednie) => punkt(posrednie, mierzyNacisk)));
+    } else if (!palce) ciagnij(ruch);
   }
 
   /**

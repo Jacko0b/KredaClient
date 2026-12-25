@@ -8,9 +8,10 @@ const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
 function atrapaPlotna() {
   const funkcje = [
-    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "lineTo", "stroke", "clearRect",
+    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect",
   ] as const;
-  return Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
+  const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
+  return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
 }
 let ctx: ReturnType<typeof atrapaPlotna>;
 
@@ -110,16 +111,16 @@ it("element dotknięty gumką znika w trakcie ruchu, a po drugim palcu wraca i n
   for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
   dodajKropke("a", 100, 200);
   plotno.wybierz("gumka", STYL);
-  const kresekPoKlatce = () => {
-    ctx.stroke.mockClear();
+  const kropekPoKlatce = () => {
+    ctx.fill.mockClear();
     vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
-    return ctx.stroke.mock.calls.length;
+    return ctx.fill.mock.calls.length;
   };
 
   wskaznik("pointerdown", 10, 20, 1, "touch");
-  expect(kresekPoKlatce()).toBe(0);
+  expect(kropekPoKlatce()).toBe(0);
   wskaznik("pointerdown", 50, 50, 2, "touch");
-  expect(kresekPoKlatce()).toBe(1);
+  expect(kropekPoKlatce()).toBe(1);
   wskaznik("pointerup", 10, 20, 1, "touch");
   wskaznik("pointerup", 50, 50, 2, "touch");
 
@@ -134,7 +135,7 @@ it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, 
   dodajKropke("b", 0, 0);
   dodajKropke("daleka", 90_000, 0);
 
-  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  expect(ctx.fill).toHaveBeenCalledTimes(2);
   expect(ctx.clearRect).not.toHaveBeenCalled();
 });
 
@@ -149,6 +150,24 @@ it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
 
   expect(kontener.childElementCount).toBe(0);
   expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("pen, który przy naciśnięciu podaje dokładnie 0,5, nie mierzy nacisku i rysuje całą kreskę jak mysz", () => {
+  const { kontener, plotno, wykonaj } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  const pen = (typ: string, clientX: number, pressure: number) => {
+    const opis = { clientX, clientY: 0, pointerId: 1, pointerType: "pen", pressure };
+    kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
+  };
+  const narysuj = (naPoczatku: number, potem: number) => {
+    pen("pointerdown", 0, naPoczatku);
+    pen("pointermove", 20, potem);
+    pen("pointerup", 20, 0);
+    return wykonaj.mock.lastCall![0][0].element.przesuniecia;
+  };
+
+  expect(narysuj(0.5, 0.6)).toEqual([[200, 0]]);
+  expect(narysuj(0, 0.5), "zero to lekki nacisk").toEqual([[0, 0, 0], [200, 0, 500]]);
 });
 
 it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących miejsc palców", () => {

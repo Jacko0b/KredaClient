@@ -13,6 +13,8 @@ $color-error:       #b3261e;
 
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
+// Okno dość szerokie, żeby kolory ołówka stały w jednym rzędzie z nagłówkiem. W węższym leżą pod nim.
+$kolory-w-rzedzie:  "(min-width: 820px)";
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -58,6 +60,15 @@ html:has(#Board) {
 @mixin naglowek-ekranu {
   font-size: 24px;
   line-height: 32px;
+}
+
+// Środek okna w poziomie dla elementu fixed, bez transform: ten przesuwałby też fixed w jego wnętrzu.
+@mixin na-srodku-w-poziomie {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
 }
 
 // Treść na środku okna. Gdy się nie mieści, na przykład nad klawiaturą telefonu, strona się przewija.
@@ -437,6 +448,9 @@ html:has(#Board) {
     border-radius: 24px;
     background-color: $color-bg;
 
+    // Zostawia miejsce na kolory na środku okna: połowa ich panelu (150), margines i przerwa (po 16).
+    @media #{$kolory-w-rzedzie} { max-width: min(320px, 50vw - 182px); }
+
     a {
       flex-shrink: 0;
       display: flex;
@@ -561,10 +575,8 @@ html:has(#Board) {
 
   // —— pasek narzędzi ————————————————————————————————————————————————
   .pasek-narzedzi {
-    position: fixed;
+    @include na-srodku-w-poziomie;
     bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
     z-index: 69;
     display: flex;
     gap: 4px;
@@ -572,79 +584,57 @@ html:has(#Board) {
 
     @media #{$pasek-pionowy} {
       flex-direction: column;
-      top: 50%;
-      bottom: auto;
+      top: 0;
+      bottom: 0;
       left: 16px;
-      transform: translateY(-50%);
+      right: auto;
+      height: fit-content;
+      margin-block: auto;
     }
   }
 
-  .pencil-container {
-    position: relative;
-
-    // Kolory widać pod myszą i przy chodzeniu klawiaturą. Samo kliknięcie nie zostawia ich otwartych nad tablicą.
-    // Ukrywa je przezroczystość, bo do elementu z display: none nie da się dojść klawiszem Tab.
-    &:not(:hover, :has(:focus-visible)) #Panel {
-      opacity: 0;
-      pointer-events: none;
-    }
-  }
-
-  // okno wyboru kolorów: nad poziomym paskiem, na prawo od pionowego
-  #Panel {
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 10;
-
-    @media #{$pasek-pionowy} {
-      top: 50%;
-      bottom: auto;
-      left: 100%;
-      transform: translateY(-50%);
-      padding-left: 16px; // przezroczysty most: mysz jadąca do próbki nie wychodzi poza Ołówek i jego kolory
-    }
-  }
-
-  // kontener na pojedyncze próbki kolorów
-  #Colors {
+  // —— kolory ołówka ————————————————————————————————————————————————
+  .kolory {
+    @include na-srodku-w-poziomie;
+    top: 72px;
     display: flex;
-    gap: 0.5rem;
-    padding: 8px;
-    border: 2px solid $color-border;
-    border-radius: 16px;
-    background-color: $color-bg;
+    gap: 4px;
+    padding: 6px;
 
-    // każda próbka to małe kółko
+    @media #{$kolory-w-rzedzie} { top: 16px; }
+
     button {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 44px;
+      height: 44px;
       border: none;
-      width: 1.5rem;
-      height: 1.5rem;
-      border-radius: 50%;
+      border-radius: 16px;
+      background: none;
       cursor: pointer;
-      transition: transform 0.15s, box-shadow 0.15s;
-
-      // efekt hover
-      &:hover {
-        transform: scale(1.1);
-        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
-      }
-      // biała przerwa oddziela obwódkę od próbki w tym samym kolorze
-      &[aria-pressed="true"] { box-shadow: 0 0 0 2px $color-bg, 0 0 0 4px $color-front; }
     }
+    span {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+    }
+    // Przerwa w kolorze tła oddziela pierścień od próbki w tym samym kolorze.
+    @mixin pierscien($kolor) { box-shadow: 0 0 0 2px $color-bg, 0 0 0 5px $kolor; }
+    button:hover span { @include pierscien($color-border); }
+    button[aria-pressed="true"] span { @include pierscien($color-text); }
   }
 
   // —— przybliżanie ——————————————————————————————————————————————————
   .przyblizanie {
     position: fixed;
     right: 16px;
-    bottom: 120px;
+    bottom: 84px;
     z-index: 69;
     display: flex;
     align-items: center;
 
-    // Na wąskim ekranie obok poziomego paska nie ma miejsca, więc panel stoi nad nim i nad wyborem kolorów.
+    // Na wąskim ekranie obok poziomego paska nie ma miejsca, więc panel stoi nad nim.
     @media (min-width: 640px), #{$pasek-pionowy} { bottom: 16px; }
 
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki panelu

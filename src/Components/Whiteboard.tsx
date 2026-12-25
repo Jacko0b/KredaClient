@@ -30,6 +30,7 @@ function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
   const rozmowaRef = useRef<Rozmowa | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
   const [styl, setStyl] = useState(KOLORY[0].styl);
+  const [koloryOtwarte, setKoloryOtwarte] = useState(false);
   const [procent, setProcent] = useState(100);
   const [stan, setStan] = useState(STAN_POCZATKOWY);
 
@@ -75,12 +76,20 @@ function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
       <Obecnosc stan={stan} polaczPonownie={() => rozmowaRef.current?.polaczPonownie()} />
-      <div ref={kontenerRef} className={`plotno ${narzedzie}`} />
+      {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętych kolorach stanu nie ruszamy,
+          bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
+      <div
+        ref={kontenerRef}
+        className={`plotno ${narzedzie}`}
+        onPointerDown={() => koloryOtwarte && setKoloryOtwarte(false)}
+      />
       <PasekNarzedzi
         wybrane={narzedzie}
         wybierzNarzedzie={setNarzedzie}
         wybranyStyl={styl}
         wybierzStyl={setStyl}
+        koloryOtwarte={koloryOtwarte}
+        pokazKolory={setKoloryOtwarte}
       />
       <Przyblizanie procent={procent} przybliz={(kierunek) => plotnoRef.current?.przyblizKrokiem(kierunek)} />
     </div>

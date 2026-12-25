@@ -3,7 +3,14 @@ import { gumka } from "./gumka";
 import { lapka } from "./lapka";
 import type { Narzedzie, Otoczenie } from "./narzedzie";
 import { olowek } from "./olowek";
+import { zakreslacz } from "./zakreslacz";
 
-export const narzedzia = { olowek, gumka, lapka } satisfies Record<string, (otoczenie: Otoczenie) => Narzedzie>;
+export const narzedzia = { olowek, zakreslacz, gumka, lapka } satisfies Record<
+  string,
+  (otoczenie: Otoczenie) => Narzedzie
+>;
 
 export type NazwaNarzedzia = keyof typeof narzedzia;
+
+/** Narzędzia, które zostawiają kreskę i mają własny styl. */
+export type NarzedzieRysowania = "olowek" | "zakreslacz";

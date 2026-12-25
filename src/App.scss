@@ -455,6 +455,90 @@ html:has(#Board) {
     }
   }
 
+  // —— obecność ————————————————————————————————————————————————————————
+  .obecnosc {
+    position: fixed;
+    top: 72px;
+    left: 16px;
+    z-index: 68; // pod paskami narzędzi
+    max-width: calc(100vw - 32px);
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 20px;
+
+    @media #{$pasek-pionowy} {
+      left: auto;
+      right: 16px;
+      width: 200px;
+      max-height: calc(100dvh - 152px);
+      padding: 8px 12px;
+      overflow-y: auto;
+    }
+
+    .stan {
+      display: flex;
+      align-items: center;
+      font-weight: 600;
+      &::before {
+        content: "";
+        flex-shrink: 0;
+        width: 10px;
+        height: 10px;
+        margin-right: 8px;
+        border: 2px solid $color-text;
+        border-radius: 50%;
+      }
+      &.polaczono {
+        color: $color-text-soft;
+        font-weight: 400;
+        &::before {
+          border-color: $color-text-soft;
+          background-color: $color-text-soft;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        &.ponawianie::before { animation: pulsowanie 1.5s infinite; }
+      }
+    }
+    .dopisek {
+      margin-top: 4px;
+      color: $color-text-soft;
+    }
+    .przycisk {
+      width: 100%;
+      margin-top: 8px;
+    }
+    .komunikat { margin-top: 8px; }
+
+    // W małym oknie nicki idą po przecinku, najwyżej w dwóch liniach.
+    ul {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    li {
+      display: inline;
+      &:not(:last-child)::after { content: ", "; }
+    }
+    @media #{$pasek-pionowy} {
+      ul {
+        display: block;
+        margin-top: 4px;
+        padding-top: 4px;
+        border-top: 2px solid $color-border;
+      }
+      li {
+        @include jedna-linia;
+        display: block;
+        line-height: 28px;
+        &:not(:last-child)::after { content: none; }
+      }
+    }
+  }
+
   // —— Canvas ————————————————————————————————————————————————————————
   .plotno {
     position: absolute;
@@ -571,4 +655,8 @@ html:has(#Board) {
       font-variant-numeric: tabular-nums;
     }
   }
+}
+
+@keyframes pulsowanie {
+  50% { opacity: 0.3; }
 }

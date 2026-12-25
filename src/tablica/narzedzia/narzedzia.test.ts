@@ -19,9 +19,9 @@ function przygotuj() {
     trafione: elementy.trafione.bind(elementy),
     przesunWidok: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
-    wykonaj(lista: Zmiana[]) {
-      elementy.wykonaj(lista);
-      zmiany.push(lista);
+    wykonaj(nowe: Zmiana[]) {
+      elementy.wykonaj({ id: crypto.randomUUID(), zmiany: nowe });
+      zmiany.push(nowe);
     },
   };
   return { elementy, zmiany, naZywo, otoczenie };
@@ -86,7 +86,8 @@ it("gumka usuwa element przecięty szybkim ruchem między dwoma punktami, a inne
   const { elementy, zmiany, otoczenie } = przygotuj();
   const przecieta = kreskaZPunktow("a", STYL, [{ x: 0, y: 0 }, { x: 5000, y: 0 }]);
   const daleka = kreskaZPunktow("b", STYL, [{ x: 0, y: 9000 }, { x: 5000, y: 9000 }]);
-  elementy.wykonaj([{ operacja: "dodaj", element: przecieta }, { operacja: "dodaj", element: daleka }]);
+  const dodane: Zmiana[] = [{ operacja: "dodaj", element: przecieta }, { operacja: "dodaj", element: daleka }];
+  elementy.wykonaj({ id: "lista", zmiany: dodane });
   const narzedzie = gumka(otoczenie);
 
   narzedzie.nacisnieto({ x: 2000, y: -3000 });

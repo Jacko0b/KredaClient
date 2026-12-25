@@ -1,11 +1,23 @@
-/** Gotowe elementy tablicy w pamięci przeglądarki, od najniższego do najwyższego. Zmieniają się tylko przez `wykonaj`. */
+/**
+ * Jedyne miejsce ze stanem elementów tablicy. O każdym pamięta, co ma serwer i co zmieniłem ja, a serwer jeszcze tego nie
+ * potwierdził. Na ekranie wygrywa moja zmiana, więc nie czeka na sieć, a po odrzuceniu wraca stan serwera.
+ */
 import { nachodza, otoczenie, suma, type Obrys, type Punkt } from "./geometria";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 
 /** Jedna operacja z listy zmian opisanej w PROTOKOL.md serwera. */
-export type Zmiana =
-  | { operacja: "dodaj" | "zmien"; element: ElementTablicy }
+export type Zmiana<Element = ElementTablicy> =
+  | { operacja: "dodaj" | "zmien"; element: Element }
   | { operacja: "usun"; id: string };
+
+/** Zmiany, które zapisują się w całości albo wcale. */
+export interface Lista {
+  id: string;
+  zmiany: Zmiana[];
+}
+
+/** `kolejnosc` mówi, co leży wyżej. Ustala ją serwer. */
+export type ElementZSerwera = ElementTablicy & { kolejnosc: number };
 
 /** Co po zmianach trzeba narysować. */
 export interface DoNarysowania {
@@ -15,36 +27,73 @@ export interface DoNarysowania {
   zmieniony: Obrys | null;
 }
 
-export class Elementy {
-  // Map pamięta kolejność dodania, a podmiana elementu jej nie rusza: tak samo układa je serwer.
-  private wpisy = new Map<string, { element: ElementTablicy; obrys: Obrys }>();
+interface Polozony {
+  element: ElementTablicy;
+  obrys: Obrys;
+  kolejnosc: number;
+}
 
-  wykonaj(zmiany: Zmiana[]): DoNarysowania {
-    const nowe = new Set<ElementTablicy>();
-    const zmienione: Obrys[] = [];
-    for (const zmiana of zmiany) {
-      const id = zmiana.operacja === "usun" ? zmiana.id : zmiana.element.id;
-      const poprzedni = this.wpisy.get(id);
-      if (poprzedni) zmienione.push(poprzedni.obrys);
-      if (zmiana.operacja === "usun") {
-        this.wpisy.delete(id);
-      } else {
-        const { element } = zmiana;
-        const obrys = rodzajElementu(element).obrys(element);
-        this.wpisy.set(id, { element, obrys });
-        if (poprzedni) zmienione.push(obrys);
-        else nowe.add(element);
-      }
-    }
-    return { nowe, zmieniony: zmienione.length > 0 ? zmienione.reduce(suma) : null };
+/** `null` w miejscu elementu znaczy, że go nie ma. */
+interface Wpis {
+  zSerwera: Polozony | null;
+  /** Od najstarszej. */
+  moje: { lista: Lista; stan: Polozony | null }[];
+}
+
+const NAD_WSZYSTKIM = Infinity; // kolejność mojego nowego elementu, dopóki nie poda jej serwer
+
+export class Elementy {
+  /** Płótno, które rysuje zmiany. */
+  poZmianie?: (doNarysowania: DoNarysowania) => void;
+
+  private wpisy = new Map<string, Wpis>();
+  private niepotwierdzone = new Set<Lista>();
+  private najwyzszaZSerwera = -Infinity;
+
+  /** Moja zmiana: widać ją od razu, a na odpowiedź serwera czeka do `zatwierdz` albo `wycofaj`. */
+  wykonaj(lista: Lista) {
+    this.niepotwierdzone.add(lista);
+    this.popraw(lista.zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
+      const stan = zmiana.operacja === "usun" ? null : poloz(zmiana.element, widoczny(wpis)?.kolejnosc ?? NAD_WSZYSTKIM);
+      wpis.moje.push({ lista, stan });
+    }]));
   }
 
+  /** Serwer zapisał moją listę i podał miejsca jej elementów. */
+  zatwierdz(lista: Lista, kolejnosc: Record<string, number>) {
+    this.zdejmij(lista, (wpis, id, stan) => {
+      wpis.zSerwera = stan && { ...stan, kolejnosc: kolejnosc[id] };
+    });
+  }
+
+  /** Moja lista przestaje się liczyć. Zostaje to, co mówi serwer. */
+  wycofaj(lista: Lista) {
+    this.zdejmij(lista);
+  }
+
+  /** Zmiany zapisane na serwerze przez innych. */
+  przyjmij(zmiany: Zmiana<ElementZSerwera>[]) {
+    this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
+      wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
+    }]));
+  }
+
+  /** Usuwa z pamięci wybrane elementy z serwera. Moich niepotwierdzonych zmian nie rusza. */
+  zapomnij(ktore: (obrys: Obrys, id: string) => boolean) {
+    const wybrane = [...this.wpisy].filter(([id, { zSerwera }]) => zSerwera && ktore(zSerwera.obrys, id));
+    this.przyjmij(wybrane.map(([id]) => ({ operacja: "usun", id })));
+  }
+
+  /** Od najniższego do najwyższego. */
   wObszarze(obszar: Obrys): ElementTablicy[] {
-    const wynik: ElementTablicy[] = [];
-    for (const { element, obrys } of this.wpisy.values()) {
-      if (nachodza(obrys, obszar)) wynik.push(element);
+    const wynik: Polozony[] = [];
+    for (const wpis of this.wpisy.values()) {
+      const polozony = widoczny(wpis);
+      if (polozony && nachodza(polozony.obrys, obszar)) wynik.push(polozony);
     }
-    return wynik;
+    // Moje nowe elementy mają równą kolejność, więc zostają w tej, w której powstały.
+    wynik.sort((a, b) => (a.kolejnosc === b.kolejnosc ? 0 : a.kolejnosc - b.kolejnosc));
+    return wynik.map(({ element }) => element);
   }
 
   trafione(punkt: Punkt, promien: number): ElementTablicy[] {
@@ -52,4 +101,54 @@ export class Elementy {
       rodzajElementu(element).trafiony(element, punkt, promien),
     );
   }
+
+  private zdejmij(lista: Lista, najpierw?: (wpis: Wpis, id: string, stan: Polozony | null) => void) {
+    this.niepotwierdzone.delete(lista);
+    this.popraw([...new Set(lista.zmiany.map(idZmiany))].map((id) => [id, (wpis) => {
+      const zTejListy = wpis.moje.filter((moja) => moja.lista === lista);
+      najpierw?.(wpis, id, zTejListy[zTejListy.length - 1].stan);
+      wpis.moje = wpis.moje.filter((moja) => moja.lista !== lista);
+    }]));
+  }
+
+  /** Jedyna droga zmiany wpisów: porównuje, co było widać przed zmianą i po niej, i mówi płótnu, co narysować. */
+  private popraw(poprawki: [id: string, popraw: (wpis: Wpis) => void][]) {
+    const nowe = new Set<ElementTablicy>();
+    const zmienione: Obrys[] = [];
+    for (const [id, popraw] of poprawki) {
+      const wpis = this.wpisy.get(id) ?? { zSerwera: null, moje: [] };
+      const przed = widoczny(wpis);
+      popraw(wpis);
+      const po = widoczny(wpis);
+      if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
+      else this.wpisy.delete(id);
+
+      if (przed?.element !== po?.element) {
+        if (przed) zmienione.push(przed.obrys);
+        if (po && !przed && this.naWierzchu(po)) nowe.add(po.element);
+        else if (po) zmienione.push(po.obrys);
+      }
+      if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
+    }
+    if (nowe.size > 0 || zmienione.length > 0) {
+      this.poZmianie?.({ nowe, zmieniony: zmienione.length > 0 ? zmienione.reduce(suma) : null });
+    }
+  }
+
+  private naWierzchu({ kolejnosc }: Polozony): boolean {
+    if (kolejnosc === NAD_WSZYSTKIM) return true;
+    return this.niepotwierdzone.size === 0 && kolejnosc > this.najwyzszaZSerwera;
+  }
+}
+
+function idZmiany(zmiana: Zmiana): string {
+  return zmiana.operacja === "usun" ? zmiana.id : zmiana.element.id;
+}
+
+function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
+  return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc };
+}
+
+function widoczny({ zSerwera, moje }: Wpis): Polozony | null {
+  return moje.length > 0 ? moje[moje.length - 1].stan : zSerwera;
 }

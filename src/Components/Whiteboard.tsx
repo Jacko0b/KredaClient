@@ -1,27 +1,58 @@
-/** Ekran tablicy: miejsce na płótno, panel z nazwą i paski narzędzi. Samo rysowanie jest w src/tablica. */
+/**
+ * Ekran tablicy: miejsce na płótno, panel z nazwą, obecność i paski narzędzi. Łączy rysowanie z src/tablica z rozmową
+ * z serwerem z src/polaczenie.
+ */
 import { useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { STAN_POCZATKOWY, utworzRozmowe, type Rozmowa } from "../polaczenie/rozmowa";
 import type { Rola } from "../polaczenie/tablice";
+import { Elementy } from "../tablica/elementy";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import { KOLORY } from "./kolory";
+import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
 import { Zapros } from "./Zapros";
 
-function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola }) {
+interface WhiteboardProps {
+  id: string;
+  nazwa: string;
+  rola: Rola;
+  /** Musi być stała między odświeżeniami. `przepadly` mówi, czy były niezapisane zmiany. */
+  poUtracieDostepu: (przepadly: boolean) => void;
+}
+
+function Whiteboard({ id, nazwa, rola, poUtracieDostepu }: WhiteboardProps) {
   const tablicaRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
+  const rozmowaRef = useRef<Rozmowa | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
   const [styl, setStyl] = useState(KOLORY[0].styl);
   const [procent, setProcent] = useState(100);
+  const [stan, setStan] = useState(STAN_POCZATKOWY);
 
   useEffect(() => {
-    const plotno = utworzPlotno(kontenerRef.current!, { poProcencie: setProcent });
+    const elementy = new Elementy();
+    const rozmowa = utworzRozmowe(id, elementy, {
+      poStanie: setStan,
+      poUtracieDostepu,
+      poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
+    });
+    const plotno = utworzPlotno(kontenerRef.current!, elementy, {
+      wykonaj: rozmowa.wykonaj,
+      poRuchu: rozmowa.pokazRuch,
+      poWidoku: rozmowa.patrzNa,
+      poProcencie: setProcent,
+    });
     plotnoRef.current = plotno;
-    return () => plotno.usun();
-  }, []);
+    rozmowaRef.current = rozmowa;
+    return () => {
+      plotno.usun();
+      rozmowa.zakoncz();
+    };
+  }, [id, poUtracieDostepu]);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);
@@ -43,6 +74,7 @@ function Whiteboard({ id, nazwa, rola }: { id: string; nazwa: string; rola: Rola
         <Header nazwa={nazwa} />
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
+      <Obecnosc stan={stan} polaczPonownie={() => rozmowaRef.current?.polaczPonownie()} />
       <div ref={kontenerRef} className={`plotno ${narzedzie}`} />
       <PasekNarzedzi
         wybrane={narzedzie}

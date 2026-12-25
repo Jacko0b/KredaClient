@@ -1,0 +1,109 @@
+/**
+ * Które kawałki tablicy ma ta karta i w jakiej wersji. Po powrocie prosi dzięki temu tylko o różnice. Zasady wersji opisuje
+ * PROTOKOL.md serwera w „Kolejności przy wejściu”.
+ */
+import type { Elementy } from "../tablica/elementy";
+import { nachodza, type Obrys } from "../tablica/geometria";
+import { obrysKawalka, type NumerKawalka } from "../tablica/kawalki";
+import type { DoSerwera, PorcjaKawalka } from "./protokol";
+
+/** Tyle kawałków trzyma najwyżej przeglądarka i tyle mieści się w jednej prośbie. */
+const NAJWIECEJ = 200;
+
+interface Kawalek extends NumerKawalka {
+  obrys: Obrys;
+  /** Ostatnia wersja, którą znamy w całości. 0 znaczy, że żadnej. */
+  wersja: number;
+  /** Jest w ostatniej prośbie, więc serwer mówi nam o jego zmianach. */
+  ogladany: boolean;
+  /** Ostatnia porcja jeszcze nie przyszła. */
+  wczytuje: boolean;
+  /** Prosiliśmy o całość, więc porcje sprzed tej z `odNowa` są spóźnioną odpowiedzią na poprzednią prośbę. */
+  czekaNaCalosc: boolean;
+}
+
+const klucz = ({ x, y }: NumerKawalka) => `${x},${y}`;
+
+export class Kawalki {
+  private readonly elementy: Elementy;
+  /** Od najdawniej oglądanego. */
+  private znane = new Map<string, Kawalek>();
+  private prosba: NumerKawalka[] = [];
+
+  constructor(elementy: Elementy) {
+    this.elementy = elementy;
+  }
+
+  /** Zapamiętuje, na co karta teraz patrzy, od najważniejszych. Zwraca false, gdy to te same kawałki co poprzednio. */
+  ogladaj(numery: NumerKawalka[]): boolean {
+    const nowa = numery.slice(0, NAJWIECEJ);
+    const poprzednie = new Set(this.prosba.map(klucz));
+    if (nowa.length === poprzednie.size && nowa.every((numer) => poprzednie.has(klucz(numer)))) return false;
+    this.prosba = nowa;
+    return true;
+  }
+
+  /** Wiadomość z prośbą o oglądane kawałki. Od tej chwili każdy z nich czeka na odpowiedź. */
+  popros(): DoSerwera {
+    for (const kawalek of this.znane.values()) kawalek.ogladany = false;
+    const kawalki = this.prosba.map((numer) => {
+      const { x, y } = numer;
+      const wersja = this.znane.get(klucz(numer))?.wersja ?? 0;
+      this.znane.delete(klucz(numer)); // wstawiony od nowa trafia na koniec, czyli do ostatnio oglądanych
+      this.znane.set(klucz(numer), {
+        x, y, wersja, obrys: obrysKawalka(numer), ogladany: true, wczytuje: true, czekaNaCalosc: wersja === 0,
+      });
+      return { x, y, wersja };
+    });
+    this.usunNadmiar();
+    return { typ: "kawalki", kawalki };
+  }
+
+  przyjmij(porcja: PorcjaKawalka) {
+    const kawalek = this.znane.get(klucz(porcja));
+    if (!kawalek?.ogladany || (kawalek.czekaNaCalosc && !porcja.odNowa)) return;
+    if (porcja.odNowa) {
+      kawalek.czekaNaCalosc = false;
+      kawalek.wersja = 0;
+      // Element, który leży też w innym znanym kawałku, zostaje: o tym, czy zniknął, powie tamten.
+      this.elementy.zapomnij((obrys) => nachodza(obrys, kawalek.obrys) && !this.wZnanym(obrys));
+    }
+    if (porcja.usuniete.length > 0) {
+      const usuniete = new Set(porcja.usuniete);
+      // Element, który przeszedł do innego kawałka i już tam przyszedł, nie leży w tym, więc zostaje.
+      this.elementy.zapomnij((obrys, id) => usuniete.has(id) && nachodza(obrys, kawalek.obrys));
+    }
+    this.elementy.przyjmij(porcja.elementy.map((element) => ({ operacja: "dodaj", element })));
+    if (!porcja.dalej) {
+      kawalek.wersja = porcja.wersja;
+      kawalek.wczytuje = false;
+    }
+  }
+
+  /** Przyszła zapisana lista zmian. Kawałki, które są jeszcze w drodze, dowiedzą się o swojej wersji z ostatniej porcji. */
+  podniesWersje(wersja: number) {
+    for (const kawalek of this.znane.values()) {
+      if (kawalek.ogladany && !kawalek.wczytuje) kawalek.wersja = Math.max(kawalek.wersja, wersja);
+    }
+  }
+
+  /** Czy przyszło wszystko, o co prosiliśmy. */
+  wczytane(): boolean {
+    return ![...this.znane.values()].some(({ ogladany, wczytuje }) => ogladany && wczytuje);
+  }
+
+  private wZnanym(obrys: Obrys): boolean {
+    return [...this.znane.values()].some((kawalek) => kawalek.wersja > 0 && nachodza(obrys, kawalek.obrys));
+  }
+
+  /** Zapomina kawałki ponad limit, od najdawniej oglądanych, i te, których nie zdążyliśmy wczytać, a już ich nie widać. */
+  private usunNadmiar() {
+    const przed = this.znane.size;
+    for (const [nazwa, { ogladany, wersja }] of this.znane) {
+      if (!ogladany && (wersja === 0 || this.znane.size > NAJWIECEJ)) this.znane.delete(nazwa);
+    }
+    if (this.znane.size === przed) return;
+    const zostaja = [...this.znane.values()];
+    this.elementy.zapomnij((obrys) => !zostaja.some((kawalek) => nachodza(obrys, kawalek.obrys)));
+  }
+}

@@ -1,49 +1,114 @@
-/** Testy pamięci elementów: kolejność, wybieranie obszaru i to, co trzeba po zmianie narysować od nowa. */
-import { expect, it } from "vitest";
-import { Elementy } from "./elementy";
+/** Testy pamięci elementów: moje niepotwierdzone zmiany nad stanem serwera, kolejność i to, co trzeba narysować od nowa. */
+import { beforeEach, expect, it, vi } from "vitest";
+import { Elementy, type ElementZSerwera, type Lista, type Zmiana } from "./elementy";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
 
-const kropka = (id: string, x: number) =>
-  kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
 const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
+const kropka = (id: string, x = 0) =>
+  kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
+const zSerwera = (id: string, kolejnosc: number, x = 0): ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
+const dodaj = (element: ElementZSerwera): Zmiana<ElementZSerwera> => ({ operacja: "dodaj", element });
+const lista = (...zmiany: Zmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
 
-it("zmiana nie rusza kolejności elementów", () => {
-  const elementy = new Elementy();
-  elementy.wykonaj([{ operacja: "dodaj", element: kropka("a", 0) }, { operacja: "dodaj", element: kropka("b", 0) }]);
+let elementy: Elementy;
+const rysuj = vi.fn();
+beforeEach(() => {
+  elementy = new Elementy();
+  elementy.poZmianie = rysuj;
+  rysuj.mockClear();
+});
+const widoczne = () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id);
 
-  elementy.wykonaj([{ operacja: "zmien", element: kropka("a", 50) }]);
+it("o tym, co leży wyżej, decyduje kolejność z serwera, a moje nowe elementy są nad wszystkim", () => {
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("moja") }));
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("druga moja") }));
+  elementy.przyjmij([dodaj(zSerwera("b", 2)), dodaj(zSerwera("a", 1))]);
 
-  expect(elementy.wObszarze(WSZEDZIE).map(({ id }) => id)).toEqual(["a", "b"]);
+  expect(widoczne()).toEqual(["a", "b", "moja", "druga moja"]);
+});
+
+it("moja zmiana nie rusza kolejności elementu", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+
+  elementy.wykonaj(lista({ operacja: "zmien", element: kropka("a", 50) }));
+
+  expect(widoczne()).toEqual(["a", "b"]);
 });
 
 it("podaje tylko elementy, które zachodzą na obszar", () => {
-  const elementy = new Elementy();
-  elementy.wykonaj([{ operacja: "dodaj", element: kropka("a", 0) }, { operacja: "dodaj", element: kropka("b", 500) }]);
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2, 500))]);
 
-  expect(elementy.wObszarze({ x0: 5, y0: 0, x1: 100, y1: 10 })).toEqual([kropka("a", 0)]);
+  expect(elementy.wObszarze({ x0: 5, y0: 0, x1: 100, y1: 10 })).toMatchObject([{ id: "a" }]);
+});
+
+it("potwierdzona zmiana wygląda tak samo, więc niczego nie rysuje od nowa", () => {
+  const moja = lista({ operacja: "dodaj", element: kropka("a") });
+  elementy.wykonaj(moja);
+  rysuj.mockClear();
+
+  elementy.zatwierdz(moja, { a: 5 });
+  expect(rysuj).not.toHaveBeenCalled();
+
+  elementy.przyjmij([dodaj(zSerwera("nad", 6)), dodaj(zSerwera("pod", 4))]);
+  expect(widoczne()).toEqual(["pod", "a", "nad"]);
+});
+
+it("po odrzuceniu mojej zmiany wraca to, co ma serwer, także gdy zmieniło się w międzyczasie", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  const moja = lista({ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" });
+  elementy.wykonaj(moja);
+  expect(widoczne()).toEqual([]);
+
+  elementy.przyjmij([{ operacja: "usun", id: "a" }]);
+  elementy.wycofaj(moja);
+
+  expect(widoczne()).toEqual(["b"]);
+});
+
+it("odrzucenie wcześniejszej listy nie cofa późniejszej zmiany tego samego elementu", () => {
+  const dodanie = lista({ operacja: "dodaj", element: kropka("a") });
+  elementy.wykonaj(dodanie);
+  elementy.wykonaj(lista({ operacja: "usun", id: "a" }));
+
+  elementy.wycofaj(dodanie);
+
+  expect(widoczne()).toEqual([]);
+});
+
+it("zapomina wybrane elementy z serwera, ale nie moje niepotwierdzone", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2, 500))]);
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("moja") }));
+
+  elementy.zapomnij(({ x0 }) => x0 < 100);
+
+  expect(widoczne()).toEqual(["b", "moja"]);
 });
 
 it("po przesunięciu elementu zmieniony obszar obejmuje stare i nowe miejsce", () => {
-  const elementy = new Elementy();
-  elementy.wykonaj([{ operacja: "dodaj", element: kropka("a", 0) }]);
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
 
-  const { nowe, zmieniony } = elementy.wykonaj([{ operacja: "zmien", element: kreska.przesun(kropka("a", 0), 100, 0) }]);
+  elementy.wykonaj(lista({ operacja: "zmien", element: kreska.przesun(kropka("a"), 100, 0) }));
 
-  expect(nowe.size).toBe(0);
-  expect(zmieniony).toEqual({ x0: -10, y0: -10, x1: 110, y1: 10 });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 110, y1: 10 } });
 });
 
-it("nowy element wystarczy dorysować, a dodany ponownie trzeba odświeżyć", () => {
-  const elementy = new Elementy();
-  const element = kropka("a", 0);
+it("element nad wszystkimi wystarczy dorysować, a włożony pod inne trzeba odświeżyć", () => {
+  const obrys = { x0: -10, y0: -10, x1: 10, y1: 10 };
+  const [najwyzszy, nizszy, podMoim] = [zSerwera("a", 5), zSerwera("b", 3), zSerwera("c", 9)];
+  const moj = kropka("moja");
 
-  expect(elementy.wykonaj([{ operacja: "dodaj", element }])).toEqual({ nowe: new Set([element]), zmieniony: null });
-  expect(elementy.wykonaj([{ operacja: "dodaj", element }])).toEqual({
-    nowe: new Set(),
-    zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 },
-  });
+  elementy.przyjmij([dodaj(najwyzszy)]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([najwyzszy]), zmieniony: null });
+  elementy.przyjmij([dodaj(nizszy)]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: obrys });
+  elementy.wykonaj(lista({ operacja: "dodaj", element: moj }));
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([moj]), zmieniony: null });
+  elementy.przyjmij([dodaj(podMoim)]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: obrys });
 });
 
 it("usunięcie nieznanego elementu niczego nie zmienia", () => {
-  expect(new Elementy().wykonaj([{ operacja: "usun", id: "a" }])).toEqual({ nowe: new Set(), zmieniony: null });
+  elementy.przyjmij([{ operacja: "usun", id: "a" }]);
+
+  expect(rysuj).not.toHaveBeenCalled();
 });

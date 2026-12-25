@@ -33,7 +33,7 @@ export interface PunktKreski extends Punkt {
  * Punkt początkowy nie ma w protokole miejsca na nacisk, więc kreska pena zaczyna się zerowym przesunięciem,
  * które go niesie.
  */
-export function kreskaZPunktow(id: string, styl: Styl, punkty: PunktKreski[]): Kreska {
+export function kreskaZPunktow(id: string, { kolor, grubosc, krycie }: Styl, punkty: PunktKreski[]): Kreska {
   const [poczatek] = punkty;
   const przesuniecia: Przesuniecie[] = [];
   if (poczatek.nacisk !== undefined) przesuniecia.push([0, 0, poczatek.nacisk]);
@@ -43,7 +43,7 @@ export function kreskaZPunktow(id: string, styl: Styl, punkty: PunktKreski[]): K
     const dy = y - punkty[i - 1].y;
     przesuniecia.push(nacisk === undefined ? [dx, dy] : [dx, dy, nacisk]);
   }
-  return { id, rodzaj: "kreska", x: poczatek.x, y: poczatek.y, przesuniecia, ...styl };
+  return { id, rodzaj: "kreska", x: poczatek.x, y: poczatek.y, przesuniecia, kolor, grubosc, krycie };
 }
 
 export function punktyKreski({ x, y, przesuniecia }: Kreska): PunktKreski[] {

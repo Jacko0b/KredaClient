@@ -66,9 +66,9 @@ export function obszarNaTablicy(widok: Widok, gestosc: number, { x0, y0, x1, y1 
 }
 
 /** Przeliczenie tablicy na piksele płótna w postaci, którą przyjmuje i oddaje płótno: skala `a` i przesunięcie `e`, `f`. */
-type Uklad = Pick<DOMMatrix, "a" | "e" | "f">;
+export type Uklad = Pick<DOMMatrix, "a" | "e" | "f">;
 
-function ukladWidoku(widok: Widok, gestosc: number): Uklad {
+export function ukladWidoku(widok: Widok, gestosc: number): Uklad {
   const skala = skalaPlotna(widok, gestosc);
   // Całe piksele, żeby przesunięty obraz pasował co do piksela do tego, co dorysuje się obok.
   return { a: skala, e: Math.round(-widok.x * skala), f: Math.round(-widok.y * skala) };

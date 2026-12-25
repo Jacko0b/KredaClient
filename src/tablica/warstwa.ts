@@ -4,10 +4,21 @@
  * przybliżenia rysuje wszystko od nowa.
  */
 import { czescWspolna, suma, type Obrys } from "./geometria";
-import { obszarNaEkranie, obszarNaTablicy, przesuniecieObrazu, ustawWidok, type Widok } from "./widok";
+import {
+  obszarNaEkranie,
+  obszarNaTablicy,
+  przesuniecieObrazu,
+  ukladWidoku,
+  ustawWidok,
+  type Uklad,
+  type Widok,
+} from "./widok";
 
-/** Dostaje płótno ustawione na współrzędne tablicy i jej obszar, poza którym nic nie będzie widać. */
-type Rysowanie = (ctx: CanvasRenderingContext2D, obszar: Obrys) => void;
+/**
+ * Dostaje płótno ustawione na współrzędne tablicy i jej obszar, poza którym nic nie będzie widać. `uklad` to to samo
+ * ustawienie w pełnej dokładności, której płótno nie zachowuje.
+ */
+type Rysowanie = (ctx: CanvasRenderingContext2D, obszar: Obrys, uklad: Uklad) => void;
 
 const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 
@@ -43,7 +54,8 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
   function rysujNaTablicy(rysowanie: Rysowanie, piksele: Obrys) {
     ctx.save();
     ustawWidok(ctx, narysowany, devicePixelRatio);
-    rysowanie(ctx, obszarNaTablicy(narysowany, devicePixelRatio, piksele));
+    const obszar = obszarNaTablicy(narysowany, devicePixelRatio, piksele);
+    rysowanie(ctx, obszar, ukladWidoku(narysowany, devicePixelRatio));
     ctx.restore();
   }
 
@@ -67,11 +79,15 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
     const { dx, dy } = przesuniecieObrazu(narysowany, widok, devicePixelRatio);
     narysowany = { ...widok };
     if (dx === 0 && dy === 0) return;
+    const { width, height } = plotno;
+    if (Math.abs(dx) >= width || Math.abs(dy) >= height) {
+      doOdswiezenia = WSZYSTKO; // z gotowego obrazu nic nie zostaje, a paski byłyby większe od płótna
+      return;
+    }
     ctx.save();
     ctx.globalCompositeOperation = "copy"; // zastępuje obraz, zamiast nakładać go na siebie
     ctx.drawImage(plotno, dx, dy);
     ctx.restore();
-    const { width, height } = plotno;
     if (dx !== 0) narysujOdNowa({ x0: dx > 0 ? 0 : width + dx, y0: 0, x1: dx > 0 ? dx : width, y1: height });
     if (dy !== 0) narysujOdNowa({ x0: 0, y0: dy > 0 ? 0 : height + dy, x1: width, y1: dy > 0 ? dy : height });
   }

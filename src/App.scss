@@ -106,16 +106,26 @@ html:has(#Board) {
 
   &:hover { background-color: color.adjust($color-bg, $lightness: -5%); }
   &.glowny {
-    border: none;
+    // Przezroczysta ramka, pod którą sięga tło: zablokowany przycisk tylko ją koloruje i nie zmienia rozmiaru.
+    border-color: transparent;
+    padding: 0 18px;
     background-color: $color-front;
     &:hover { background-color: color.adjust($color-front, $lightness: -5%); }
+    &:disabled {
+      border-color: $color-front;
+      background-color: color.mix($color-front, $color-bg, 40%);
+    }
   }
   &.niebezpieczny {
     border-color: $color-error;
     color: $color-error;
   }
+  // Bez przezroczystości, bo napis mówi, co się dzieje, i musi zostać czytelny. Po :hover, bo przeglądarka
+  // trzyma go po kliknięciu, dopóki mysz się nie ruszy.
   &:disabled {
-    opacity: 0.6;
+    border-style: dashed;
+    background-color: $color-bg;
+    cursor: default;
     pointer-events: none;
   }
 }

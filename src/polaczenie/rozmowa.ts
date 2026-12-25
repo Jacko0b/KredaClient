@@ -9,9 +9,11 @@ import type { ElementTablicy } from "../tablica/rodzaje";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
 import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
+import { dodajNadawce, usunNadawce, zglosUtrate } from "./niewyslane";
 import { najwyzejCo } from "./odstep";
 import type { DoSerwera, Obecny, OdSerwera } from "./protokol";
 import { RuchInnych, wysylanieKreski } from "./ruch";
+import { poZalogowaniu } from "./sesja";
 
 const ODSTEP_KAWALKOW = 100; // przy szybkim przesuwaniu widoczne kawałki zmieniają się co klatkę
 
@@ -46,7 +48,7 @@ export interface Rozmowa {
   pokazRuch(elementy: ElementTablicy[]): void;
   patrzNa(obszar: Obrys): void;
   polaczPonownie(): void;
-  /** Ekran już nie słucha. Połączenie zamyka się samo, gdy serwer odpowie na wszystkie moje zmiany. */
+  /** Ekran już nie słucha. Rozmowa kończy się sama, gdy serwer odpowie na wszystkie moje zmiany albo nie da się ich wysłać. */
   zakoncz(): void;
 }
 
@@ -59,17 +61,22 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
 
   const kawalki = new Kawalki(elementy);
   const ruchInnych = new RuchInnych((kreski, zmieniony) => sluchacze?.poRuchuInnych(kreski, zmieniony));
-  const lacze = utworzLacze(tablica, nick, { poEtapie, poWiadomosci, poOdmowie });
+  let lacze = polacz();
   const kolejka = new Kolejka({
     jestPolaczenie,
-    wyslij: lacze.wyslij,
+    wyslij: (tekst) => lacze.wyslij(tekst),
     zaDuza: ({ id }) => odrzuc(id),
   });
+  const nadawca = { nick, maNiewyslane: () => !kolejka.pusta() };
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
   const wyslijRuch = wysylanieKreski((czesc) => wyslij({ typ: "punkty", ...czesc }));
   const popros = najwyzejCo(ODSTEP_KAWALKOW, () => {
     if (jestPolaczenie()) wyslij(kawalki.popros());
   });
+
+  function polacz() {
+    return utworzLacze(tablica, nick, { poEtapie, poWiadomosci, poOdmowie });
+  }
 
   function jestPolaczenie() {
     return stan.etap === "polaczono";
@@ -95,7 +102,15 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   }
 
   function poOdmowie(powod: PowodOdmowy) {
-    if (powod !== "sesja") sluchacze?.poKoncu({ powod, przepadly: !kolejka.pusta() });
+    const niewyslane = nadawca.maNiewyslane();
+    if (powod === "sesja" && niewyslane) {
+      poZalogowaniu(() => (lacze = polacz())); // nowe łącze znów sprawdza, kto jest zalogowany
+      return;
+    }
+    if (powod !== "sesja") {
+      if (sluchacze) sluchacze.poKoncu({ powod, przepadly: niewyslane });
+      else if (niewyslane) zglosUtrate({ nick, powod });
+    }
     posprzataj();
   }
 
@@ -156,24 +171,33 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     if (!lista) return;
     elementy.wycofaj(lista);
     zmienStan({ odrzucono: true });
+    if (!sluchacze) zglosUtrate({ nick, powod: "serwer" });
     zamknijGdySkonczone();
   }
 
   /** Po „rozłączono” połączyć może tylko osoba, a ona już wyszła. */
   function zamknijGdySkonczone() {
-    if (!sluchacze && (kolejka.pusta() || stan.etap === "rozlaczono")) posprzataj();
+    if (sluchacze) return;
+    if (kolejka.pusta()) {
+      posprzataj();
+    } else if (stan.etap === "rozlaczono") {
+      zglosUtrate({ nick, powod: "serwer" });
+      posprzataj();
+    }
   }
 
   function posprzataj() {
     window.removeEventListener("beforeunload", zapytajPrzedZamknieciem);
+    usunNadawce(nadawca);
     ruchInnych.zostawTylko([]);
     lacze.zamknij();
   }
 
   function zapytajPrzedZamknieciem(zdarzenie: BeforeUnloadEvent) {
-    if (!kolejka.pusta()) zdarzenie.preventDefault();
+    if (nadawca.maNiewyslane()) zdarzenie.preventDefault();
   }
   window.addEventListener("beforeunload", zapytajPrzedZamknieciem);
+  dodajNadawce(nadawca);
 
   return {
     wykonaj(zmiany) {
@@ -187,7 +211,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     patrzNa(obszar) {
       if (kawalki.ogladaj(kawalkiZZapasem(obszar))) popros();
     },
-    polaczPonownie: lacze.polaczPonownie,
+    polaczPonownie: () => lacze.polaczPonownie(),
     zakoncz() {
       sluchacze = null;
       zamknijGdySkonczone();

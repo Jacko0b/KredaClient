@@ -5,6 +5,7 @@ import { kodOdmowy, Odmowa, opisAwarii } from "../polaczenie/zapytanie";
 import { Komunikat } from "./Komunikat";
 import { Okienko } from "./Okienko";
 import { Pole } from "./Pole";
+import { PoleHasla } from "./PoleHasla";
 import type { WejscieZZaproszenia } from "./Zaproszenie";
 
 interface NoweKontoProps extends WejscieZZaproszenia {
@@ -14,7 +15,6 @@ interface NoweKontoProps extends WejscieZZaproszenia {
 export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoProps) {
   const [blad, setBlad] = useState<string | null>(null);
   const [trwa, setTrwa] = useState(false);
-  const [widacHaslo, setWidacHaslo] = useState(false);
   const poleNick = useRef<HTMLInputElement>(null);
   const poleHaslo = useRef<HTMLInputElement>(null);
 
@@ -51,19 +51,12 @@ export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoPr
           spellCheck={false}
           readOnly={trwa}
         />
-        <Pole
-          etykieta="Hasło"
+        <PoleHasla
           podpowiedz="Co najmniej 10 znaków."
           ref={poleHaslo}
-          type={widacHaslo ? "text" : "password"}
           autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
           readOnly={trwa}
         />
-        <button type="button" className="przycisk tekstowy" onClick={() => setWidacHaslo(!widacHaslo)}>
-          {widacHaslo ? "Ukryj hasło" : "Pokaż hasło"}
-        </button>
         <button className="przycisk glowny" disabled={trwa}>
           {trwa ? "Zakładanie konta…" : "Załóż konto i dołącz"}
         </button>

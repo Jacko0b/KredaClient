@@ -250,8 +250,10 @@ html:has(#Board) {
     .tekstowy {
       align-self: flex-start;
       min-height: 44px;
-      padding: 0 4px;
+      margin-left: -8px; // napis równo z ramką pola, a tło po najechaniu ma zapas po bokach
+      padding: 0 8px;
       border: none;
+      outline-offset: -3px; // obrys fokusu na zewnątrz wszedłby na ramkę pola
       font-size: 14px;
       text-decoration: underline;
     }
@@ -265,6 +267,12 @@ html:has(#Board) {
       width: 100%;
     }
     .podpowiedz { margin-top: 4px; }
+  }
+  // Przełącznik stoi tuż pod polem, więc należy do niego, a odstęp pod spodem daje formularz.
+  .pole-hasla {
+    display: flex;
+    flex-direction: column;
+    .pole { margin-bottom: 0; }
   }
 }
 

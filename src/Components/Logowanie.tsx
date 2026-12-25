@@ -6,6 +6,7 @@ import { Odmowa, opisAwarii } from "../polaczenie/zapytanie";
 import { Komunikat } from "./Komunikat";
 import { Okienko } from "./Okienko";
 import { Pole } from "./Pole";
+import { PoleHasla } from "./PoleHasla";
 
 function powodLogowania(sesja: Sesja, sciezka: string): string | null {
   if (sesja === "wygasla") return "Sesja wygasła. Zaloguj się ponownie.";
@@ -76,7 +77,7 @@ export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
           autoFocus
           readOnly={trwa}
         />
-        <Pole etykieta="Hasło" ref={poleHaslo} type="password" autoComplete="current-password" readOnly={trwa} />
+        <PoleHasla ref={poleHaslo} autoComplete="current-password" readOnly={trwa} />
         <button className="przycisk glowny" disabled={trwa}>
           {trwa ? "Logowanie…" : "Zaloguj się"}
         </button>

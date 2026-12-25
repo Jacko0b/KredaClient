@@ -28,7 +28,11 @@ export interface Otoczenie {
   pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
   /** Tych elementów nie widać, dopóki trwa ruch. Każde wywołanie zastępuje poprzednie, a pusta lista pokazuje wszystko. */
   ukryj(elementy: ElementTablicy[]): void;
-  wykonaj(zmiany: Zmiana[]): void;
+  /**
+   * Jedno działanie, które cofa się w całości. Każda jego lista zmian zapisuje się osobno, bo razem mogłyby nie zmieścić
+   * się w wiadomości.
+   */
+  wykonaj(listy: Zmiana[][]): void;
   /** Przesuwa widok o podany odcinek tablicy. */
   przesunWidok(dx: number, dy: number): void;
 }

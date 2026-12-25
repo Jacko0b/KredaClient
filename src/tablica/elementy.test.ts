@@ -1,6 +1,6 @@
 /** Testy pamięci elementów: moje niepotwierdzone zmiany nad stanem serwera, kolejność i to, co trzeba narysować od nowa. */
 import { beforeEach, expect, it, vi } from "vitest";
-import { Elementy, type ElementZSerwera, type Lista, type Zmiana } from "./elementy";
+import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmiana } from "./elementy";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
 
 const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
@@ -8,7 +8,7 @@ const kropka = (id: string, x = 0) =>
   kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
 const zSerwera = (id: string, kolejnosc: number, x = 0): ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
 const dodaj = (element: ElementZSerwera): Zmiana<ElementZSerwera> => ({ operacja: "dodaj", element });
-const lista = (...zmiany: Zmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
+const lista = (...zmiany: MojaZmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
 
 let elementy: Elementy;
 const rysuj = vi.fn();
@@ -131,4 +131,40 @@ it("usunięcie nieznanego elementu niczego nie zmienia", () => {
   elementy.przyjmij([{ operacja: "usun", id: "a" }]);
 
   expect(rysuj).not.toHaveBeenCalled();
+});
+
+it("przywrócony element od razu leży na dawnym miejscu, także gdy serwer podał je dopiero po usunięciu", () => {
+  const dodanie = lista({ operacja: "dodaj", element: kropka("a") });
+  elementy.wykonaj(dodanie);
+  elementy.wykonaj(lista({ operacja: "usun", id: "a" }));
+  elementy.wykonaj(lista({ operacja: "dodaj", id: "a" }));
+  elementy.przyjmij([dodaj(zSerwera("nad", 6))]);
+  elementy.zatwierdz(dodanie, { a: 5 });
+
+  expect(widoczne()).toEqual(["a", "nad"]);
+});
+
+it("element przywrócony pod inny odświeża swoje miejsce, zamiast rysować się na wierzchu", () => {
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("dol") }));
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("gora") }));
+  elementy.wykonaj(lista({ operacja: "usun", id: "dol" }));
+
+  elementy.wykonaj(lista({ operacja: "dodaj", id: "dol" }));
+
+  expect(widoczne()).toEqual(["dol", "gora"]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
+});
+
+it("przywrócenie, którego serwer nie wykonał, znika, a pozostałe z tej samej listy zostają", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  const usuniecie = lista({ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" });
+  elementy.wykonaj(usuniecie);
+  elementy.zatwierdz(usuniecie, {});
+  const powrot = lista({ operacja: "dodaj", id: "b" }, { operacja: "dodaj", id: "a" });
+  elementy.wykonaj(powrot);
+  expect(widoczne()).toEqual(["a", "b"]);
+
+  elementy.zatwierdz(powrot, { b: 2 });
+
+  expect(widoczne()).toEqual(["b"]);
 });

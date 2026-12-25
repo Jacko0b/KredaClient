@@ -39,10 +39,10 @@ export function olowek(otoczenie: Otoczenie): Narzedzie {
         otoczenie.dlugoscNaTablicy(TOLERANCJA),
       );
       otoczenie.pokazNaZywo([]);
-      podziel(potrzebne).forEach((czesc, i) => {
-        const element = kreskaZPunktow(i === 0 ? id : crypto.randomUUID(), otoczenie.styl, czesc);
-        otoczenie.wykonaj([{ operacja: "dodaj", element }]);
-      });
+      const czesci = podziel(potrzebne).map((czesc, i) =>
+        kreskaZPunktow(i === 0 ? id : crypto.randomUUID(), otoczenie.styl, czesc),
+      );
+      otoczenie.wykonaj(czesci.map((element) => [{ operacja: "dodaj", element }]));
     },
   };
 }

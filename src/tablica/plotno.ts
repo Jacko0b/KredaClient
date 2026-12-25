@@ -1,8 +1,9 @@
 /**
  * Płótno tablicy: składa trzy warstwy, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta ani serwera.
  */
-import type { DoNarysowania, Elementy, Zmiana } from "./elementy";
+import type { DoNarysowania, Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
+import type { Dzialanie } from "./historia";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
@@ -21,12 +22,16 @@ export interface Plotno {
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
   /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
   przyblizKrokiem(kierunek: 1 | -1): void;
+  /** Czy trwa ruch narzędziem, które zmienia tablicę, np. rysowanie. Przesuwanie widoku się nie liczy. */
+  trwaZmienianie(): boolean;
+  /** Przerywa taki ruch bez śladu. Do puszczenia wskaźnika nic więcej się nie dzieje. */
+  przerwijZmienianie(): void;
   usun(): void;
 }
 
 export interface Sluchacze {
   /** Ktoś zmienił tablicę na tym płótnie. Widać to dopiero, gdy zmiany trafią do `Elementy`. */
-  wykonaj(zmiany: Zmiana[]): void;
+  wykonaj(dzialanie: Dzialanie): void;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
   poRuchu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. */
@@ -133,7 +138,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
         pokazNaZywo: pokazMojRuch,
         ukryj,
         przesunWidok,
-        wykonaj: (zmiany) => sluchacze.wykonaj(zmiany),
+        wykonaj: (listy) => sluchacze.wykonaj(listy),
       });
       wskaznik.pokazKursor();
     },
@@ -146,6 +151,8 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       if (prog === undefined || wskaznik.trwaRuch()) return;
       przyblizDo(prog / 100, { x: kontener.clientWidth / 2, y: kontener.clientHeight / 2 });
     },
+    trwaZmienianie: wskaznik.trwaZmienianie,
+    przerwijZmienianie: wskaznik.przerwijZmienianie,
     usun() {
       elementy.poZmianie = undefined;
       wskaznik.usun();

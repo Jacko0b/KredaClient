@@ -14,7 +14,7 @@ $color-error:       #b3261e;
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
 // Okno dość szerokie, żeby kolory ołówka stały w jednym rzędzie z nagłówkiem. W węższym leżą pod nim.
-$kolory-w-rzedzie:  "(min-width: 820px)";
+$kolory-w-rzedzie:  "(min-width: 1024px)";
 
 // —— global resets —————————————————————————————————————————————————————
 * {
@@ -443,13 +443,9 @@ html:has(#Board) {
     height: 48px;
     display: flex;
     align-items: center;
-    padding-right: 16px;
     border: 2px solid $color-border;
     border-radius: 24px;
     background-color: $color-bg;
-
-    // Zostawia miejsce na kolory na środku okna: połowa ich panelu (150), margines i przerwa (po 16).
-    @media #{$kolory-w-rzedzie} { max-width: min(320px, 50vw - 182px); }
 
     a {
       flex-shrink: 0;
@@ -467,6 +463,12 @@ html:has(#Board) {
       font-weight: 600;
       line-height: 24px;
     }
+  }
+  .cofnij-ponow {
+    flex-shrink: 0;
+    display: flex;
+    margin-left: 8px;
+    .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki nagłówka
   }
 
   // —— obecność ————————————————————————————————————————————————————————

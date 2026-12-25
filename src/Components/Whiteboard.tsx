@@ -2,13 +2,16 @@
  * Ekran tablicy: miejsce na płótno, panel z nazwą, obecność i paski narzędzi. Łączy rysowanie z src/tablica z rozmową
  * z serwerem z src/polaczenie.
  */
-import { useRef, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import { Elementy } from "../tablica/elementy";
+import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
+import { sluchajSkrotow } from "../tablica/skroty";
+import { CofnijPonow } from "./CofnijPonow";
 import { KOLORY } from "./kolory";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi } from "./PasekNarzedzi";
@@ -26,11 +29,14 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const rozmowaRef = useRef<Rozmowa | null>(null);
+  const historiaRef = useRef<Historia | null>(null);
   const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
   const [styl, setStyl] = useState(KOLORY[0].styl);
   const [koloryOtwarte, setKoloryOtwarte] = useState(false);
   const [procent, setProcent] = useState(100);
   const [stan, setStan] = useState(STAN_POCZATKOWY);
+  const [moznaCofnac, setMoznaCofnac] = useState(false);
+  const [moznaPonowic, setMoznaPonowic] = useState(false);
 
   useEffect(() => {
     const elementy = new Elementy();
@@ -39,14 +45,22 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
       poKoncu,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
     });
-    const plotno = utworzPlotno(kontenerRef.current!, elementy, {
+    const historia = new Historia(elementy, {
       wykonaj: rozmowa.wykonaj,
+      poZmianie: (cofnac, ponowic) => {
+        setMoznaCofnac(cofnac);
+        setMoznaPonowic(ponowic);
+      },
+    });
+    const plotno = utworzPlotno(kontenerRef.current!, elementy, {
+      wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
       poRuchu: rozmowa.pokazRuch,
       poWidoku: rozmowa.patrzNa,
       poProcencie: setProcent,
     });
     plotnoRef.current = plotno;
     rozmowaRef.current = rozmowa;
+    historiaRef.current = historia;
     return () => {
       plotno.usun();
       rozmowa.zakoncz();
@@ -56,6 +70,21 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
+
+  /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
+  const cofnij = useCallback(() => {
+    if (plotnoRef.current!.trwaZmienianie()) plotnoRef.current!.przerwijZmienianie();
+    else historiaRef.current!.cofnij();
+  }, []);
+  const ponow = useCallback(() => {
+    if (!plotnoRef.current!.trwaZmienianie()) historiaRef.current!.ponow();
+  }, []);
+
+  useEffect(() => {
+    const sluchanie = new AbortController();
+    sluchajSkrotow({ cofnij, ponow }, sluchanie.signal);
+    return () => sluchanie.abort();
+  }, [cofnij, ponow]);
 
   // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
   useEffect(() => {
@@ -70,7 +99,9 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   return (
     <div id="Board" ref={tablicaRef}>
       <div className="gorny-pasek">
-        <Header nazwa={nazwa} />
+        <Header nazwa={nazwa}>
+          <CofnijPonow moznaCofnac={moznaCofnac} moznaPonowic={moznaPonowic} cofnij={cofnij} ponow={ponow} />
+        </Header>
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
       <Obecnosc stan={stan} polaczPonownie={() => rozmowaRef.current?.polaczPonownie()} />
@@ -94,13 +125,14 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   );
 }
 
-function Header({ nazwa }: { nazwa: string }) {
+function Header({ nazwa, children }: { nazwa: string; children: ReactNode }) {
   return (
     <div id="Header">
       <Link to="/" aria-label="Moje tablice">
         <img src="/logo_1.svg" alt="" />
       </Link>
       <h1>{nazwa}</h1>
+      {children}
     </div>
   );
 }

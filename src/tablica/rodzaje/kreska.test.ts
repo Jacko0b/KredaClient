@@ -17,8 +17,7 @@ describe("zapis punktów", () => {
     const element = kreskaZPunktow("a", STYL, [{ x: 0, y: 0, nacisk: 0 }, { x: 10, y: 0, nacisk: 700 }]);
 
     expect(element.przesuniecia).toEqual([[0, 0, 0], [10, 0, 700]]);
-    expect(punktyKreski(element)[0]).toEqual({ x: 0, y: 0, nacisk: 0 });
-    expect(punktyKreski(element).at(-1)).toEqual({ x: 10, y: 0, nacisk: 700 });
+    expect(punktyKreski(element)).toEqual([{ x: 0, y: 0, nacisk: 0 }, { x: 10, y: 0, nacisk: 700 }]);
   });
 });
 
@@ -42,6 +41,13 @@ describe("trafianie", () => {
     expect(kreska.trafiony(pozioma, { x: 500, y: 30 }, 10)).toBe(true);
     expect(kreska.trafiony(pozioma, { x: 500, y: 31 }, 10)).toBe(false);
     expect(kreska.trafiony(pozioma, { x: 1031, y: 0 }, 10)).toBe(false);
+  });
+
+  it("na zakręcie liczy odległość od krzywej, a nie od punktu, który ona omija", () => {
+    const zakret = kreskaZPunktow("a", STYL, [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }]);
+
+    expect(kreska.trafiony(zakret, { x: 750, y: 250 }, 1)).toBe(true);
+    expect(kreska.trafiony(zakret, { x: 1000, y: 0 }, 10)).toBe(false);
   });
 
   it("trafia kropkę, czyli kreskę z jednym punktem", () => {

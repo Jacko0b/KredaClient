@@ -1,5 +1,7 @@
-/** Testy usuwania zbędnych punktów: prosta, zakręt, zmiana grubości i cofanie się po tej samej linii. */
+/** Testy usuwania zbędnych punktów: prosta, zakręt, zygzak, zmiana grubości i cofanie się po tej samej linii. */
 import { expect, it } from "vitest";
+import { najblizszaCzesc, odleglosc } from "./geometria";
+import { lamana, naOdcinku } from "./krzywa";
 import { usunZbednePunkty } from "./uproszczenie";
 
 type PunktLinii = { x: number; y: number; promien?: number };
@@ -11,10 +13,30 @@ it("z prostej zostawia końce", () => {
   expect(uprosc(prosta)).toEqual([prosta[0], prosta[19]]);
 });
 
-it("zostawia zakręt", () => {
-  const zakret = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 100, y: 100 }];
+/** Największa odległość krzywej ze wszystkich punktów od krzywej z tych, które zostały. */
+function roznicaKrzywych(wszystkie: PunktLinii[], zostaly: PunktLinii[]): number {
+  const krzywa = (punkty: PunktLinii[]) => lamana(punkty.map(({ x, y, promien = 10 }) => ({ x, y, promien })), 0.01);
+  const [poczatek, ...dalsze] = krzywa(zostaly);
+  const odleglosci = krzywa(wszystkie).map((punkt) => {
+    let od = poczatek;
+    let najblizej = Infinity;
+    for (const cel of dalsze) {
+      najblizej = Math.min(najblizej, odleglosc(punkt, naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel))));
+      od = cel;
+    }
+    return najblizej;
+  });
+  return Math.max(...odleglosci);
+}
 
-  expect(uprosc(zakret)).toEqual([zakret[0], zakret[2], zakret[4]]);
+it.each<[string, PunktLinii[]]>([
+  ["kąt prosty", Array.from({ length: 201 }, (_, i) => ({ x: Math.min(i, 100) * 30, y: Math.max(i - 100, 0) * 30 }))],
+  ["zygzak", Array.from({ length: 321 }, (_, i) => ({ x: i * 10, y: Math.abs((i % 80) - 40) * 40 }))],
+])("%s ma po uproszczeniu ten sam kształt i dużo mniej punktów", (_, linia) => {
+  const zostaly = uprosc(linia);
+
+  expect(zostaly.length).toBeLessThan(linia.length / 2);
+  expect(roznicaKrzywych(linia, zostaly)).toBeLessThan(3); // tolerancja 2 i błąd zamiany krzywych na łamane
 });
 
 it("na prostej zostawia punkty, w których zmienia się grubość", () => {

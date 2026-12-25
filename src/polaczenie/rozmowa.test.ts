@@ -1,8 +1,11 @@
-/** Testy rozmowy z serwerem na atrapie WebSocketu: potwierdzenia, wykrycie zerwania i powrót, odmowa i zamknięcie. */
+/** Testy rozmowy z serwerem na atrapie WebSocketu: potwierdzenia, wykrycie zerwania i powrót, odmowa, wygaśnięcie sesji i zamknięcie. */
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Elementy } from "../tablica/elementy";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
+import { useAutorNiewyslanych, useUtrata, zapomnijUtrate } from "./niewyslane";
 import { utworzRozmowe, type StanRozmowy } from "./rozmowa";
+import { zaloguj } from "./sesja";
 
 const STYL = { kolor: "#f76c00", grubosc: 40, krycie: 100 };
 const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
@@ -62,6 +65,7 @@ afterEach(async () => {
   odpowiedzNaPytanie(404);
   gniazdo().onclose!({ code: 1008 });
   await minelo(0);
+  zapomnijUtrate();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -306,7 +310,6 @@ it("pytanie o dostęp, na które nikt nie odpowiada, nie zatrzymuje prób", asyn
 it.each([
   { polaczony: true, kod: 1008, odpowiedz: 404 },
   { polaczony: false, kod: 1006, odpowiedz: 404 },
-  { polaczony: false, kod: 1006, odpowiedz: 401 },
 ])("po odmowie $odpowiedz (kod $kod) nie próbuje dalej", async ({ polaczony, kod, odpowiedz }) => {
   odpowiedzNaPytanie(odpowiedz);
   const { poKoncu, dodaj } = zacznij();
@@ -317,8 +320,7 @@ it.each([
   await minelo(60_000);
 
   expect(AtrapaGniazda.otwarte).toHaveLength(1);
-  // O braku sesji mówi ekran logowania, który zastępuje tablicę.
-  expect(poKoncu.mock.calls).toEqual(odpowiedz === 404 ? [[{ powod: "tablica", przepadly: true }]] : []);
+  expect(poKoncu.mock.calls).toEqual([[{ powod: "tablica", przepadly: true }]]);
 });
 
 const zamykanieKartyPyta = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -398,4 +400,107 @@ it("element usunięty i przywrócony tuż przed zerwaniem zostaje, gdy serwer po
   for (const { id } of gniazdo().listy()) gniazdo().odbierz({ typ: "potwierdzenie", id, wersja: 3 });
 
   expect(widoczne()).toEqual(["a"]);
+});
+
+const autorNiewyslanych = () => renderHook(useAutorNiewyslanych).result.current;
+const utrata = () => renderHook(useUtrata).result.current;
+
+/** Serwer kończy sesję, a ekran logowania zastępuje tablicę. */
+async function wygasniecieSesji() {
+  odpowiedzNaPytanie(401);
+  gniazdo().onclose!({ code: 1008 });
+  await minelo(0);
+  rozmowa.zakoncz();
+}
+
+async function logowanie() {
+  odpowiedzNaPytanie(200);
+  await zaloguj("ktokolwiek", "haslo");
+}
+
+it("bez niewysłanych zmian wygaśnięcie sesji kończy rozmowę na stałe", async () => {
+  const { poKoncu } = zacznij();
+  gniazdo().wpusc();
+
+  await wygasniecieSesji();
+  expect(autorNiewyslanych()).toBeNull();
+  await logowanie();
+
+  expect(AtrapaGniazda.otwarte).toHaveLength(1);
+  expect(poKoncu, "o braku sesji mówi ekran logowania").not.toHaveBeenCalled();
+});
+
+it("po wygaśnięciu sesji nie próbuje do zalogowania, a potem wysyła zmiany, także gdy sesja wygaśnie drugi raz", async () => {
+  const { dodaj } = zacznij();
+  gniazdo().wpusc();
+  dodaj("a");
+  await minelo(100);
+  const [{ id }] = gniazdo().listy();
+
+  for (const proby of [1, 2]) {
+    await wygasniecieSesji();
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await minelo(60_000);
+    expect(AtrapaGniazda.otwarte).toHaveLength(proby);
+    expect(autorNiewyslanych()).toBe("kuba");
+    expect(zamykanieKartyPyta()).toBe(true);
+    await logowanie();
+    expect(AtrapaGniazda.otwarte).toHaveLength(proby + 1);
+  }
+
+  gniazdo().wpusc();
+  await minelo(100);
+  expect(gniazdo().listy()).toMatchObject([{ id }]);
+  gniazdo().odbierz({ typ: "potwierdzenie", id, wersja: 1, kolejnosc: { a: 1 } });
+  expect(gniazdo().close).toHaveBeenCalled();
+  expect(autorNiewyslanych()).toBeNull();
+  expect(zamykanieKartyPyta()).toBe(false);
+  expect(utrata()).toBeNull();
+});
+
+it.each([
+  { co: "zalogowano inną osobę", powod: "osoba", odpowiedz: () => gniazdo().wpusc("ola"), listy: 0 },
+  {
+    co: "konto nie ma dostępu do tablicy",
+    powod: "tablica",
+    odpowiedz: () => {
+      odpowiedzNaPytanie(404);
+      gniazdo().onclose!({ code: 1006 });
+    },
+    listy: 0,
+  },
+  {
+    co: "serwer odrzucił listę",
+    powod: "serwer",
+    odpowiedz: async () => {
+      gniazdo().wpusc();
+      await minelo(100);
+      gniazdo().odbierz({ typ: "blad", id: gniazdo().listy()[0].id, powod: "nie" });
+    },
+    listy: 1,
+  },
+  {
+    co: "serwer zabronił wracać",
+    powod: "serwer",
+    odpowiedz: () => {
+      gniazdo().wpusc();
+      gniazdo().onclose!({ code: 1008 });
+    },
+    listy: 0,
+  },
+])("gdy po zalogowaniu $co, zmiany przepadają i zostaje o tym wiadomość", async ({ powod, odpowiedz, listy }) => {
+  const { dodaj } = zacznij();
+  dodaj("a");
+  await wygasniecieSesji();
+  await logowanie();
+
+  await odpowiedz();
+  await minelo(60_000);
+
+  expect(utrata()).toEqual({ nick: "kuba", powod });
+  expect(gniazdo().listy()).toHaveLength(listy);
+  expect(AtrapaGniazda.otwarte, "bez następnych prób").toHaveLength(2);
+  expect(autorNiewyslanych()).toBeNull();
+  expect(zamykanieKartyPyta()).toBe(false);
 });

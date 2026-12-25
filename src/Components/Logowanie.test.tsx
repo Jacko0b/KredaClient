@@ -1,8 +1,9 @@
-/** Testy formularza logowania: komunikaty, zachowanie pól po błędzie i blokada na czas czekania. */
+/** Testy formularza logowania: komunikaty, także o niewysłanych zmianach, zachowanie pól po błędzie i blokada na czas czekania. */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dodajNadawce, usunNadawce } from "../polaczenie/niewyslane";
 import type { Sesja } from "../polaczenie/sesja";
 import { Logowanie } from "./Logowanie";
 
@@ -114,4 +115,48 @@ it("w czasie czekania blokuje przyciski i pola", async () => {
   await act(async () => odpowiedz(new Response(null, { status: 500 })));
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zaloguj się" }).disabled).toBe(false);
   expect(nieMamKonta.disabled).toBe(false);
+});
+
+describe("z niewysłanymi zmianami", () => {
+  const nadawca = { nick: "ola", maNiewyslane: () => true };
+  beforeEach(() => dodajNadawce(nadawca));
+  afterEach(() => act(() => usunNadawce(nadawca)));
+
+  it.each([
+    { sesja: "wygasla", poczatek: "Sesja wygasła. Masz niewysłane zmiany." },
+    { sesja: "brak", poczatek: "Masz niewysłane zmiany." },
+  ] as const)("przy sesji $sesja mówi, co się z nimi stanie, i czeka na hasło autora", ({ sesja, poczatek }) => {
+    pokaz(sesja, "/tablica/abc");
+
+    expect(screen.getByRole("status").textContent).toBe(
+      `${poczatek}Zaloguj się jako ola, a wyślą się same. ` +
+        "Przepadną, gdy zaloguje się ktoś inny albo zamkniesz lub odświeżysz tę kartę.",
+    );
+    expect(nick().value).toBe("ola");
+    expect(document.activeElement).toBe(haslo());
+  });
+
+  it("ramka zostaje podczas logowania i nad błędem", async () => {
+    let odpowiedz: (tresc: Response) => void;
+    fetchMock.mockReturnValue(new Promise<Response>((gotowe) => (odpowiedz = gotowe)));
+    pokaz("wygasla");
+    const ramka = screen.getByRole("status");
+
+    await userEvent.type(haslo(), "zle haslo{Enter}");
+    expect(screen.getByRole("button", { name: "Logowanie…" })).toBeDefined();
+    expect(screen.getByRole("status")).toBe(ramka);
+
+    await act(async () => odpowiedz(new Response(null, { status: 401 })));
+    expect(ramka.nextElementSibling).toBe(screen.getByRole("alert"));
+    expect(document.activeElement).toBe(haslo());
+  });
+
+  it("gdy wyślą się przy otwartym ekranie, znika ramka, a nick zostaje", () => {
+    pokaz();
+
+    act(() => usunNadawce(nadawca));
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(nick().value).toBe("ola");
+  });
 });

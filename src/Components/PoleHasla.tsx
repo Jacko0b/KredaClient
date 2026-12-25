@@ -2,7 +2,7 @@
 import { type ComponentProps, useState } from "react";
 import { Pole } from "./Pole";
 
-interface PoleHaslaProps extends Pick<ComponentProps<"input">, "ref" | "readOnly"> {
+interface PoleHaslaProps extends Pick<ComponentProps<"input">, "ref" | "autoFocus" | "readOnly"> {
   autoComplete: "current-password" | "new-password";
   podpowiedz?: string;
 }

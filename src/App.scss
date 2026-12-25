@@ -106,16 +106,26 @@ html:has(#Board) {
 
   &:hover { background-color: color.adjust($color-bg, $lightness: -5%); }
   &.glowny {
-    border: none;
+    // Przezroczysta ramka, pod którą sięga tło: zablokowany przycisk tylko ją koloruje i nie zmienia rozmiaru.
+    border-color: transparent;
+    padding: 0 18px;
     background-color: $color-front;
     &:hover { background-color: color.adjust($color-front, $lightness: -5%); }
+    &:disabled {
+      border-color: $color-front;
+      background-color: color.mix($color-front, $color-bg, 40%);
+    }
   }
   &.niebezpieczny {
     border-color: $color-error;
     color: $color-error;
   }
+  // Bez przezroczystości, bo napis mówi, co się dzieje, i musi zostać czytelny. Po :hover, bo przeglądarka
+  // trzyma go po kliknięciu, dopóki mysz się nie ruszy.
   &:disabled {
-    opacity: 0.6;
+    border-style: dashed;
+    background-color: $color-bg;
+    cursor: default;
     pointer-events: none;
   }
 }
@@ -276,6 +286,23 @@ html:has(#Board) {
   }
 }
 
+// Okna nad ekranem: „Zaproś” i wiadomość o przepadłych zmianach.
+dialog {
+  width: min(360px, 100vw - 32px);
+  max-width: none;
+  margin: auto;
+  color: $color-text;
+
+  &::backdrop { background-color: rgba($color-text, 0.2); }
+
+  h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .okienko { line-height: 24px; }
+}
+
 // —— moje tablice ———————————————————————————————————————————————————————
 .moje-tablice {
   header {
@@ -362,11 +389,7 @@ html:has(#Board) {
 .okno-zaproszen {
   position: fixed;
   inset: 72px 16px auto auto;
-  width: min(360px, 100vw - 32px);
-  max-width: none;
   overflow: hidden; // pasek przewijania .tresc nie wystaje poza zaokrąglone rogi
-  color: $color-text;
-  &::backdrop { background-color: rgba($color-text, 0.2); }
 
   // Przewija się treść, a nie samo okno: naciśnięcie paska przewijania okna wyglądałoby jak kliknięcie tła.
   .tresc {
@@ -379,10 +402,6 @@ html:has(#Board) {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
-  }
-  h2 {
-    font-size: 18px;
-    line-height: 24px;
   }
   .zamknij {
     width: 44px;

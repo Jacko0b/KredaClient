@@ -8,14 +8,14 @@ import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from
 import type { OpisTablicy } from "../polaczenie/tablice";
 import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
-import type { NazwaNarzedzia } from "../tablica/narzedzia";
+import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import { sluchajSkrotow } from "../tablica/skroty";
 import { CofnijPonow } from "./CofnijPonow";
-import { KOLORY } from "./kolory";
 import { Obecnosc } from "./Obecnosc";
-import { PasekNarzedzi } from "./PasekNarzedzi";
+import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
+import { STYLE_POCZATKOWE } from "./wygladKresek";
 import { Zapros } from "./Zapros";
 
 interface WhiteboardProps extends OpisTablicy {
@@ -30,13 +30,17 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   const plotnoRef = useRef<Plotno | null>(null);
   const rozmowaRef = useRef<Rozmowa | null>(null);
   const historiaRef = useRef<Historia | null>(null);
-  const [narzedzie, setNarzedzie] = useState<NazwaNarzedzia>("olowek");
-  const [styl, setStyl] = useState(KOLORY[0].styl);
-  const [koloryOtwarte, setKoloryOtwarte] = useState(false);
+  const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
+  const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
+  const [style, setStyle] = useState(STYLE_POCZATKOWE);
+  const [panelOtwarty, setPanelOtwarty] = useState(false);
   const [procent, setProcent] = useState(100);
   const [stan, setStan] = useState(STAN_POCZATKOWY);
   const [moznaCofnac, setMoznaCofnac] = useState(false);
   const [moznaPonowic, setMoznaPonowic] = useState(false);
+
+  const narzedzie = wybrane === "rysowanie" ? rysujace : wybrane;
+  const styl = style[rysujace];
 
   useEffect(() => {
     const elementy = new Elementy();
@@ -105,20 +109,24 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
       <Obecnosc stan={stan} polaczPonownie={() => rozmowaRef.current?.polaczPonownie()} />
-      {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętych kolorach stanu nie ruszamy,
+      {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,
           bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
       <div
         ref={kontenerRef}
         className={`plotno ${narzedzie}`}
-        onPointerDown={() => koloryOtwarte && setKoloryOtwarte(false)}
+        onPointerDown={() => panelOtwarty && setPanelOtwarty(false)}
       />
       <PasekNarzedzi
-        wybrane={narzedzie}
-        wybierzNarzedzie={setNarzedzie}
-        wybranyStyl={styl}
-        wybierzStyl={setStyl}
-        koloryOtwarte={koloryOtwarte}
-        pokazKolory={setKoloryOtwarte}
+        wybrane={wybrane}
+        wybierz={setWybrane}
+        rysowanie={{
+          wybrane: rysujace,
+          wybierz: setRysujace,
+          styl,
+          zmienStyl: (nowy) => setStyle({ ...style, [rysujace]: nowy }),
+        }}
+        panelOtwarty={panelOtwarty}
+        pokazPanel={setPanelOtwarty}
       />
       <Przyblizanie procent={procent} przybliz={(kierunek) => plotnoRef.current?.przyblizKrokiem(kierunek)} />
     </div>

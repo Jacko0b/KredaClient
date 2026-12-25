@@ -1,8 +1,15 @@
 /** Kreski, które ktoś jeszcze rysuje: wysyłanie mojej po kawałku i składanie cudzych z takich kawałków. */
-import { suma, type Obrys, type Punkt } from "../tablica/geometria";
+import { suma, type Obrys } from "../tablica/geometria";
 import { NAJWIECEJ_PUNKTOW } from "../tablica/narzedzia/olowek";
 import type { ElementTablicy } from "../tablica/rodzaje";
-import { kreska, kreskaZPunktow, punktyKreski, type Kreska } from "../tablica/rodzaje/kreska";
+import {
+  kreska,
+  kreskaZPunktow,
+  punktyKreski,
+  zmiennaKoncowka,
+  type Kreska,
+  type PunktKreski,
+} from "../tablica/rodzaje/kreska";
 import { najwyzejCo } from "./odstep";
 import type { CzescKreski } from "./protokol";
 
@@ -17,7 +24,8 @@ interface CudzaKreska {
   karta: number;
   /** Następne części dopisują się do niej na miejscu, bo kopiowanie całej przy każdej zwalniałoby długie kreski. */
   rysowana: Kreska;
-  ostatni: Punkt;
+  /** Ostatnie punkty, przy których następna część coś zmieni. */
+  koncowka: PunktKreski[];
   obrys: Obrys;
   koniec: ReturnType<typeof setTimeout>;
 }
@@ -32,7 +40,7 @@ export function wysylanieKreski(wyslij: (czesc: CzescKreski) => void): (rysowana
     const { id, kolor, grubosc, krycie } = rysowana;
     const od = wyslane ?? 0;
     const przesuniecia = rysowana.przesuniecia.slice(od, od + NAJWIECEJ_PUNKTOW);
-    const { x, y } = punktyKreski(rysowana)[od];
+    const { x, y } = punktyKreski({ ...rysowana, przesuniecia: rysowana.przesuniecia.slice(0, od) }).at(-1)!;
     wyslij({ id, x, y, przesuniecia, kolor, grubosc, krycie });
     wyslane = od + przesuniecia.length;
     wyslijReszte();
@@ -62,18 +70,19 @@ export class RuchInnych {
       poprzednia.koniec = this.odliczPorzucenie(id);
     }
     const przyslana: Kreska = { id, rodzaj: "kreska", x, y, przesuniecia, kolor, grubosc, krycie };
-    const czesc = poprzednia ? zaczynajacaSieW(poprzednia.ostatni, przyslana) : przyslana;
+    const czesc = poprzednia ? dalszyCiag(poprzednia.koncowka.at(-1)!, przyslana) : przyslana;
     if (!this.miesciSie(karta, czesc)) return;
 
-    const obrys = kreska.obrys(czesc);
-    const ostatni = punktyKreski(czesc).at(-1)!;
+    const punkty = poprzednia ? [...poprzednia.koncowka, ...punktyKreski(czesc).slice(1)] : punktyKreski(czesc);
+    const obrys = kreska.obrys(kreskaZPunktow(id, czesc, punkty));
+    const koncowka = zmiennaKoncowka(punkty);
     if (poprzednia) {
       poprzednia.rysowana.przesuniecia.push(...czesc.przesuniecia);
-      poprzednia.ostatni = ostatni;
+      poprzednia.koncowka = koncowka;
       poprzednia.obrys = suma(poprzednia.obrys, obrys);
     } else {
       const rysowana = { ...czesc, przesuniecia: [...czesc.przesuniecia] };
-      this.kreski.set(id, { karta, rysowana, ostatni, obrys, koniec: this.odliczPorzucenie(id) });
+      this.kreski.set(id, { karta, rysowana, koncowka, obrys, koniec: this.odliczPorzucenie(id) });
     }
     this.odswiez(obrys);
   }
@@ -112,7 +121,13 @@ export class RuchInnych {
   }
 }
 
-/** Zwykle to ten sam punkt. Gdy jednak poprzednia część po drodze przepadła, dalszy ciąg łączy z początkiem prosta linia. */
-function zaczynajacaSieW({ x, y }: Punkt, czesc: Kreska): Kreska {
-  return kreskaZPunktow(czesc.id, czesc, [{ x, y, nacisk: czesc.przesuniecia[0]?.[2] }, ...punktyKreski(czesc)]);
+/**
+ * Część zwykle zaczyna się w ostatnim znanym punkcie. Nie wolno go powtórzyć, bo linia miałaby tam załamanie. Gdy
+ * poprzednia część po drodze przepadła, dalszy ciąg łączy z początkiem prosta linia. Początek części nie niesie nacisku,
+ * więc dostaje ostatni znany: bez niego linia pena miałaby tam pełną grubość.
+ */
+function dalszyCiag({ x, y, nacisk }: PunktKreski, czesc: Kreska): Kreska {
+  if (x === czesc.x && y === czesc.y) return czesc;
+  const [poczatek, ...reszta] = punktyKreski(czesc);
+  return kreskaZPunktow(czesc.id, czesc, [{ x, y }, { ...poczatek, nacisk }, ...reszta]);
 }

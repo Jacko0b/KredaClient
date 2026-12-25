@@ -50,16 +50,38 @@ it("ołówek pokazuje kreskę na żywo, a po puszczeniu dodaje ją bez zbędnych
   expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ rodzaj: "kreska", x: 0, y: 0, przesuniecia: [[200, 0]] }]);
 });
 
-it("ołówek zgłasza do odświeżenia tylko okolicę nowych punktów i miejsce, od którego odchodzą", () => {
+it("ołówek zgłasza do odświeżenia tylko nowe punkty i koniec linii, który przez nie zmienia kształt", () => {
   const { otoczenie } = przygotuj();
   const pokazNaZywo = vi.fn();
   const narzedzie = olowek({ ...otoczenie, pokazNaZywo });
 
   narzedzie.nacisnieto({ x: 0, y: 0 });
-  narzedzie.przesunieto([{ x: 1000, y: 0 }]);
+  narzedzie.przesunieto([{ x: 500, y: 0 }, { x: 1000, y: 0 }, { x: 1050, y: 0 }]);
   narzedzie.przesunieto([{ x: 1100, y: 50 }]);
 
-  expect(pokazNaZywo).toHaveBeenLastCalledWith(expect.anything(), { x0: 985, y0: -15, x1: 1115, y1: 65 });
+  expect(pokazNaZywo).toHaveBeenLastCalledWith(expect.anything(), { x0: 485, y0: -15, x1: 1115, y1: 65 });
+});
+
+it("ołówek pomija punkty bliżej niż 3 px, ale kończy linię tam, gdzie puszczono wskaźnik", () => {
+  const { elementy, naZywo, otoczenie } = przygotuj();
+  const narzedzie = olowek(otoczenie);
+
+  narzedzie.nacisnieto({ x: 0, y: 0 });
+  narzedzie.przesunieto([{ x: 10, y: 0 }, { x: 20, y: 10 }, { x: 30, y: 0 }, { x: 40, y: 0 }]);
+  expect(naZywo.at(-1)).toMatchObject([{ przesuniecia: [[30, 0]] }]);
+  narzedzie.puszczono();
+
+  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ x: 0, y: 0, przesuniecia: [[40, 0]] }]);
+});
+
+it("ołówek zachowuje bliski punkt, gdy pen zmienił w nim grubość linii", () => {
+  const { naZywo, otoczenie } = przygotuj();
+  const narzedzie = olowek(otoczenie);
+
+  narzedzie.nacisnieto({ x: 0, y: 0, nacisk: 100 });
+  narzedzie.przesunieto([{ x: 10, y: 0, nacisk: 110 }, { x: 20, y: 0, nacisk: 900 }]);
+
+  expect(naZywo.at(-1)).toMatchObject([{ przesuniecia: [[0, 0, 100], [20, 0, 900]] }]);
 });
 
 it("ołówek po samym kliknięciu zostawia kropkę", () => {
@@ -72,7 +94,7 @@ it("ołówek po samym kliknięciu zostawia kropkę", () => {
   expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ x: 7, y: 8, przesuniecia: [] }]);
 });
 
-it("ołówek dzieli kreskę za długą dla protokołu na części, które się stykają", () => {
+it("ołówek dzieli kreskę za długą dla protokołu na części, które stykają się w środku odcinka", () => {
   const { elementy, otoczenie } = przygotuj();
   const narzedzie = olowek(otoczenie);
   const zygzak = Array.from({ length: 2 * NAJWIECEJ_PUNKTOW }, (_, i) => ({ x: i * 10, y: (i % 2) * 500 }));
@@ -89,6 +111,11 @@ it("ołówek dzieli kreskę za długą dla protokołu na części, które się s
   expect(czesci[1][0]).toEqual(czesci[0].at(-1));
   expect(czesci[2][0]).toEqual(czesci[1].at(-1));
   expect(czesci[2].at(-1)).toMatchObject(zygzak.at(-1)!);
+  const [przed, po] = [czesci[0].at(-2)!, czesci[1][1]];
+  expect(czesci[1][0]).toMatchObject({ x: (przed.x + po.x) / 2, y: (przed.y + po.y) / 2 });
+  expect(czesci.flatMap((punkty, i) => punkty.slice(i === 0 ? 0 : 1, i === 2 ? undefined : -1))).toEqual(
+    zygzak.map((punkt) => expect.objectContaining(punkt)),
+  );
 });
 
 it("gumka po puszczeniu usuwa jedną listą elementy przecięte szybkim ruchem, a inne zostawia", () => {

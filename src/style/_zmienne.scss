@@ -17,6 +17,19 @@ $przyblizanie-obok: "(min-width: 640px)";
 // Okno z pionowym paskiem dość szerokie, żeby panel rysowania stał w jednym rzędzie z nagłówkiem.
 $panel-obok:        "#{$pasek-pionowy} and (min-width: 1024px)";
 
+// Tylko tam, gdzie wskaźnik naprawdę najeżdża: ekran dotykowy zostawia :hover na ostatnio dotkniętym elemencie.
+@mixin najechanie {
+  @media (hover: hover) {
+    &:hover { @content; }
+  }
+}
+
+// Przycisk ma to samo tło pod myszą i w czasie naciskania, więc dotknięcie też widać.
+@mixin tlo-pod-wskaznikiem($kolor) {
+  @include najechanie { background-color: $kolor; }
+  &:active { background-color: $kolor; }
+}
+
 @mixin jedna-linia {
   overflow: hidden;
   text-overflow: ellipsis;

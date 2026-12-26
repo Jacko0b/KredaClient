@@ -65,7 +65,7 @@
     line-height: 20px;
     text-decoration: none;
     transition: background-color 0.15s;
-    &:hover { background-color: rgba($color-front, 0.08); }
+    @include najechanie { background-color: rgba($color-front, 0.08); }
   }
   .opis {
     flex: 1;

@@ -64,13 +64,13 @@ function Dolaczanie({ klucz, naTablice, nieDziala }: WejscieZZaproszenia) {
   if (pobrane.etap === "ladowanie") return <main className="srodek">Wczytywanie…</main>;
   if (pobrane.etap === "blad") {
     return (
-      <Okienko logo naglowek="Nie udało się otworzyć zaproszenia">
+      <Okienko naglowek="Nie udało się otworzyć zaproszenia">
         <button className="przycisk glowny" onClick={sprobujPonownie}>Spróbuj ponownie</button>
       </Okienko>
     );
   }
   return (
-    <Okienko logo naglowek="Zaproszenie na tablicę">
+    <Okienko naglowek="Zaproszenie na tablicę">
       {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
       <p>Dołączysz jako <strong>{pobrane.dane.nick}</strong>.</p>
       <button className="przycisk glowny" disabled={trwa} onClick={wejdz}>
@@ -82,7 +82,7 @@ function Dolaczanie({ klucz, naTablice, nieDziala }: WejscieZZaproszenia) {
 
 function NieczynneZaproszenie() {
   return (
-    <Okienko logo naglowek="To zaproszenie nie działa">
+    <Okienko naglowek="To zaproszenie nie działa">
       <p>Mogło wygasnąć, zostać wykorzystane albo cofnięte. Poproś o nowy link.</p>
       <Link className="przycisk glowny" to="/">Przejdź do Kredy</Link>
     </Okienko>

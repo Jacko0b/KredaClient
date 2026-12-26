@@ -80,7 +80,7 @@ export function Logowanie({ sesja, nieMamKonta }: LogowanieProps) {
   };
 
   return (
-    <Okienko logo naglowek="Kreda">
+    <Okienko naglowek="Kreda">
       {autor && <NiewyslaneZmiany sesja={sesja} autor={autor} />}
       {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
       {!autor && !blad && !trwa && powod && <Komunikat rodzaj="informacja">{powod}</Komunikat>}

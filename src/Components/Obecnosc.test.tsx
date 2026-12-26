@@ -14,10 +14,24 @@ it("po połączeniu pokazuje osoby, a ich liczby czytnik ekranu nie ogłasza", (
   expect(screen.queryByRole("button")).toBeNull();
 });
 
-it("po rozłączeniu daje przycisk, a o odrzuconej zmianie mówi komunikatem", async () => {
+it.each([
+  ["laczenie", "Łączę…", null],
+  ["ponawianie", "Łączę ponownie…", "Rysuj dalej i nie zamykaj karty. Zmiany wyślą się po połączeniu."],
+] as const)("w stanie %s mówi to co dotąd i nie daje przycisku", (etap, nazwa, dopisek) => {
+  const { container } = render(<Obecnosc stan={{ ...STAN_POCZATKOWY, etap }} polaczPonownie={vi.fn()} />);
+
+  expect(screen.getByRole("status").textContent).toBe(nazwa);
+  expect(container.querySelector(".dopisek")?.textContent ?? null).toBe(dopisek);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("po rozłączeniu ostrzega przed utratą zmian, daje przycisk, a o odrzuconej zmianie mówi komunikatem", async () => {
   const polaczPonownie = vi.fn();
   render(<Obecnosc stan={{ ...STAN_POCZATKOWY, etap: "rozlaczono", odrzucono: true }} polaczPonownie={polaczPonownie} />);
 
+  expect(
+    screen.getByText("Połącz ponownie, zanim zamkniesz kartę lub wyjdziesz z tablicy, bo niewysłane zmiany przepadną."),
+  ).toBeDefined();
   await userEvent.click(screen.getByRole("button", { name: "Połącz ponownie" }));
 
   expect(polaczPonownie).toHaveBeenCalledOnce();

@@ -18,9 +18,17 @@ export type DoSerwera =
   | { typ: "porzuc"; id: string }
   | ({ typ: "zmiana" } & Lista);
 
-export interface Obecny {
-  karta: number;
+/** Osoba obecna na tablicy. */
+export interface Osoba {
+  konto: number;
   nick: string;
+  /** Numer koloru, ten sam we wszystkich jej kartach i u wszystkich. */
+  kolor: number;
+}
+
+/** Jedna otwarta karta przeglądarki. */
+export interface Obecny extends Osoba {
+  karta: number;
 }
 
 /** Porcja kawałka: całego albo różnic od wersji, którą karta już zna. */

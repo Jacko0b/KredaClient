@@ -38,7 +38,11 @@ export class AtrapaGniazda {
     this.odbierz({
       typ: "osoby",
       ty: 2,
-      osoby: [{ karta: 1, nick: "ola" }, { karta: 2, nick }, { karta: 3, nick: "ola" }],
+      osoby: [
+        { karta: 1, konto: 1, nick: "ola", kolor: 0 },
+        { karta: 2, konto: 2, nick, kolor: 1 },
+        { karta: 3, konto: 1, nick: "ola", kolor: 0 },
+      ],
     });
   }
   /** Odpowiada na prośbę o kawałki. */

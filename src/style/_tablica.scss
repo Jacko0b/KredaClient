@@ -1,4 +1,4 @@
-// Ekran tablicy (#Board): górny pasek, obecność, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania i przybliżanie.
 @use "sass:color";
 @use "zmienne" as *;
 
@@ -6,6 +6,10 @@
   position: relative;
   height: 100%;
   touch-action: pan-x pan-y; // palce i szybkie stukanie w panele nie powiększają strony
+
+  // Odległość panelu rysowania od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
+  --dol-panelu-rysowania: 140px; // nad przybliżaniem, które stoi nad paskiem
+  @media #{$przyblizanie-obok} { --dol-panelu-rysowania: 84px; }
 
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
@@ -114,26 +118,152 @@
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki nagłówka
   }
 
-  // —— obecność ————————————————————————————————————————————————————————
-  .obecnosc {
+  // —— panel osób ——————————————————————————————————————————————————————
+  // Kolumna z prawej strony: lista, a pod nią karta połączenia i komunikaty. Gdy brakuje wysokości, przewija się lista.
+  .osoby {
     position: fixed;
-    top: 72px;
+    --gora: 72px;
+    top: var(--gora);
     left: 16px;
+    right: 16px;
     z-index: 68; // pod paskami narzędzi
-    max-width: calc(100vw - 32px);
-    padding: 6px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    // Kończy się 8 px nad panelem rysowania.
+    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-rysowania) - #{$wysokosc-panelu-rysowania + 8px});
+    pointer-events: none;
+    > * { pointer-events: auto; }
+
+    @media #{$pasek-pionowy} {
+      left: auto;
+      width: min(240px, 100vw - 408px); // obok panelu rysowania, który sięga do 384 px
+      max-height: calc(100dvh - 152px);
+    }
+    @media #{$okno-niskie} { --gora: 16px; }
+  }
+
+  .lista-osob {
+    display: flex;
+    flex-direction: column;
+    min-height: 48px; // nagłówek zostaje, choćby reszta zajęła całą wysokość
+    overflow: hidden; // wtedy pod nagłówkiem wystawałby dolny odstęp listy
+
+    &.rozwinieta {
+      width: min(240px, 100%);
+      @media #{$pasek-pionowy} { width: 100%; }
+      @media #{$okno-niskie} { width: min(240px, 100vw - 432px); }
+    }
+  }
+  .naglowek-osob {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px 0 12px;
+    border: none;
+    border-radius: 22px;
+    outline-offset: -5px; // jak link w nagłówku tablicy
+    background: none;
+    color: $color-text;
+    font: 600 14px sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
+
+    img {
+      width: 24px;
+      height: 24px;
+      @media (prefers-reduced-motion: no-preference) { transition: transform 0.15s; }
+    }
+    &[aria-expanded="true"] img { transform: rotate(180deg); }
+  }
+  // Klasy i dzieci wprost, bo w treści listy leży też okno „Zaproś”.
+  .tresc-listy {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px 12px;
+
+    > ul > li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      list-style: none;
+      font-size: 14px;
+      line-height: 20px;
+
+      > .nick, > .moj-nick {
+        @include jedna-linia;
+        min-width: 0;
+      }
+      > .usun-osobe { margin-left: auto; }
+
+      &.pytanie {
+        flex-wrap: wrap;
+        padding: 8px 0;
+        > .opis {
+          flex-basis: 100%;
+          overflow-wrap: anywhere; // nick nie ma spacji
+          > * { display: block; }
+        }
+        > .przycisk {
+          flex: 1;
+          padding: 0 8px;
+        }
+        // Całe pytanie z długim nickiem ma się zmieścić w niskiej liście.
+        @media #{$okno-niskie} {
+          row-gap: 4px;
+          padding: 0;
+        }
+      }
+    }
+    > .przycisk {
+      display: flex;
+      width: 100%;
+    }
+  }
+  .kolor-osoby {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+  }
+  .usun-osobe {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 16px;
+    outline-offset: -3px; // na obrys na zewnątrz nie ma miejsca w przewijanej liście
+    background: none;
+    color: $color-text-soft;
+    font-size: 24px;
+    cursor: pointer;
+    @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
+  }
+
+  // Karta i komunikaty biorą całą szerokość i się nie kurczą.
+  .osoby > .polaczenie, .osoby > .komunikat {
+    align-self: stretch;
+    flex-shrink: 0;
+  }
+  .osoby > .komunikat {
+    background-color: $color-bg;
+    @media #{$okno-ciasne} { padding: 4px 12px; }
+  }
+
+  .polaczenie {
+    padding: 8px 12px;
     border-radius: 16px;
     font-size: 14px;
     line-height: 20px;
 
-    @media #{$pasek-pionowy} {
-      left: auto;
-      right: 16px;
-      width: 200px;
-      max-height: calc(100dvh - 152px);
-      padding: 8px 12px;
-      overflow-y: auto;
-    }
+    // Przy wejściu na tablicę łączenie trwa chwilę, więc karta nie miga.
+    &.laczenie { animation: pojawienie 0s 0.4s backwards; }
 
     .stan {
       display: flex;
@@ -149,14 +279,6 @@
         border: 2px solid $color-text;
         border-radius: 50%;
       }
-      &.polaczono {
-        color: $color-text-soft;
-        font-weight: 400;
-        &::before {
-          border-color: $color-text-soft;
-          background-color: $color-text-soft;
-        }
-      }
       @media (prefers-reduced-motion: no-preference) {
         &.ponawianie::before { animation: pulsowanie 1.5s infinite; }
       }
@@ -168,37 +290,40 @@
     .przycisk {
       width: 100%;
       margin-top: 8px;
+      padding: 0 8px;
     }
-    .komunikat { margin-top: 8px; }
 
-    // W małym oknie nicki idą po przecinku, najwyżej w dwóch liniach.
-    ul {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
+    // Dopisek zaczyna się w tej samej linii co stan.
+    @media #{$okno-ciasne} {
+      padding: 4px 12px;
+      .stan, .stan + div, .dopisek { display: inline; }
+      .stan::before { display: inline-block; }
+      .stan + div > .dopisek { margin-left: 8px; }
+      .przycisk { margin-top: 4px; }
     }
-    li {
-      display: inline;
-      &:not(:last-child)::after { content: ", "; }
-    }
-    .moj-nick { display: inline; } // łamie się razem z resztą listy
-    @media #{$pasek-pionowy} {
-      ul {
-        display: block;
-        margin-top: 4px;
-        padding-top: 4px;
-        border-top: 2px solid $color-border;
+    // Przycisk stoi obok tekstu i przylega do ramki karty, jak przyciski w nagłówku tablicy.
+    @media #{$okno-niskie} {
+      &.rozlaczono {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 0 0 12px;
+        border-radius: 24px;
+        .tekst { flex: 1; }
+        .przycisk {
+          width: auto;
+          margin-top: 0;
+          padding: 0 18px;
+        }
       }
-      li {
-        @include jedna-linia;
-        display: block;
-        line-height: 28px;
-        &:not(:last-child)::after { content: none; }
-      }
-      .moj-nick { display: flex; }
     }
+  }
+
+  // W niskim oknie panel osób stoi w górnym rzędzie, między nagłówkiem a „Zaproś”.
+  @media #{$okno-niskie} {
+    #Header { max-width: 288px; }
+    .zapros { width: $szerokosc-zapros; }
+    &:has(.zapros) .lista-osob { margin-right: $szerokosc-zapros + 8px; }
   }
 
   // —— Canvas ————————————————————————————————————————————————————————
@@ -246,14 +371,13 @@
   // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
   .panel-rysowania {
     @include na-srodku-w-poziomie;
-    bottom: 140px; // nad przybliżaniem, które stoi nad paskiem
+    bottom: var(--dol-panelu-rysowania);
     width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
     flex-direction: column;
     gap: 4px;
     padding: 6px;
 
-    @media #{$przyblizanie-obok} { bottom: 84px; }
     // Z prawej strony pionowego paska, pod nagłówkiem.
     @media #{$pasek-pionowy} {
       top: 72px;
@@ -366,6 +490,10 @@
       font-variant-numeric: tabular-nums;
     }
   }
+}
+
+@keyframes pojawienie {
+  from { visibility: hidden; }
 }
 
 @keyframes pulsowanie {

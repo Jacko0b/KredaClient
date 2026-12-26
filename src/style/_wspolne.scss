@@ -191,7 +191,7 @@ html:has(#Board) {
   clip-path: inset(50%);
 }
 
-// Nick patrzącej osoby z „(Ty)”. Zakaz łamania daje wiersz, w którym stoi; wtedy skraca się sam nick.
+// Nick patrzącej osoby z „(to Ty)”. Zakaz łamania daje wiersz, w którym stoi; wtedy skraca się sam nick.
 .moj-nick {
   display: flex;
   gap: 4px;
@@ -263,7 +263,10 @@ html:has(#Board) {
   .pole-hasla {
     display: flex;
     flex-direction: column;
-    .pole { margin-bottom: 0; }
+    .pole {
+      margin-bottom: 0;
+      z-index: 1; // obrys fokusu pola leży nad tłem przełącznika, który styka się z polem
+    }
   }
 }
 

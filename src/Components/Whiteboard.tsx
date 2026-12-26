@@ -1,5 +1,5 @@
 /**
- * Ekran tablicy: układa miejsce na płótno, nazwę, obecność i paski narzędzi oraz pamięta wybór narzędzia i style.
+ * Ekran tablicy: układa miejsce na płótno, nazwę, panel osób i paski narzędzi oraz pamięta wybór narzędzia i style.
  * Rysowanie i rozmowę z serwerem prowadzi useTablica.
  */
 import { useState, type ReactNode } from "react";
@@ -8,7 +8,7 @@ import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { CofnijPonow } from "./CofnijPonow";
-import { Obecnosc } from "./Obecnosc";
+import { PanelOsob } from "./PanelOsob";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
 import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
@@ -29,6 +29,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
 
   const narzedzie = wybrane === "rysowanie" ? rysujace : wybrane;
   const styl = style[rysujace];
+  const wlasciciel = rola === "wlasciciel";
 
   const tablica = useTablica({ id, nick, poKoncu, narzedzie, styl });
 
@@ -49,9 +50,9 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
             ponow={tablica.ponow}
           />
         </Header>
-        {rola === "wlasciciel" && <Zapros tablica={id} />}
+        {wlasciciel && <Zapros tablica={id} className="przycisk glowny zapros">Zaproś</Zapros>}
       </div>
-      <Obecnosc stan={tablica.stan} polaczPonownie={tablica.polaczPonownie} />
+      <PanelOsob tablica={id} wlasciciel={wlasciciel} stan={tablica.stan} polaczPonownie={tablica.polaczPonownie} />
       {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,
           bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
       <div

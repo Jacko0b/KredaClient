@@ -81,6 +81,20 @@ it.each([
   expect(JSON.parse(fetchMock.mock.lastCall![1].body)).toEqual({ nick: "ola", haslo: "tajne haslo" });
 });
 
+it("przełącznik odsłania i zasłania hasło, nie gubiąc treści ani nie wysyłając formularza", async () => {
+  pokaz();
+  const osoba = userEvent.setup();
+  await osoba.type(haslo(), "tajne haslo");
+
+  await osoba.click(screen.getByRole("button", { name: "Pokaż hasło" }));
+  expect([haslo().type, haslo().value]).toEqual(["text", "tajne haslo"]);
+
+  await osoba.click(screen.getByRole("button", { name: "Ukryj hasło" }));
+  expect([haslo().type, haslo().value]).toEqual(["password", "tajne haslo"]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it("bez funkcji powrotu nie ma przycisku „Nie mam konta”", () => {
   pokaz();
 

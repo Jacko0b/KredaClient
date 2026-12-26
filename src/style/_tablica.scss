@@ -284,7 +284,9 @@
       cursor: pointer;
     }
 
-    button:hover > span, label:hover > span { @include pierscien($color-border); }
+    button, label {
+      @include najechanie { > span { @include pierscien($color-border); } }
+    }
     button[aria-pressed="true"] > span, label[aria-current="true"] > span { @include pierscien($color-text); }
   }
 

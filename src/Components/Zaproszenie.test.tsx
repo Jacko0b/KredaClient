@@ -8,7 +8,10 @@ const fetchMock = vi.fn();
 const status = (kod: number) => new Response(null, { status: kod });
 const zalogowana = () => Response.json({ nick: "Ola", tablice: [] });
 
-beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  Element.prototype.scrollIntoView = () => {}; // jsdom nie umie przewijać
+});
 
 afterEach(() => {
   vi.resetAllMocks();

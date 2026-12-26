@@ -6,6 +6,7 @@ import { Komunikat } from "./Komunikat";
 import { Okienko } from "./Okienko";
 import { Pole } from "./Pole";
 import { PoleHasla } from "./PoleHasla";
+import { useWidocznyBlad } from "./useWidocznyBlad";
 import type { WejscieZZaproszenia } from "./Zaproszenie";
 
 interface NoweKontoProps extends WejscieZZaproszenia {
@@ -13,10 +14,14 @@ interface NoweKontoProps extends WejscieZZaproszenia {
 }
 
 export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoProps) {
-  const [blad, setBlad] = useState<string | null>(null);
+  // Z `pole` to odmowa nicku lub hasła, bez niego awaria, która nie dotyczy żadnego pola.
+  const [blad, setBlad] = useState<{ pole?: "nick" | "haslo"; powod: string } | null>(null);
   const [trwa, setTrwa] = useState(false);
   const poleNick = useRef<HTMLInputElement>(null);
   const poleHaslo = useRef<HTMLInputElement>(null);
+  const awaria = blad && !blad.pole ? blad.powod : null;
+  const komunikatAwarii = useWidocznyBlad<HTMLParagraphElement>(awaria);
+  const bladPola = (pole: "nick" | "haslo") => (blad?.pole === pole ? blad.powod : undefined);
 
   const wyslij = async (zdarzenie: FormEvent) => {
     zdarzenie.preventDefault();
@@ -29,10 +34,10 @@ export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoPr
       setTrwa(false);
       if (przyczyna instanceof Odmowa && przyczyna.odpowiedz.status === 422) {
         const { pole, powod } = await przyczyna.odpowiedz.json();
-        setBlad(powod);
+        setBlad({ pole, powod });
         (pole === "nick" ? poleNick : poleHaslo).current!.focus();
       } else {
-        setBlad(opisAwarii(przyczyna));
+        setBlad({ powod: opisAwarii(przyczyna) });
       }
     }
   };
@@ -40,11 +45,12 @@ export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoPr
   return (
     <Okienko logo naglowek="Zaproszenie na tablicę">
       <p>Załóż konto, aby dołączyć.</p>
-      {blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}
+      {awaria && <Komunikat ref={komunikatAwarii} rodzaj="blad">{awaria}</Komunikat>}
       <form onSubmit={wyslij}>
         <Pole
           etykieta="Nick"
           podpowiedz="Do 30 liter, cyfr, kropek, podkreśleń i myślników."
+          blad={bladPola("nick")}
           ref={poleNick}
           autoComplete="username"
           autoCapitalize="none"
@@ -53,6 +59,7 @@ export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoPr
         />
         <PoleHasla
           podpowiedz="Co najmniej 10 znaków."
+          blad={bladPola("haslo")}
           ref={poleHaslo}
           autoComplete="new-password"
           readOnly={trwa}

@@ -157,10 +157,17 @@ html:has(#Board) {
   }
 }
 
-.podpowiedz {
-  color: $color-text-soft;
+// Zdanie pod polem: podpowiedź, a po odmowie w jej miejscu błąd.
+.podpowiedz,
+.blad-pola {
   font-size: 14px;
   line-height: 20px;
+}
+.podpowiedz { color: $color-text-soft; }
+.blad-pola {
+  display: flex;
+  gap: 8px;
+  color: $color-error;
 }
 
 .tylko-dla-czytnika {
@@ -200,6 +207,9 @@ html:has(#Board) {
       text-decoration: underline;
     }
   }
+  // Po przewinięciu do błędu nie klei się on do krawędzi okna.
+  .pole,
+  .komunikat { scroll-margin-block: 16px; }
   .pole {
     margin-bottom: 8px;
     text-align: left;
@@ -207,8 +217,10 @@ html:has(#Board) {
     input {
       @include pole;
       width: 100%;
+      &[aria-invalid="true"] { border-color: $color-error; }
     }
-    .podpowiedz { margin-top: 4px; }
+    .podpowiedz,
+    .blad-pola { margin-top: 4px; }
   }
   // Przełącznik stoi tuż pod polem, więc należy do niego, a odstęp pod spodem daje formularz.
   .pole-hasla {

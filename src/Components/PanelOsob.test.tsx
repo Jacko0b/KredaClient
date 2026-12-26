@@ -37,6 +37,24 @@ function panel(stan: StanRozmowy, polaczPonownie = vi.fn()) {
   );
 }
 
+it.each([
+  ["w małym oknie po przejściu zwija listę i przenosi fokus na nagłówek", false, true, "false"],
+  ["w małym oknie bez przejścia zostawia listę", false, false, "true"],
+  ["w dużym oknie po przejściu zostawia listę i fokus", true, true, "true"],
+])("%s", async (_, duzeOkno, przeszedl, rozwinieta) => {
+  przejdzDoOsoby.mockReturnValue(przeszedl);
+  render(panel({ ...POLACZONO, osoby: OSOBY.map((osoba) => ({ ...osoba, znanyWidok: true })) }));
+  const naglowek = screen.getByRole("button", { name: /^Osoby/ });
+  const przejscie = screen.getByRole("button", { name: "Przejdź do widoku: kuba" });
+  // Okno zmienia się po otwarciu (np. obrócony telefon): liczy się rozmiar w chwili kliknięcia.
+  vi.stubGlobal("matchMedia", () => ({ matches: duzeOkno }));
+
+  await userEvent.click(przejscie);
+
+  expect(naglowek.getAttribute("aria-expanded")).toBe(rozwinieta);
+  expect(document.activeElement).toBe(rozwinieta === "true" ? przejscie : naglowek);
+});
+
 it("przyciskiem jest tylko inna osoba, i dopiero gdy wiadomo, na co patrzy", async () => {
   const przejscia = () => screen.queryAllByRole("button", { name: /^Przejdź do widoku/ });
   const { rerender } = render(panel(POLACZONO));

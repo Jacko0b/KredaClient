@@ -38,9 +38,10 @@ export interface Plotno {
   przyblizKrokiem(kierunek: 1 | -1): void;
   /**
    * Płynnie przechodzi do widoku, w którym obszar tablicy mieści się cały albo, gdy nie pozwala na to zakres przybliżenia,
-   * leży na środku. Zapamiętuje widok, z którego wyrusza, chyba że jeden już pamięta. W trakcie ruchu wskaźnikiem nic nie robi.
+   * leży na środku. Zapamiętuje widok, z którego wyrusza, chyba że jeden już pamięta. W trakcie ruchu wskaźnikiem nic nie robi
+   * i zwraca false.
    */
-  pokazObszar(obszar: Obrys): void;
+  pokazObszar(obszar: Obrys): boolean;
   /**
    * Prowadzi widok do obszaru tak jak `pokazObszar` i trzyma go tam, także po zmianie rozmiaru okna. Kolejny obszar zastępuje
    * poprzedni. W trakcie ruchu wskaźnikiem widok stoi, a po nim dogania ostatni obszar. Null zatrzymuje widok i kończy prowadzenie.
@@ -258,8 +259,9 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       przyblizDo(prog / 100, srodekEkranu());
     },
     pokazObszar(obszar) {
-      if (wskaznik.trwaRuch()) return;
+      if (wskaznik.trwaRuch()) return false;
       skocz(widokObszaru(obszar));
+      return true;
     },
     prowadz(obszar) {
       const tempo = prowadzonyDo ? PODAZANIE : SKOK;

@@ -298,7 +298,7 @@ function przygotujPrzejscie() {
 it("o obszar celu prosi od razu, o miejsca po drodze wcale, a procent podaje raz, na końcu", () => {
   const { plotno, poWidoku, poProcencie, obszar } = przygotujPrzejscie();
 
-  plotno.pokazObszar(obszar(2000));
+  expect(plotno.pokazObszar(obszar(2000))).toBe(true);
   expect(poWidoku.mock.calls).toEqual([[obszar(2000)]]);
   vi.advanceTimersByTime(200);
   expect(poWidoku).toHaveBeenCalledTimes(1);
@@ -349,7 +349,7 @@ it("w trakcie kreski nie przechodzi, także po jej puszczeniu", () => {
   plotno.wybierz("olowek", STYL);
 
   wskaznik("pointerdown", 0, 0);
-  plotno.pokazObszar(obszar(2000));
+  expect(plotno.pokazObszar(obszar(2000))).toBe(false);
   wskaznik("pointermove", 20, 0);
   wskaznik("pointerup", 20, 0);
   vi.advanceTimersByTime(1000);

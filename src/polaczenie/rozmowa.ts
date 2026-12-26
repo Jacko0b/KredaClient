@@ -11,7 +11,7 @@ import { Kolejka } from "./kolejka";
 import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
 import { dodajNadawce, usunNadawce, zglosUtrate } from "./niewyslane";
 import { najwyzejCo } from "./odstep";
-import type { DoSerwera, Obecny, OdSerwera } from "./protokol";
+import type { DoSerwera, Obecny, OdSerwera, Osoba } from "./protokol";
 import { RuchInnych, wysylanieKreski } from "./ruch";
 import { poZalogowaniu } from "./sesja";
 
@@ -20,8 +20,8 @@ const OPOZNIENIE_WCZYTYWANIA = 400; // przy szybkim łączu dopisek o wczytywani
 
 export interface StanRozmowy {
   etap: EtapLacza;
-  /** Nicki obecnych bez powtórzeń, ja pierwszy. Bez połączenia nie wiadomo, kto jest, więc lista jest pusta. */
-  osoby: string[];
+  /** Obecni bez powtórzeń, ja pierwszy. Bez połączenia nie wiadomo, kto jest, więc lista jest pusta. */
+  osoby: Osoba[];
   /** Serwer nie przyjął mojej ostatniej zmiany. */
   odrzucono: boolean;
   /** Na widoczny fragment tablicy czekamy już tak długo, że trzeba o tym powiedzieć. */
@@ -137,7 +137,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   function poWiadomosci(wiadomosc: OdSerwera) {
     switch (wiadomosc.typ) {
       case "osoby":
-        zmienStan({ osoby: nicki(nick, wiadomosc.osoby) });
+        zmienStan({ osoby: osobyZKart(nick, wiadomosc.osoby) });
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
         break;
       case "kawalek":
@@ -249,6 +249,8 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   };
 }
 
-function nicki(moj: string, osoby: Obecny[]): string[] {
-  return [...new Set([moj, ...osoby.map(({ nick }) => nick)])];
+/** Łączy karty jednej osoby. Ja pierwszy, pozostali w kolejności wejścia. */
+function osobyZKart(moj: string, karty: Obecny[]): Osoba[] {
+  const osoby = new Map(karty.map(({ konto, nick, kolor }) => [konto, { konto, nick, kolor }]));
+  return [...osoby.values()].sort((a, b) => Number(b.nick === moj) - Number(a.nick === moj));
 }

@@ -1,6 +1,7 @@
 /** Osoby na tablicy w oknie „Zaproś”. Usunięcie wymaga potwierdzenia w tym samym wierszu. */
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { Czlonek } from "../polaczenie/zaproszenia";
+import { MojNick } from "./MojNick";
 import { NAZWY_ROL } from "./opisy";
 
 interface ListaCzlonkowProps {
@@ -22,7 +23,7 @@ export function ListaCzlonkow({ czlonkowie, usun }: ListaCzlonkowProps) {
         {czlonkowie.map((osoba) =>
           // To okno widzi tylko właściciel, więc on jest też osobą, która patrzy.
           osoba.rola === "wlasciciel"
-            ? <li key={osoba.id}><Opis glowny={`${osoba.nick} (Ty)`} dodatkowy={NAZWY_ROL[osoba.rola]} /></li>
+            ? <li key={osoba.id}><Opis glowny={<MojNick nick={osoba.nick} />} dodatkowy={NAZWY_ROL[osoba.rola]} /></li>
             : <WierszCzlonka key={osoba.id} osoba={osoba} usun={() => usunIPrzeniesFokus(osoba.id)} />,
         )}
       </ul>
@@ -30,7 +31,7 @@ export function ListaCzlonkow({ czlonkowie, usun }: ListaCzlonkowProps) {
   );
 }
 
-function Opis({ glowny, dodatkowy }: { glowny: string; dodatkowy: string }) {
+function Opis({ glowny, dodatkowy }: { glowny: ReactNode; dodatkowy: string }) {
   return (
     <div className="opis">
       <strong>{glowny}</strong>

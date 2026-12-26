@@ -263,7 +263,10 @@ html:has(#Board) {
   .pole-hasla {
     display: flex;
     flex-direction: column;
-    .pole { margin-bottom: 0; }
+    .pole {
+      margin-bottom: 0;
+      z-index: 1; // obrys fokusu pola leży nad tłem przełącznika, który styka się z polem
+    }
   }
 }
 

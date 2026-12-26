@@ -1,5 +1,5 @@
 /** Okno właściciela tablicy: nowy link, czynne zaproszenia i osoby. Po każdej zmianie pobiera listy z serwera. */
-import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { usePobrane } from "../polaczenie/usePobrane";
 import {
   cofnijZaproszenie,
@@ -12,6 +12,7 @@ import { Komunikat } from "./Komunikat";
 import { ListaCzlonkow } from "./ListaCzlonkow";
 import { ListaZaproszen } from "./ListaZaproszen";
 import { TworzenieLinku } from "./TworzenieLinku";
+import { useWidocznyBlad } from "./useWidocznyBlad";
 
 interface OknoZaproszenProps {
   tablica: string;
@@ -20,16 +21,13 @@ interface OknoZaproszenProps {
 
 export function OknoZaproszen({ tablica, poZamknieciu }: OknoZaproszenProps) {
   const okno = useRef<HTMLDialogElement>(null);
-  const miejsceBledu = useRef<HTMLDivElement>(null);
   const { pobrane, sprobujPonownie, odswiez } = usePobrane(useCallback(() => pobierzDostep(tablica), [tablica]));
   const [nowyLink, setNowyLink] = useState<NowyLink | null>(null);
   const [blad, setBlad] = useState<string | null>(null);
+  const komunikatBledu = useWidocznyBlad<HTMLParagraphElement>(blad);
 
   // Przed zwykłymi efektami, żeby TworzenieLinku mogło ustawić fokus w otwartym już oknie.
   useLayoutEffect(() => okno.current!.showModal(), []);
-  useEffect(() => {
-    if (blad) miejsceBledu.current!.scrollIntoView({ block: "nearest" });
-  }, [blad]);
 
   // Tło należy do samego <dialog>. Naciśnięcie, a nie kliknięcie, bo zaznaczanie linku myszą może skończyć się na tle.
   const zamknijZTla = (zdarzenie: MouseEvent) => {
@@ -72,7 +70,7 @@ export function OknoZaproszen({ tablica, poZamknieciu }: OknoZaproszenProps) {
           <h2 id="zapros-naglowek">Zaproś na tablicę</h2>
           <button className="przycisk zamknij" aria-label="Zamknij" onClick={() => okno.current!.close()}>×</button>
         </header>
-        <div ref={miejsceBledu}>{blad && <Komunikat rodzaj="blad">{blad}</Komunikat>}</div>
+        {blad && <Komunikat ref={komunikatBledu} rodzaj="blad">{blad}</Komunikat>}
         <TworzenieLinku nowyLink={nowyLink} utworz={utworz} />
         {pobrane.etap === "ladowanie" && <p className="stan-list">Wczytywanie…</p>}
         {pobrane.etap === "blad" && (

@@ -14,24 +14,32 @@ import { Zapros } from "./Zapros";
 
 // Ten sam próg co $pasek-pionowy w arkuszach. W mniejszym oknie lista zasłaniałaby za dużo tablicy.
 const OKNO_Z_ROZWINIETA_LISTA = "(min-width: 600px) and (min-height: 480px)";
+const miesciRozwinietaListe = () => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches;
 
 interface PanelOsobProps {
   tablica: string;
   wlasciciel: boolean;
   stan: StanRozmowy;
-  przejdzDoOsoby: (konto: number) => void;
+  /** Zwraca false, gdy przejście się nie odbyło. */
+  przejdzDoOsoby: (konto: number) => boolean;
   polaczPonownie: () => void;
 }
 
 export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, polaczPonownie }: PanelOsobProps) {
   const { osoby, odrzucono } = stan;
-  const [rozwiniety, setRozwiniety] = useState(() => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches);
+  const [rozwiniety, setRozwiniety] = useState(miesciRozwinietaListe);
   const [bledyUsuwania, setBledyUsuwania] = useState(0); // liczba, bo pytania mogą być otwarte w kilku wierszach
   const naglowek = useRef<HTMLButtonElement>(null);
   const pokazBladUsuwania = useCallback(() => {
     setBledyUsuwania((ile) => ile + 1);
     return () => setBledyUsuwania((ile) => ile - 1);
   }, []);
+
+  const przejdzIOdslon = (konto: number) => {
+    if (!przejdzDoOsoby(konto) || miesciRozwinietaListe()) return;
+    setRozwiniety(false);
+    naglowek.current?.focus(); // przycisk z fokusem znika razem z listą
+  };
 
   const usun = async (konto: number) => {
     try {
@@ -54,7 +62,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, polaczPon
           <ul>
             {osoby.map((osoba, i) => {
               if (i === 0) return <li key={osoba.konto}><Wizytowka osoba={osoba} ja /></li>;
-              const wizytowka = <InnaOsoba osoba={osoba} przejdz={() => przejdzDoOsoby(osoba.konto)} />;
+              const wizytowka = <InnaOsoba osoba={osoba} przejdz={() => przejdzIOdslon(osoba.konto)} />;
               if (!wlasciciel) return <li key={osoba.konto}>{wizytowka}</li>;
               return (
                 <WierszCzlonka

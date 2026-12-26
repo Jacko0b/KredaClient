@@ -98,7 +98,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
 
   const przejdzDoOsoby = (konto: number) => {
     const obszar = rozmowaRef.current?.widokOsoby(konto);
-    if (obszar) plotnoRef.current?.pokazObszar(obszar);
+    return obszar ? plotnoRef.current!.pokazObszar(obszar) : false;
   };
 
   return {

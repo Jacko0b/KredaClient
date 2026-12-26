@@ -94,11 +94,13 @@ html:has(#Board) {
   }
 }
 
-// Przycisk z samą ikoną: narzędzia i przybliżanie.
+// Przycisk z ikoną: narzędzia i przybliżanie.
 .przycisk-narzedzia {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 2px;
   width: 44px;
   height: 44px;
   border: none;
@@ -110,6 +112,13 @@ html:has(#Board) {
   img {
     width: 24px;
     height: 24px;
+  }
+  // Pasek koloru. Obwódka, bo biały i żółty zlewają się z tłem przycisku.
+  span {
+    width: 24px;
+    height: 6px;
+    border: 1px solid $color-field;
+    border-radius: 3px;
   }
   &:enabled:not([aria-pressed="true"]) {
     @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));

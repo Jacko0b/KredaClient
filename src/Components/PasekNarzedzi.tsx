@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
 import { PanelRysowania, type Rysowanie } from "./PanelRysowania";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
-import { IKONY_RYSOWANIA } from "./wygladKresek";
+import { IKONY_RYSOWANIA, zKryciem } from "./wygladKresek";
 
 /** „Rysowanie” to jeden przycisk dla wszystkich narzędzi rysowania. Które z nich rysuje, wybiera się w panelu. */
 export type WyborWPasku = "rysowanie" | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
@@ -55,6 +55,7 @@ export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokaz
               ref={otwieraPanel ? rysowanieRef : undefined}
               nazwa={nazwa}
               ikona={ikona}
+              kolor={otwieraPanel ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie) : undefined}
               wybrany={wybor === wybrane}
               rozwiniety={otwieraPanel ? panelOtwarty : undefined}
               disabled={!wybor}

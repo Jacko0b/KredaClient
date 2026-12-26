@@ -27,6 +27,8 @@ export interface Sterowanie {
   przesunWidok(dx: number, dy: number): void;
   /** Zmienia przybliżenie (w granicach zakresu) tak, że miejsce pod punktem płótna zostaje pod nim. */
   przyblizDo(przyblizenie: number, naPlotnie: Punkt): void;
+  /** Mysz, pen albo pierwszy z palców wskazują teraz to miejsce tablicy. */
+  wskazano(miejsce: Punkt): void;
 }
 
 interface Ruch {
@@ -58,7 +60,7 @@ function rozstaw(wskazniki: Map<number, Punkt>): number {
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, przesunWidok, przyblizDo } = sterowanie;
+  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, przesunWidok, przyblizDo, wskazano } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
@@ -66,6 +68,20 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function naPlotnie({ x, y }: Punkt): Punkt {
     const { left, top } = kontener.getBoundingClientRect();
     return { x: x - left, y: y - top };
+  }
+
+  /** Do wywołania dopiero po zmianie widoku, bo od niego zależy miejsce na tablicy. */
+  function zglosMiejsce(wOknie: Punkt) {
+    wskazano(punktNaTablicy(widok, naPlotnie(wOknie)));
+  }
+
+  function zglosMiejsceWskaznika({ isPrimary, clientX, clientY }: PointerEvent) {
+    if (isPrimary) zglosMiejsce({ x: clientX, y: clientY });
+  }
+
+  /** Palce przesuwają widok dopiero w `touchmove`, więc ich miejsce zgłasza wtedy `przesunietoPalce`. */
+  function zglosMiejscePoRuchu(zdarzenie: PointerEvent) {
+    if (!ruch?.palce || !ruch.narzedzie.przesuwaWidok) zglosMiejsceWskaznika(zdarzenie);
   }
 
   /** Punkt dla narzędzia, które zmienia tablicę. */
@@ -165,7 +181,10 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
    * odległość między palcami jest prawdziwa: z połowy ruchu przybliżenie dochodziłoby do granicy i już nie wracało.
    */
   function przesunietoPalce() {
-    if (ruch?.palce && ruch.narzedzie.przesuwaWidok) ciagnij(ruch);
+    if (!ruch?.palce || !ruch.narzedzie.przesuwaWidok) return;
+    ciagnij(ruch);
+    const [pierwszy] = ruch.wskazniki.values();
+    zglosMiejsce(pierwszy);
   }
 
   function puszczono(zdarzenie: PointerEvent) {
@@ -203,12 +222,16 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     } else {
       przesunWidok(dlugoscNaTablicy(widok, deltaX), dlugoscNaTablicy(widok, deltaY));
     }
+    zglosMiejsce({ x: clientX, y: clientY }); // tablica przesunęła się pod nieruchomą myszą
   }
 
   const sluchanie = new AbortController();
   const { signal } = sluchanie;
   kontener.addEventListener("pointerdown", nacisnieto, { signal });
   kontener.addEventListener("pointermove", przesunieto, { signal });
+  // Po narzędziach, bo mysz i pen przesuwają widok w tym samym zdarzeniu.
+  kontener.addEventListener("pointerdown", zglosMiejsceWskaznika, { signal });
+  kontener.addEventListener("pointermove", zglosMiejscePoRuchu, { signal });
   kontener.addEventListener("touchmove", przesunietoPalce, { signal, passive: true });
   kontener.addEventListener("pointerup", puszczono, { signal });
   kontener.addEventListener("pointercancel", puszczono, { signal }); // system przerwał ruch: to, co narysowane, zostaje

@@ -63,6 +63,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
         wlasciciel={wlasciciel}
         stan={tablica.stan}
         przejdzDoOsoby={tablica.przejdzDoOsoby}
+        podazajZa={tablica.podazajZa}
         polaczPonownie={tablica.polaczPonownie}
       />
       {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,

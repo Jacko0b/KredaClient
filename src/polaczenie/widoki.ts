@@ -1,4 +1,4 @@
-/** Na co patrzą osoby na tablicy: wysyłanie mojego widoku i pamiętanie cudzych, żeby dało się do nich przejść. */
+/** Na co patrzą osoby na tablicy: wysyłanie mojego widoku i pamiętanie cudzych, żeby dało się do nich przejść i za nimi iść. */
 import type { Obrys } from "../tablica/geometria";
 import { najwyzejCo } from "./odstep";
 import type { Obecny, WidokKarty } from "./protokol";
@@ -6,7 +6,7 @@ import type { Obecny, WidokKarty } from "./protokol";
 const ODSTEP = 100;
 const NAJDAWNIEJ = 30 * 24 * 60 * 60 * 1000; // dawniejszego działania serwer nie przyjmuje
 
-export function wysylanieWidoku(wyslij: (widok: WidokKarty) => void) {
+export function wysylanieWidoku(wyslij: (widok: Omit<WidokKarty, "za">) => void) {
   let obszar: Obrys | undefined;
   // Zwykły zegar, bo `performance.now()` może stać, gdy komputer śpi, i dawne działanie wyglądałoby na świeże.
   let dzialanie = 0;
@@ -30,15 +30,26 @@ export function wysylanieWidoku(wyslij: (widok: WidokKarty) => void) {
       dzialanie = Date.now();
       wyslijObecny();
     },
+    /** Widok zmienił się na `nowy` bez udziału osoby, bo podąża za kimś innym. */
+    poProwadzeniu(nowy: Obrys) {
+      obszar = nowy;
+      wyslijObecny();
+    },
     /** Wysyła ostatni widok, choć osoba nic nie zrobiła, na przykład po powrocie połączenia. */
     wyslijObecny,
   };
 }
 
+interface ZnanyWidok {
+  obszar: Obrys;
+  dzialanie: number;
+  za?: number;
+}
+
 interface Karta {
   konto: number;
   /** Nie ma go, dopóki karta nie poda widoku. */
-  widok?: { obszar: Obrys; dzialanie: number };
+  widok?: ZnanyWidok;
 }
 
 export class WidokiInnych {
@@ -57,13 +68,34 @@ export class WidokiInnych {
     this.karty.set(karta, { konto: znana.konto, widok: odczytaj(widok) });
   }
 
-  /** Obszar z tej karty osoby, w której ostatnio coś zrobiła. Przy równym czasie wygrywa widok, który przyszedł później. */
   obszarOsoby(konto: number): Obrys | undefined {
+    return this.ostatniWidok(konto)?.obszar;
+  }
+
+  /**
+   * Obszar, do którego prowadzi podążanie za osobą: jej własny albo tej, za którą ona idzie, i tak dalej. Nie ma go, gdy droga
+   * wraca do mnie (`ja` to moje konto) albo do kogoś, kto już na niej był. Reguły opisuje PROTOKOL.md w „Podążaniu”.
+   */
+  obszarZrodla(konto: number, ja: number): Obrys | undefined {
+    const naDrodze = new Set([ja, konto]);
+    let widok = this.ostatniWidok(konto);
+    while (widok?.za !== undefined) {
+      if (naDrodze.has(widok.za)) return undefined;
+      naDrodze.add(widok.za);
+      const nastepny = this.ostatniWidok(widok.za);
+      if (!nastepny) break; // tamtej osoby nie ma albo nie wiadomo, na co patrzy
+      widok = nastepny;
+    }
+    return widok?.obszar;
+  }
+
+  /** Widok z tej karty osoby, w której ostatnio coś zrobiła. Przy równym czasie wygrywa ten, który przyszedł później. */
+  private ostatniWidok(konto: number): ZnanyWidok | undefined {
     const widoki = [...this.karty.values()].flatMap((karta) => (karta.konto === konto && karta.widok ? [karta.widok] : []));
-    return widoki.sort((a, b) => a.dzialanie - b.dzialanie).at(-1)?.obszar;
+    return widoki.sort((a, b) => a.dzialanie - b.dzialanie).at(-1);
   }
 }
 
-function odczytaj({ x, y, szerokosc, wysokosc, temu }: WidokKarty) {
-  return { obszar: { x0: x, y0: y, x1: x + szerokosc, y1: y + wysokosc }, dzialanie: Date.now() - temu };
+function odczytaj({ x, y, szerokosc, wysokosc, temu, za }: WidokKarty): ZnanyWidok {
+  return { obszar: { x0: x, y0: y, x1: x + szerokosc, y1: y + wysokosc }, dzialanie: Date.now() - temu, za };
 }

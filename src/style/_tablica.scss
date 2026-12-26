@@ -187,10 +187,10 @@
     overflow-y: auto;
     padding: 0 8px 8px 12px;
 
+    > ul { container-type: inline-size; } // nie cała treść listy, bo leży w niej też okno „Zaproś”
     > ul > li {
       display: flex;
       align-items: center;
-      gap: 8px;
       min-height: 44px;
       list-style: none;
       font-size: 14px;
@@ -204,6 +204,7 @@
 
       &.pytanie {
         flex-wrap: wrap;
+        gap: 8px;
         padding: 8px 0;
         > .opis {
           flex-basis: 100%;
@@ -220,19 +221,26 @@
           padding: 0;
         }
       }
+
+      // W wąskiej liście nick ze strzałką zajmuje cały rząd, a przyciski następny.
+      @container (max-width: 215px) {
+        &:has(> .do-osoby) { flex-wrap: wrap; }
+        > .do-osoby { flex-basis: 100%; }
+        > .do-osoby + .przycisk-narzedzia { margin-left: auto; }
+        > .przycisk-narzedzia + .usun-osobe { margin-left: 0; }
+      }
     }
     > .przycisk {
       display: flex;
       width: 100%;
     }
   }
-  // Kółko, nick i strzałka: cały wiersz do „×” przenosi do widoku osoby.
+  // Kółko, nick i strzałka: ta część wiersza przenosi do widoku osoby.
   .do-osoby {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
     height: 44px;
     margin-left: -8px; // tło wychodzi przed kółko, a kółka wszystkich wierszy stoją w jednej linii
     padding: 0 8px;
@@ -252,9 +260,15 @@
       height: 20px;
       margin-left: auto;
     }
+    .nick { margin-right: 8px; }
+  }
+  .lista-osob .przycisk-narzedzia {
+    flex-shrink: 0;
+    outline-offset: -3px; // jak przy „×”
   }
   .kolor-osoby {
     flex-shrink: 0;
+    margin-right: 8px;
     width: 16px;
     height: 16px;
     border-radius: 50%;
@@ -273,7 +287,37 @@
     @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
   }
 
-  // Karta i komunikaty biorą całą szerokość i się nie kurczą.
+  // Za kim podążam, gdy lista jest zwinięta.
+  .podazanie {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(240px, 100%);
+    padding-left: 12px;
+    font-size: 14px;
+    line-height: 20px;
+
+    img {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+    }
+    .nick {
+      @include jedna-linia;
+      font-weight: 600;
+    }
+    .przycisk {
+      flex-shrink: 0;
+      padding: 0 14px;
+      border: none;
+      border-radius: 22px; // przylega do zaokrąglonej ramki karty
+      outline-offset: -3px;
+      font-size: 14px;
+    }
+  }
+
+  // Karta połączenia i komunikaty biorą całą szerokość i się nie kurczą.
   .osoby > .polaczenie, .osoby > .komunikat {
     align-self: stretch;
     flex-shrink: 0;

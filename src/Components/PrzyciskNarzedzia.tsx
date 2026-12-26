@@ -1,9 +1,11 @@
-/** Kwadratowy przycisk z ikoną, wspólny dla paska narzędzi, cofania i panelu przybliżania. */
+/** Kwadratowy przycisk z ikoną, wspólny dla paska narzędzi, cofania, panelu przybliżania i podążania za osobą. */
 import type { Ref } from "react";
 
 type Props = {
   ref?: Ref<HTMLButtonElement>;
   nazwa: string;
+  /** Dymek pod myszą, gdy sama ikona nie wystarcza. */
+  title?: string;
   ikona: string;
   /** Kolor CSS paska pod ikoną. Tylko dla oka: nie zmienia nazwy przycisku. */
   kolor?: string;
@@ -20,13 +22,14 @@ type Props = {
   skroty?: string;
 };
 
-export function PrzyciskNarzedzia({ nazwa, ikona, kolor, onClick, wybrany, disabled, niedostepny, rozwiniety, skroty, ref }: Props) {
+export function PrzyciskNarzedzia({ nazwa, title, ikona, kolor, onClick, wybrany, disabled, niedostepny, rozwiniety, skroty, ref }: Props) {
   return (
     <button
       ref={ref}
       type="button"
       className="przycisk-narzedzia"
       aria-label={nazwa}
+      title={title}
       aria-pressed={wybrany}
       aria-expanded={rozwiniety}
       aria-keyshortcuts={skroty}

@@ -88,6 +88,7 @@ export function zacznij() {
   const stany: StanRozmowy[] = [];
   const poKoncu = vi.fn();
   const poOdrzuceniu = vi.fn();
+  const poCeluPodazania = vi.fn();
   /** Widoczne cudze kursory, według numeru karty. */
   const kursory = new Map<number, CudzyKursor>();
   rozmowa = utworzRozmowe("abc", "kuba", elementy, {
@@ -95,6 +96,7 @@ export function zacznij() {
     poNazwie: () => {},
     poKoncu,
     poRuchuInnych: () => {},
+    poCeluPodazania,
     kursory: {
       pokaz: (kursor) => kursory.set(kursor.karta, kursor),
       schowaj: (karta) => kursory.delete(karta),
@@ -107,6 +109,7 @@ export function zacznij() {
     stan: () => stany.at(-1),
     poKoncu,
     poOdrzuceniu,
+    poCeluPodazania,
     kursory,
     widoczne: () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id),
     dodaj: (id: string) => wykonaj({ operacja: "dodaj", element: kreska(id) }),

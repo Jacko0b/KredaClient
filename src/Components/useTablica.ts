@@ -41,6 +41,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poKoncu,
       poNazwie,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
+      poCeluPodazania: (obszar) => plotno.prowadz(obszar),
       poOdrzuceniu: (idListy) => historia.odrzucono(idListy),
       kursory: {
         pokaz: (kursor) => plotno.pokazCudzyKursor(kursor),
@@ -59,6 +60,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,
       poWidoku: rozmowa.patrzNa,
+      poRuszeniuWidoku: () => rozmowa.podazajZa(null),
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poMoznaWrocic: setMoznaWrocic,
@@ -118,6 +120,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
     ponow,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
+    podazajZa: (konto: number | null) => rozmowaRef.current?.podazajZa(konto),
     wroc: () => plotnoRef.current!.wroc(),
     polaczPonownie: () => rozmowaRef.current?.polaczPonownie(),
   };

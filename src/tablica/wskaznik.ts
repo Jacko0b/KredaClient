@@ -24,6 +24,8 @@ export interface Sterowanie {
   przerwij(): void;
   /** Osoba zaczyna ruch wskaźnikiem albo kółkiem, więc widok nie może się już zmieniać sam. */
   zatrzymajPrzejscie(): void;
+  /** Ruch wskaźnikiem albo kółkiem się skończył, więc widok znów może się zmieniać sam. */
+  poGescie(): void;
   przesunWidok(dx: number, dy: number): void;
   /** Zmienia przybliżenie (w granicach zakresu) tak, że miejsce pod punktem płótna zostaje pod nim. */
   przyblizDo(przyblizenie: number, naPlotnie: Punkt): void;
@@ -60,7 +62,7 @@ function rozstaw(wskazniki: Map<number, Punkt>): number {
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, przesunWidok, przyblizDo, wskazano } = sterowanie;
+  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, poGescie, przesunWidok, przyblizDo, wskazano } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
@@ -198,6 +200,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     ruch?.narzedzie.puszczono();
     ruch = null;
     pokazKursor();
+    poGescie();
   }
 
   function trwaZmienianie(): boolean {
@@ -223,6 +226,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
       przesunWidok(dlugoscNaTablicy(widok, deltaX), dlugoscNaTablicy(widok, deltaY));
     }
     zglosMiejsce({ x: clientX, y: clientY }); // tablica przesunęła się pod nieruchomą myszą
+    poGescie();
   }
 
   const sluchanie = new AbortController();

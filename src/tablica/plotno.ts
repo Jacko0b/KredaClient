@@ -123,13 +123,13 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     warstwaGotowych.odswiez(zmienione.map((element) => rodzajElementu(element).obrys(element)).reduce(suma));
   }
 
-  elementy.poZmianie = ({ nowe, zmieniony }: DoNarysowania) => {
+  elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
         narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar),
       );
     }
-    if (zmieniony) warstwaGotowych.odswiez(zmieniony);
+    zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
   };
 
   return {

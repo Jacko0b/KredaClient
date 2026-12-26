@@ -29,6 +29,10 @@ export function czescWspolna(a: Obrys, b: Obrys): Obrys {
   return { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
 }
 
+export function pusty({ x0, y0, x1, y1 }: Obrys): boolean {
+  return x0 > x1 || y0 > y1;
+}
+
 /** Kwadrat o środku w punkcie, sięgający od niego na podaną odległość w każdą stronę. */
 export function otoczenie({ x, y }: Punkt, odleglosc: number): Obrys {
   return { x0: x - odleglosc, y0: y - odleglosc, x1: x + odleglosc, y1: y + odleglosc };

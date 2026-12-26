@@ -3,7 +3,7 @@
  * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło, a po zmianie
  * przybliżenia rysuje wszystko od nowa.
  */
-import { czescWspolna, suma, WSZYSTKO, type Obrys } from "./geometria";
+import { czescWspolna, pusty, suma, WSZYSTKO, type Obrys } from "./geometria";
 import {
   obszarNaEkranie,
   obszarNaTablicy,
@@ -104,7 +104,10 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
 
   return {
     odswiez(obszar = WSZYSTKO) {
-      doOdswiezenia = doOdswiezenia ? suma(doOdswiezenia, obszar) : obszar;
+      // Reszty nie ma na płótnie. Gdy się odsłoni, narysuje ją `nadazZaWidokiem`, a bez tego przycięcia zmiany po dwóch
+      // stronach ekranu odświeżałyby go całego.
+      const naPlotnie = czescWspolna(obszar, obszarNaTablicy(narysowany, devicePixelRatio, calePlotno()));
+      if (!pusty(naPlotnie)) doOdswiezenia = doOdswiezenia ? suma(doOdswiezenia, naPlotnie) : naPlotnie;
       popros();
     },
     nadaz: popros,

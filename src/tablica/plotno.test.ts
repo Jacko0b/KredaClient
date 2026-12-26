@@ -107,6 +107,28 @@ it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
   expect(wykonaj).toHaveBeenCalledWith([[{ operacja: "usun", id: "a" }]]);
 });
 
+it("zmiany po dwóch stronach ekranu nie odświeżają tego, co między nimi", () => {
+  const { kontener, dodajKropke } = przygotuj();
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+  const naEkranie = (id: string) => dodajKropke(id, 500, 500);
+  const odswiezonoPoKlatce = () => {
+    ctx.clearRect.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    return ctx.clearRect.mock.calls.length;
+  };
+  dodajKropke("z lewej", -5000, 500);
+  dodajKropke("z prawej", 5000, 500);
+  naEkranie("widoczna");
+  odswiezonoPoKlatce();
+
+  dodajKropke("z lewej", -5000, 500); // ten sam element jeszcze raz prosi o odświeżenie swojego miejsca
+  dodajKropke("z prawej", 5000, 500);
+  expect(odswiezonoPoKlatce()).toBe(0);
+
+  naEkranie("widoczna");
+  expect(odswiezonoPoKlatce()).toBe(1);
+});
+
 it("element dotknięty gumką znika w trakcie ruchu, a po drugim palcu wraca i nic nie wychodzi", () => {
   const { kontener, plotno, wykonaj, wskaznik, dodajKropke } = przygotuj();
   for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;

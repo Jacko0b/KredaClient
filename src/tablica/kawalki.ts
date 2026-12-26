@@ -13,13 +13,22 @@ export interface KawalekWidoku extends NumerKawalka {
   widoczny: boolean;
 }
 
+export function kluczKawalka({ x, y }: NumerKawalka): string {
+  return `${x},${y}`;
+}
+
+/** Numery skrajnych kawałków, przez które przechodzi obszar. */
+export function zakresKawalkow({ x0, y0, x1, y1 }: Obrys): Obrys {
+  return { x0: Math.floor(x0 / BOK), y0: Math.floor(y0 / BOK), x1: Math.floor(x1 / BOK), y1: Math.floor(y1 / BOK) };
+}
+
 export function obrysKawalka({ x, y }: NumerKawalka): Obrys {
   return { x0: x * BOK, y0: y * BOK, x1: (x + 1) * BOK - 1, y1: (y + 1) * BOK - 1 };
 }
 
 /** Kawałki widoczne w obszarze i jeden rząd zapasu wokół nich. Najpierw widoczne, a w każdej grupie od środka obszaru. */
 export function kawalkiZZapasem(obszar: Obrys): KawalekWidoku[] {
-  const [x0, y0, x1, y1] = [obszar.x0, obszar.y0, obszar.x1, obszar.y1].map((bok) => Math.floor(bok / BOK));
+  const { x0, y0, x1, y1 } = zakresKawalkow(obszar);
   const srodekX = (obszar.x0 + obszar.x1) / 2 / BOK;
   const srodekY = (obszar.y0 + obszar.y1) / 2 / BOK;
   const kawalki: (KawalekWidoku & { odSrodka: number })[] = [];

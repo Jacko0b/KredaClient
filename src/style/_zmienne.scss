@@ -1,0 +1,74 @@
+// Zmienne i mixiny wszystkich arkuszy: kolory, progi rozmiaru okna i powtarzane zestawy reguł. Samo nie daje CSS.
+
+// —— zmienne kolorystyczne ——————————————————————————————————————————————
+$color-bg:          #ffffff;
+$color-border:      #82828244;
+$color-front:       #f76c00;
+$color-active:      #ffcc00;  // aktywne narzędzie
+$color-text:        #222222;  // także na pomarańczowym, bo biały jest na nim nieczytelny
+$color-text-soft:   #595959;
+$color-field:       #767676;  // ramka pola do wpisywania, przy której $color-border jest zbyt blady
+$color-error:       #b3261e;
+
+// Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
+$pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
+// Okno dość szerokie, żeby obok poziomego paska zmieścił się panel przybliżania. W węższym stoi nad paskiem.
+$przyblizanie-obok: "(min-width: 640px)";
+// Okno z pionowym paskiem dość szerokie, żeby panel rysowania stał w jednym rzędzie z nagłówkiem.
+$panel-obok:        "#{$pasek-pionowy} and (min-width: 1024px)";
+
+@mixin jedna-linia {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin naglowek-ekranu {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+// Środek okna w poziomie dla elementu fixed, bez transform: ten przesuwałby też fixed w jego wnętrzu.
+@mixin na-srodku-w-poziomie {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+@mixin tor-suwaka {
+  height: 4px;
+  border-radius: 2px;
+  background-color: $color-field;
+}
+@mixin uchwyt-suwaka {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px solid $color-text;
+  border-radius: 50%;
+  background-color: $color-active;
+}
+
+// Etykieta i pole do wpisywania lub wyboru, wspólne dla formularzy i okna „Zaproś”.
+@mixin etykieta {
+  display: block;
+  margin-bottom: 8px; // obrys fokusu pola wychodzi 5 px w górę i nie może dotknąć etykiety
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+@mixin pole {
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid $color-field;
+  border-radius: 16px;
+  background-color: $color-bg;
+  color: $color-text;
+  font-size: 16px; // przy mniejszym iOS przybliża stronę po wejściu w pole
+}
+
+// Przerwa w kolorze tła oddziela pierścień od próbki w tym samym kolorze.
+@mixin pierscien($kolor) { box-shadow: 0 0 0 2px $color-bg, 0 0 0 5px $kolor; }

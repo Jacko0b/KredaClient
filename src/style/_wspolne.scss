@@ -1,0 +1,236 @@
+// Elementy wspólne dla ekranów: ustawienia całej strony, przyciski, suwak, komunikaty, wąski panel i okna.
+@use "sass:color";
+@use "zmienne" as *;
+
+// —— global resets —————————————————————————————————————————————————————
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  font-family: sans-serif;
+  color: $color-text;
+}
+img {
+  display: inline-block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;        
+}
+:focus-visible {
+  outline: 3px solid $color-text;
+  outline-offset: 2px;
+}
+// Na tablicy gest nie może przewinąć strony ani cofnąć w historii. Inne ekrany zachowują zwykłe gesty.
+html:has(#Board) {
+  overscroll-behavior: none;
+}
+
+// —— główny kontener —————————————————————————————————————————————————
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+// —— elementy wspólne dla ekranów ————————————————————————————————————————
+// Treść na środku okna. Gdy się nie mieści, na przykład nad klawiaturą telefonu, strona się przewija.
+.srodek {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.panel {
+  background-color: $color-bg;
+  border: 2px solid $color-border;
+  border-radius: 24px;
+}
+
+.przycisk {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 2px solid $color-border;
+  border-radius: 24px;
+  background-color: $color-bg;
+  color: $color-text;
+  font: 600 16px sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover { background-color: color.adjust($color-bg, $lightness: -5%); }
+  &.glowny {
+    // Przezroczysta ramka, pod którą sięga tło: zablokowany przycisk tylko ją koloruje i nie zmienia rozmiaru.
+    border-color: transparent;
+    padding: 0 18px;
+    background-color: $color-front;
+    &:hover { background-color: color.adjust($color-front, $lightness: -5%); }
+    &:disabled {
+      border-color: $color-front;
+      background-color: color.mix($color-front, $color-bg, 40%);
+    }
+  }
+  &.niebezpieczny {
+    border-color: $color-error;
+    color: $color-error;
+  }
+  // Bez przezroczystości, bo napis mówi, co się dzieje, i musi zostać czytelny. Po :hover, bo przeglądarka
+  // trzyma go po kliknięciu, dopóki mysz się nie ruszy.
+  &:disabled {
+    border-style: dashed;
+    background-color: $color-bg;
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+// Przycisk z samą ikoną: narzędzia i przybliżanie.
+.przycisk-narzedzia {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 16px; // równo z łukiem paska narzędzi
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  img {
+    width: 24px;
+    height: 24px;
+  }
+  &:hover:enabled:not([aria-pressed="true"]) { background-color: color.adjust($color-bg, $lightness: -5%); }
+  // Obwódka, bo żółty na białym ma mały kontrast i sam kolor nie wystarcza.
+  &[aria-pressed="true"] {
+    background-color: $color-active;
+    box-shadow: inset 0 0 0 2px $color-text;
+  }
+  &:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+}
+
+// Osobne reguły dla WebKit i Firefoksa: nieznany pseudoelement unieważniłby całą wspólną regułę.
+.suwak {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track { @include tor-suwaka; }
+  &::-moz-range-track { @include tor-suwaka; }
+  &::-webkit-slider-thumb {
+    @include uchwyt-suwaka;
+    appearance: none;
+    margin-top: -10px; // środek uchwytu na środku toru
+  }
+  &::-moz-range-thumb { @include uchwyt-suwaka; }
+}
+
+.komunikat {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid $color-border;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  &.blad {
+    border-color: $color-error;
+    color: $color-error;
+  }
+}
+
+.podpowiedz {
+  color: $color-text-soft;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tylko-dla-czytnika {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// Wąski panel na środku ekranu: logowanie, zaproszenie, odmowa wejścia na tablicę i nieznany adres.
+.okienko {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 360px;
+  padding: 32px 24px;
+  text-align: center;
+  overflow-wrap: anywhere; // długi nick bez spacji
+  h1 { @include naglowek-ekranu; }
+  header img { width: 64px; }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    .przycisk { min-height: 48px; }
+    .tekstowy {
+      align-self: flex-start;
+      min-height: 44px;
+      margin-left: -8px; // napis równo z ramką pola, a tło po najechaniu ma zapas po bokach
+      padding: 0 8px;
+      border: none;
+      outline-offset: -3px; // obrys fokusu na zewnątrz wszedłby na ramkę pola
+      font-size: 14px;
+      text-decoration: underline;
+    }
+  }
+  .pole {
+    margin-bottom: 8px;
+    text-align: left;
+    label { @include etykieta; }
+    input {
+      @include pole;
+      width: 100%;
+    }
+    .podpowiedz { margin-top: 4px; }
+  }
+  // Przełącznik stoi tuż pod polem, więc należy do niego, a odstęp pod spodem daje formularz.
+  .pole-hasla {
+    display: flex;
+    flex-direction: column;
+    .pole { margin-bottom: 0; }
+  }
+}
+
+// Okna nad ekranem: „Zaproś” i wiadomość o przepadłych zmianach.
+dialog {
+  width: min(360px, 100vw - 32px);
+  max-width: none;
+  margin: auto;
+  color: $color-text;
+
+  &::backdrop { background-color: rgba($color-text, 0.2); }
+
+  h2 {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .okienko { line-height: 24px; }
+}

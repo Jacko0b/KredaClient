@@ -1,0 +1,83 @@
+// Ekran „Moje tablice”.
+@use "zmienne" as *;
+
+.moje-tablice {
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 64px;
+    padding: 0 16px;
+    border-bottom: 2px solid $color-border;
+    img { width: 32px; }
+    .kreda {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .nick {
+      @include jedna-linia;
+      max-width: 160px;
+      margin-left: auto;
+      color: $color-text-soft;
+      font-size: 14px;
+    }
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  h1 { @include naglowek-ekranu; }
+  .naglowek {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .komunikat { margin-bottom: 16px; }
+
+  .pusty {
+    padding: 32px 16px;
+    text-align: center;
+    p + p {
+      margin-top: 4px;
+      font-size: 14px;
+    }
+  }
+
+  li {
+    list-style: none;
+    &:not(:last-child) { border-bottom: 2px solid $color-border; }
+    // Tło i obrys fokusu skrajnych wierszy mają ten sam łuk co wnętrze ramki listy.
+    &:first-child a { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+    &:last-child a { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 64px;
+    padding: 8px 16px;
+    color: $color-text-soft;
+    font-size: 14px;
+    line-height: 20px;
+    text-decoration: none;
+    transition: background-color 0.15s;
+    &:hover { background-color: rgba($color-front, 0.08); }
+  }
+  .opis {
+    flex: 1;
+    min-width: 0; // bez tego długa nazwa rozpycha wiersz, zamiast się skrócić
+  }
+  .nazwa {
+    @include jedna-linia;
+    display: block;
+    color: $color-text;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * Pasek z narzędziami tablicy, a przy „Rysowaniu” panel, który otwiera i zamyka. Czy pasek stoi pionowo, czy leży
- * poziomo, decyduje App.scss.
+ * poziomo, decyduje style/_tablica.scss.
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";

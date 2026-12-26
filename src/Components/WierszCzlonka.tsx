@@ -1,5 +1,5 @@
 /** Wiersz członka tablicy, którego właściciel może usunąć. Usunięcie wymaga potwierdzenia w tym samym wierszu. */
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 interface WierszCzlonkaProps {
   nick: string;
@@ -7,15 +7,24 @@ interface WierszCzlonkaProps {
   usun: () => Promise<boolean>;
   /** Pokazuje błąd poza wierszem i zwraca funkcję, która go chowa. Musi być stała między renderami. */
   pokazBlad?: () => () => void;
+  /** Czy ten błąd jest już na ekranie. */
+  bladWidoczny?: boolean;
   /** Wiersz przed pytaniem. Jego przycisk woła `zapytaj`. */
   children: (zapytaj: () => void) => ReactNode;
 }
 
-export function WierszCzlonka({ nick, usun, pokazBlad, children }: WierszCzlonkaProps) {
+export function WierszCzlonka({ nick, usun, pokazBlad, bladWidoczny = false, children }: WierszCzlonkaProps) {
   const [etap, setEtap] = useState<"spokoj" | "pytanie" | "usuwanie" | "blad">("spokoj");
+  const przyciskUsun = useRef<HTMLButtonElement>(null);
 
   // Błąd znika przy następnej próbie, po „Anuluj” i razem z wierszem, na przykład gdy zerwie się połączenie.
   useEffect(() => (etap === "blad" ? pokazBlad?.() : undefined), [etap, pokazBlad]);
+
+  // Zablokowany przycisk stracił fokus. Wraca on dopiero, gdy błąd jest na ekranie: zabiera liście miejsce, a fokus
+  // przewija przycisk do tego, co zostało.
+  useEffect(() => {
+    if (etap === "blad" && bladWidoczny) przyciskUsun.current!.focus();
+  }, [etap, bladWidoczny]);
 
   const potwierdzono = async () => {
     setEtap("usuwanie");
@@ -37,7 +46,13 @@ export function WierszCzlonka({ nick, usun, pokazBlad, children }: WierszCzlonka
       >
         Anuluj
       </button>
-      <button className="przycisk niebezpieczny" aria-label={`Usuń: ${nick}`} disabled={trwa} onClick={potwierdzono}>
+      <button
+        ref={przyciskUsun}
+        className="przycisk niebezpieczny"
+        aria-label={`Usuń: ${nick}`}
+        disabled={trwa}
+        onClick={potwierdzono}
+      >
         Usuń
       </button>
     </li>

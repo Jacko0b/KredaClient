@@ -59,7 +59,7 @@ it("po rozłączeniu ostrzega przed utratą zmian, daje przycisk, a o odrzuconej
   expect(screen.queryByRole("listitem")).toBeNull();
 });
 
-it("po nieudanym usunięciu wraca pytanie z błędem, który znika po „Anuluj”", async () => {
+it("po nieudanym usunięciu wraca pytanie z fokusem na „Usuń” i błędem, który znika po „Anuluj”", async () => {
   fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
   render(panel(POLACZONO));
 
@@ -67,6 +67,7 @@ it("po nieudanym usunięciu wraca pytanie z błędem, który znika po „Anuluj�
   await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain("Nie udało się usunąć osoby.");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Usuń: kuba" }));
   await userEvent.click(screen.getByRole("button", { name: "Anuluj: kuba" }));
   expect(screen.queryByRole("alert")).toBeNull();
 });

@@ -61,6 +61,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
                   nick={osoba.nick}
                   usun={() => usun(osoba.konto)}
                   pokazBlad={pokazBladUsuwania}
+                  bladWidoczny={bledyUsuwania > 0}
                 >
                   {(zapytaj) => (
                     <>

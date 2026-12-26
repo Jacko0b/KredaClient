@@ -36,8 +36,8 @@ export const IKONY_RYSOWANIA: Record<NarzedzieRysowania, string> = {
   zakreslacz: "/zakreslacz.svg",
 };
 
-/** Kolor taki, jaki daje krycie na białym tle panelu. */
 /** Zapis #rrggbb bywa wielkimi i małymi literami. */
 export const tenSamKolor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** Kolor taki, jaki daje krycie na białym tle panelu. */
 export const zKryciem = (kolor: string, krycie: number) => `color-mix(in srgb, ${kolor} ${krycie}%, white)`;

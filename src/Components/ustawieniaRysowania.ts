@@ -1,6 +1,6 @@
 /**
- * Kolor, własny kolor i grubość ołówka i zakreślacza zapamiętane w tej przeglądarce. Czego nie da się odczytać, to dostaje wartość
- * domyślną, a niedostępna pamięć nie przeszkadza w rysowaniu.
+ * Kolor, własny kolor i grubość ołówka i zakreślacza zapamiętane w tej przeglądarce. Czego nie da się odczytać, to
+ * dostaje wartość domyślną, a niedostępna pamięć nie przeszkadza w rysowaniu.
  */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import type { Styl } from "../tablica/rodzaje/kreska";

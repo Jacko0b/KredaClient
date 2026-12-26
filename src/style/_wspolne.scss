@@ -190,8 +190,21 @@ html:has(#Board) {
   padding: 32px 24px;
   text-align: center;
   overflow-wrap: anywhere; // długi nick bez spacji
-  h1 { @include naglowek-ekranu; }
-  header img { width: 64px; }
+  h1 {
+    @include naglowek-ekranu;
+    text-wrap: balance;
+  }
+  header img {
+    display: block; // obrazek w linii tekstu dodałby pod sobą własny odstęp
+    width: 64px;
+    margin: 0 auto 8px;
+  }
+  // Komunikat też jest akapitem, a ma własny, mniejszy tekst.
+  > p:not(.komunikat) {
+    font-size: 16px;
+    line-height: 24px;
+    text-wrap: balance;
+  }
 
   form {
     display: flex;
@@ -245,6 +258,4 @@ dialog {
     font-size: 18px;
     line-height: 24px;
   }
-
-  .okienko { line-height: 24px; }
 }

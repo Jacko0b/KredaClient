@@ -10,13 +10,12 @@ import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Styl } from "../tablica/rodzaje/kreska";
 import { sluchajSkrotow } from "../tablica/skroty";
 import { CofnijPonow } from "./CofnijPonow";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
-import { odczytajStyle, zapiszStyle } from "./ustawieniaRysowania";
+import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
 import { Zapros } from "./Zapros";
 
 interface WhiteboardProps extends OpisTablicy {
@@ -76,7 +75,7 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
 
-  const zmienStyl = (nowy: Styl) => {
+  const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };
     setStyle(nowe);
     zapiszStyle(nowe);

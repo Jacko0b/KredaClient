@@ -251,9 +251,9 @@
       height: 28px;
       border-radius: 50%;
     }
-    button > span { border: 1px solid $color-field; } // bez niej blade kolory giną na białym
+    button > span, label span span { border: 1px solid $color-field; } // bez niej blade kolory giną na białym
 
-    // „Własny kolor”: tęczowy pierścień, a w środku wybrany kolor spoza palety.
+    // „Własny kolor”: tęczowy pierścień, a w środku zapamiętany własny kolor.
     label {
       position: relative;
       &:has(:focus-visible) {

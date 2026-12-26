@@ -25,14 +25,14 @@ it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda os
   expect(stan()).toEqual({ etap: "polaczono", osoby, mojKolor: 1, podazaZa: null, odrzucono: false, wczytuje: false });
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
   await minelo(100);
-  expect(gniazdo().wyslane.slice(1)).toEqual([{ typ: "widok", x: 0, y: 0, szerokosc: 100, wysokosc: 100, temu: 100 }]);
+  expect(gniazdo().wyslane.slice(1)).toEqual([{ typ: "widok", x: 0, y: 0, szerokosc: 100, wysokosc: 100, przyblizenie: 1, temu: 100 }]);
 });
 
 it("o wczytywaniu mówi po 400 ms, raz przy pojawieniu i raz przy zniknięciu, a zmiana widoku nie zaczyna odliczania od nowa", async () => {
   const { stan, stany } = zacznij();
   gniazdo().wpusc();
   await minelo(399);
-  rozmowa.patrzNa({ x0: 20_000, y0: 0, x1: 20_100, y1: 100 });
+  rozmowa.patrzNa({ x0: 20_000, y0: 0, x1: 20_100, y1: 100, przyblizenie: 1 });
   expect(stan()).toMatchObject({ wczytuje: false });
   const przed = stany.length;
   await minelo(1);

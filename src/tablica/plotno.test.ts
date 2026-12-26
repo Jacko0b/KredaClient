@@ -62,6 +62,21 @@ function przygotuj() {
   return { kontener, ...sluchacze, plotno, wskaznik, dodajKropke };
 }
 
+it("zostawiony widok jest od pierwszej chwili na środku okna, w którym się teraz otwiera", () => {
+  const kontener = document.createElement("div");
+  Object.defineProperty(kontener, "clientWidth", { value: 800 });
+  Object.defineProperty(kontener, "clientHeight", { value: 600 });
+  const poWidoku = vi.fn();
+  const poProcencie = vi.fn();
+  const poczatek = { x: 50_000, y: 30_000, przyblizenie: 2 };
+  const plotno = utworzPlotno(kontener, new Elementy(), { wykonaj: vi.fn(), poWidoku, poProcencie }, poczatek);
+  zmienRozmiar(); // przeglądarka woła to zaraz po rozpoczęciu pilnowania
+
+  expect(poWidoku.mock.calls).toEqual([[{ x0: 48_000, y0: 28_500, x1: 52_000, y1: 31_500, przyblizenie: 2 }]]);
+  expect(poProcencie.mock.calls).toEqual([[200]]);
+  plotno.usun();
+});
+
 it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
   const { plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
@@ -291,7 +306,7 @@ function przygotujPrzejscie() {
     }
   };
   ustawBok(100);
-  const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 500, y1: 500 }); // przy 200%
+  const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 500, y1: 500, przyblizenie: 2 }); // przy 200%
   return { ...przygotowane, obszar, ustawBok };
 }
 
@@ -436,7 +451,7 @@ it("po zmianie rozmiaru okna prowadzony widok znów mieści cały obszar", () =>
   zmienRozmiar();
   vi.advanceTimersByTime(400);
 
-  expect(poWidoku.mock.lastCall).toEqual([obszar(2000)]);
+  expect(poWidoku.mock.lastCall).toEqual([{ ...obszar(2000), przyblizenie: 3 }]); // to samo miejsce w większym oknie
   expect(poProcencie.mock.calls).toEqual([[200], [300]]);
 });
 

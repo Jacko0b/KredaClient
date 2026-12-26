@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WidokiInnych, wysylanieWidoku } from "./widoki";
 
-const widok = (x: number, temu = 0) => ({ x, y: 0, szerokosc: 200, wysokosc: 100, temu });
+const widok = (x: number, temu = 0) => ({ x, y: 0, szerokosc: 200, wysokosc: 100, przyblizenie: 1, temu });
 const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 200, y1: 100 });
 
 beforeEach(() => void vi.useFakeTimers());
@@ -15,12 +15,12 @@ it("wysyła w całkowitych liczbach, najwyżej co 100 ms, a ostatni widok zawsze
   vi.advanceTimersByTime(100);
   expect(wyslij, "nie ma jeszcze widoku").not.toHaveBeenCalled();
 
-  moj.poDzialaniu({ x0: 0.4, y0: -0.6, x1: 0.5, y1: 99.6 });
-  moj.poDzialaniu(obszar(1));
-  moj.poDzialaniu(obszar(2));
+  moj.poDzialaniu({ x0: 0.4, y0: -0.6, x1: 0.5, y1: 99.6, przyblizenie: 1.5 });
+  moj.poDzialaniu({ ...obszar(1), przyblizenie: 1 });
+  moj.poDzialaniu({ ...obszar(2), przyblizenie: 1 });
   vi.advanceTimersByTime(1000);
 
-  expect(wyslij.mock.calls).toEqual([[{ x: 0, y: -1, szerokosc: 1, wysokosc: 100, temu: 0 }], [widok(2, 100)]]);
+  expect(wyslij.mock.calls).toEqual([[{ x: 0, y: -1, szerokosc: 1, wysokosc: 100, przyblizenie: 1.5, temu: 0 }], [widok(2, 100)]]);
 });
 
 it("wybiera kartę z najświeższym działaniem, a nie z ostatnio przysłanym widokiem", () => {

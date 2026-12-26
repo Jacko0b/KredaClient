@@ -7,6 +7,7 @@ import type { Obrys, Punkt } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
 import { punktyKreski } from "../tablica/rodzaje/kreska";
+import type { Ogladany } from "../tablica/widok";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
 import { CudzeKursory, wysylanieKursora, type EkranKursorow } from "./kursory";
@@ -80,7 +81,7 @@ export interface Rozmowa {
   porzucRuch(elementy: ElementTablicy[]): void;
   /** Przybyła część mojego śladu lasera. */
   swiec(punkty: Punkt[]): void;
-  patrzNa(obszar: Obrys): void;
+    patrzNa(widziany: Ogladany): void;
   /** Osoba włącza podążanie, przełącza je na kogoś innego albo kończy (null), także tym, że sama rusza widok. */
   podazajZa(konto: number | null): void;
   /** Mój wskaźnik ruszył się i wskazuje to miejsce tablicy. */
@@ -337,10 +338,10 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
     swiec: wyslijSlad,
-    patrzNa(obszar) {
-      if (stan.podazaZa === null) mojWidok.poDzialaniu(obszar);
-      else mojWidok.poProwadzeniu(obszar);
-      if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;
+    patrzNa(widziany) {
+      if (stan.podazaZa === null) mojWidok.poDzialaniu(widziany);
+      else mojWidok.poProwadzeniu(widziany);
+      if (!kawalki.ogladaj(kawalkiZZapasem(widziany))) return;
       popros();
       sprawdzWczytywanie();
     },

@@ -1,5 +1,5 @@
 /**
- * Warstwa: jedno płótno wielkości kontenera, w rozdzielczości ekranu. Rysuje się tylko na prośbę, a od nowa najwyżej
+ * Warstwa: obraz wielkości kontenera, w rozdzielczości ekranu. Rysuje się tylko na prośbę, a od nowa najwyżej
  * raz na klatkę. Po przesunięciu widoku przesuwa gotowy obraz i rysuje tylko to, co się odsłoniło, a po zmianie
  * przybliżenia rysuje wszystko od nowa.
  */
@@ -37,8 +37,11 @@ export interface Warstwa {
 
 /** `narysuj` wypełnia obszar, gdy warstwa rysuje się od nowa. */
 export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Rysowanie): Warstwa {
-  const plotno = document.createElement("canvas");
-  const ctx = plotno.getContext("2d")!;
+  let plotno = document.createElement("canvas");
+  let ctx = plotno.getContext("2d")!;
+  // Przesunięty obraz powstaje tutaj, a potem płótna zamieniają się rolami. Rysowanie płótna na nim samym trwa około dwa
+  // razy dłużej, bo przeglądarka najpierw robi jego kopię.
+  let zapasowe = document.createElement("canvas");
   kontener.append(plotno);
   let klatka: number | null = null;
   let doOdswiezenia: Obrys | null = null; // na tablicy
@@ -68,6 +71,18 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
     ctx.restore();
   }
 
+  function przesunObraz(dx: number, dy: number) {
+    const poprzednie = plotno;
+    plotno = zapasowe;
+    zapasowe = poprzednie;
+    ctx = plotno.getContext("2d")!;
+    ctx.save();
+    ctx.globalCompositeOperation = "copy"; // zastępuje to, co zostało z dawnego widoku
+    ctx.drawImage(poprzednie, dx, dy);
+    ctx.restore();
+    poprzednie.replaceWith(plotno);
+  }
+
   function nadazZaWidokiem() {
     if (widok.przyblizenie !== narysowany.przyblizenie) {
       narysowany = { ...widok };
@@ -82,10 +97,7 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
       doOdswiezenia = WSZYSTKO; // z gotowego obrazu nic nie zostaje, a paski byłyby większe od płótna
       return;
     }
-    ctx.save();
-    ctx.globalCompositeOperation = "copy"; // zastępuje obraz, zamiast nakładać go na siebie
-    ctx.drawImage(plotno, dx, dy);
-    ctx.restore();
+    przesunObraz(dx, dy);
     if (dx !== 0) narysujOdNowa({ x0: dx > 0 ? 0 : width + dx, y0: 0, x1: dx > 0 ? dx : width, y1: height });
     if (dy !== 0) narysujOdNowa({ x0: 0, y0: dy > 0 ? 0 : height + dy, x1: width, y1: dy > 0 ? dy : height });
   }
@@ -115,8 +127,10 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
       rysujNaTablicy(rysowanie, calePlotno());
     },
     dopasuj() {
-      plotno.width = Math.round(kontener.clientWidth * devicePixelRatio);
-      plotno.height = Math.round(kontener.clientHeight * devicePixelRatio);
+      for (const kazde of [plotno, zapasowe]) {
+        kazde.width = Math.round(kontener.clientWidth * devicePixelRatio);
+        kazde.height = Math.round(kontener.clientHeight * devicePixelRatio);
+      }
       narysowany = { ...widok };
       narysujOdNowa(calePlotno()); // zmiana wymiarów czyści płótno, więc czekanie na klatkę dałoby mignięcie
     },

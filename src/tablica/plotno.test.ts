@@ -8,7 +8,7 @@ const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
 function atrapaPlotna() {
   const funkcje = [
-    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect",
+    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect", "drawImage", "resetTransform",
   ] as const;
   const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
@@ -160,6 +160,22 @@ it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, 
 
   expect(ctx.fill).toHaveBeenCalledTimes(2);
   expect(ctx.clearRect).not.toHaveBeenCalled();
+});
+
+it("przesunięty obraz trafia na drugie płótno, a ono na miejsce pierwszego", () => {
+  const { kontener } = przygotuj();
+  const plotna = () => [...kontener.querySelectorAll("canvas")];
+  for (const canvas of plotna()) canvas.width = canvas.height = 100;
+  const [tlo, gotowe, naZywo] = plotna();
+
+  kontener.dispatchEvent(new WheelEvent("wheel", { deltaX: 30 }));
+  vi.mocked(requestAnimationFrame).mock.calls.forEach(([klatka]) => klatka(0));
+
+  expect(ctx.drawImage.mock.calls.map(([zrodlo]) => zrodlo === tlo || zrodlo === gotowe)).toEqual([true, true]);
+  expect(plotna()).toHaveLength(3);
+  expect(plotna()).not.toContain(tlo);
+  expect(plotna()).not.toContain(gotowe);
+  expect(plotna()[2]).toBe(naZywo); // pusta warstwa zostaje w spokoju
 });
 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {

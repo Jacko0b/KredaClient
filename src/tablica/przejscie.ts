@@ -2,7 +2,21 @@
 import { odleglosc, punktPomiedzy, type Punkt } from "./geometria";
 import { dlugoscNaTablicy, miejsceNaTablicy, widokZMiejscem, type Widok } from "./widok";
 
-const CZAS = 300;
+/** Jak szybko i jak równo przejście prowadzi do celu. */
+export interface Tempo {
+  czas: number;
+  /** Część drogi (0–1) po podanej części czasu (0–1). */
+  czescDrogi: (czas: number) => number;
+}
+
+/** Jednorazowe przejście, które wyhamowuje przed celem. */
+export const SKOK: Tempo = { czas: 300, czescDrogi: (czas) => 1 - (1 - czas) ** 3 };
+/**
+ * Za widokiem, który ciągle się zmienia. Nowy przychodzi co 100 ms, zanim skończy się przejście do poprzedniego, więc bez
+ * hamowania prędkość jest stała, a z nim widok by szarpał.
+ */
+export const PODAZANIE: Tempo = { czas: 150, czescDrogi: (czas) => czas };
+
 /** Z dalszego miejsca droga zaczyna się dopiero tyle przekątnych ekranu od celu: widać kierunek, a kropki nie migoczą. */
 const NAJDALEJ = 1.5;
 
@@ -23,26 +37,33 @@ export function wyznaczDroge(od: Widok, cel: Widok, srodekEkranu: Punkt): (czesc
 /** `pokaz` dostaje widok w każdej klatce, a `poDojsciu` woła się raz, po ostatniej. Zatrzymane przejście go nie woła. */
 export function utworzPrzejscie(pokaz: (widok: Widok) => void, poDojsciu: () => void) {
   let klatka: number | null = null;
+  let cel: Widok | null = null;
 
   /** Widok zostaje tam, gdzie był w ostatniej klatce. Zwraca false, gdy nic nie trwało. */
   function zatrzymaj(): boolean {
     if (klatka === null) return false;
     cancelAnimationFrame(klatka);
     klatka = null;
+    cel = null;
     return true;
   }
 
   return {
     zatrzymaj,
-    zacznij(droga: (czesc: number) => Widok) {
+    /** Dokąd prowadzi trwające przejście. */
+    cel: () => cel,
+    zacznij(droga: (czesc: number) => Widok, tempo: Tempo) {
       zatrzymaj();
-      const czas = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : CZAS;
+      cel = droga(1);
+      const czas = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : tempo.czas;
       const start = performance.now();
       const krok = () => {
         const postep = czas === 0 ? 1 : Math.min(1, (performance.now() - start) / czas);
         klatka = postep < 1 ? requestAnimationFrame(krok) : null;
-        pokaz(droga(1 - (1 - postep) ** 3));
-        if (postep === 1) poDojsciu();
+        pokaz(droga(tempo.czescDrogi(postep)));
+        if (postep < 1) return;
+        cel = null;
+        poDojsciu();
       };
       krok();
     },

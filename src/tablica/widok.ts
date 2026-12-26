@@ -14,6 +14,10 @@ export interface Widok {
   przyblizenie: number;
 }
 
+export function tenSamWidok(a: Widok, b: Widok): boolean {
+  return a.x === b.x && a.y === b.y && a.przyblizenie === b.przyblizenie;
+}
+
 /** Zamienia długość w pikselach CSS na długość na tablicy. */
 export function dlugoscNaTablicy({ przyblizenie }: Pick<Widok, "przyblizenie">, piksele: number): number {
   return (piksele * CZESCI_JEDNOSTKI) / przyblizenie;

@@ -4,7 +4,7 @@
  */
 import { otoczenie, suma, type Obrys, type Punkt } from "./geometria";
 import { NAJWIECEJ_PUNKTOW_KARTY } from "./limity";
-import { utworzMalowanieSladow, ZASIEG_SLADU } from "./malowanieSladow";
+import { namalujSlady, ZASIEG_SLADU } from "./malowanieSladow";
 
 /** Tyle milisekund żyje punkt śladu, a przez ostatnie GASNIE z nich się zwęża. */
 const ZYJE = 2000;
@@ -36,7 +36,6 @@ export function ciagnieSieDalej(linia: Punkt[], czesc: Punkt[]): boolean {
  */
 export function utworzSlady(odswiez: (obszar: Obrys) => void, dlugoscNaTablicy: (piksele: number) => number) {
   const slady = new Map<number, Slad[]>();
-  const pomaluj = utworzMalowanieSladow();
   let klatka: number | null = null;
 
   function odswiezSlady(doOdswiezenia: Slad[]) {
@@ -99,7 +98,7 @@ export function utworzSlady(odswiez: (obszar: Obrys) => void, dlugoscNaTablicy: 
           return { x, y, promien: zycie / 2 };
         }),
       }));
-      pomaluj(ctx, linie, dlugoscNaTablicy(1));
+      namalujSlady(ctx, linie, dlugoscNaTablicy(1));
     },
     usun() {
       if (klatka !== null) cancelAnimationFrame(klatka);

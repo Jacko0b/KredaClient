@@ -22,16 +22,16 @@ it("gasi ślad po 2 sekundach i przestaje zamawiać klatki", () => {
   vi.advanceTimersByTime(200);
   expect(s.swieca()).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
-  expect(odswiez.mock.lastCall![0]).toEqual({ x0: -10, y0: -10, x1: 110, y1: 10 });
+  expect(odswiez.mock.lastCall![0]).toEqual({ x0: -4, y0: -4, x1: 104, y1: 4 });
 });
 
 it("część, która zaczyna się na końcu poprzedniej, przedłuża linię, a inna zaczyna nową", () => {
   const { slady: s, odswiez } = slady();
   s.dodaj(1, [punkt(0), punkt(100)], "red");
   s.dodaj(1, [punkt(100), punkt(200)], "red");
-  expect(odswiez.mock.lastCall![0]).toMatchObject({ x0: -10, x1: 210 });
+  expect(odswiez.mock.lastCall![0]).toMatchObject({ x0: -4, x1: 204 });
   s.dodaj(1, [punkt(500), punkt(600)], "red");
-  expect(odswiez.mock.lastCall![0]).toMatchObject({ x0: 490, x1: 610 });
+  expect(odswiez.mock.lastCall![0]).toMatchObject({ x0: 496, x1: 604 });
 });
 
 it("naciśnięcie w miejscu, gdzie skończył się poprzedni ślad, świeci od nowa pełny czas, a ruch dołącza do niego", () => {
@@ -41,9 +41,9 @@ it("naciśnięcie w miejscu, gdzie skończył się poprzedni ślad, świeci od n
   vi.advanceTimersByTime(1500);
 
   s.dodaj(1, [punkt(100)], "red");
-  expect(odswiez.mock.lastCall![0], "sama kropka, bez dawnej linii").toMatchObject({ x0: 90, x1: 110 });
+  expect(odswiez.mock.lastCall![0], "sama kropka, bez dawnej linii").toMatchObject({ x0: 96, x1: 104 });
   s.dodaj(1, [punkt(100), punkt(200)], "red");
-  expect(odswiez.mock.lastCall![0], "linia od kropki").toMatchObject({ x0: 90, x1: 210 });
+  expect(odswiez.mock.lastCall![0], "linia od kropki").toMatchObject({ x0: 96, x1: 204 });
 
   vi.advanceTimersByTime(1900);
   expect(s.swieca()).toBe(true);

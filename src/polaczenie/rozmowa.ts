@@ -29,13 +29,15 @@ export interface StanRozmowy {
   etap: EtapLacza;
   /** Obecni bez powtórzeń, ja pierwszy. Bez połączenia nie wiadomo, kto jest, więc lista jest pusta. */
   osoby: Osoba[];
+  /** Konto osoby, za której widokiem idzie mój. Zawsze ktoś z `osoby` o znanym widoku. */
+  podazaZa: number | null;
   /** Serwer nie przyjął mojej ostatniej zmiany. */
   odrzucono: boolean;
   /** Na widoczny fragment tablicy czekamy już tak długo, że trzeba o tym powiedzieć. */
   wczytuje: boolean;
 }
 
-export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], odrzucono: false, wczytuje: false };
+export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], podazaZa: null, odrzucono: false, wczytuje: false };
 
 export interface KoniecRozmowy {
   /** O braku sesji mówi ekran logowania, który zastępuje tablicę. */
@@ -51,6 +53,8 @@ export interface SluchaczeRozmowy {
   /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
   poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  /** Mój widok ma iść do tego obszaru, bo za kimś podążam. Null: ma zostać w miejscu. Ten sam obszar może przyjść wiele razy. */
+  poCeluPodazania(obszar: Obrys | null): void;
   /** Moja lista się nie zapisze, a jej zmiany zniknęły już z `Elementy`. */
   poOdrzuceniu(idListy: string): void;
 }
@@ -63,6 +67,8 @@ export interface Rozmowa {
   /** Zrezygnowałem z tego, co rysowałem, więc inni mają to usunąć. */
   porzucRuch(elementy: ElementTablicy[]): void;
   patrzNa(obszar: Obrys): void;
+  /** Osoba włącza podążanie, przełącza je na kogoś innego albo kończy (null), także tym, że sama rusza widok. */
+  podazajZa(konto: number | null): void;
   /** Na co patrzy osoba w karcie, w której ostatnio coś zrobiła. */
   widokOsoby(konto: number): Obrys | undefined;
   polaczPonownie(): void;
@@ -90,7 +96,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   const nadawca = { nick, maNiewyslane: () => !kolejka.pusta() };
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
   const wyslijRuch = wysylanieKreski((czesc) => wyslij({ typ: "punkty", ...czesc }));
-  const mojWidok = wysylanieWidoku((widok) => wyslij({ typ: "widok", ...widok }));
+  const mojWidok = wysylanieWidoku((widok) => wyslij({ typ: "widok", ...widok, za: stan.podazaZa ?? undefined }));
   const popros = najwyzejCo(ODSTEP_KAWALKOW, () => {
     if (jestPolaczenie()) wyslij(kawalki.popros());
   });
@@ -119,6 +125,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     } else {
       widokiInnych.zastap([]);
       zmienStan({ etap, osoby: [] });
+      nadazajZaOsoba();
       ruchInnych.zostawTylko([]);
       zamknijGdySkonczone();
     }
@@ -154,6 +161,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "osoby":
         widokiInnych.zastap(wiadomosc.osoby);
         zmienStan({ osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)) });
+        nadazajZaOsoba();
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
         break;
       case "nazwa":
@@ -186,12 +194,32 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "widok":
         widokiInnych.zmien(wiadomosc.karta, wiadomosc);
         zmienStan({ osoby: zeZnanymiWidokami(stan.osoby) });
+        nadazajZaOsoba();
         break;
     }
   }
 
   function zeZnanymiWidokami(osoby: Omit<Osoba, "znanyWidok">[]): Osoba[] {
     return osoby.map((osoba) => ({ ...osoba, znanyWidok: widokiInnych.obszarOsoby(osoba.konto) !== undefined }));
+  }
+
+  /** Po każdej zmianie cudzych widoków podaje ekranowi, dokąd iść, albo kończy podążanie, gdy nie ma już za kim. */
+  function nadazajZaOsoba() {
+    const { podazaZa, osoby } = stan;
+    if (podazaZa === null) return;
+    if (osoby.some(({ konto, znanyWidok }) => konto === podazaZa && znanyWidok)) {
+      const [ja] = osoby;
+      sluchacze?.poCeluPodazania(widokiInnych.obszarZrodla(podazaZa, ja.konto) ?? null);
+    } else {
+      zmienPodazanie(null);
+      mojWidok.wyslijObecny(); // nie jest to działanie osoby
+    }
+  }
+
+  /** Najpierw zatrzymuje widok, póki wiadomo, że to jeszcze podążanie go zmieniło, a nie osoba. */
+  function zmienPodazanie(podazaZa: number | null) {
+    sluchacze?.poCeluPodazania(null);
+    zmienStan({ podazaZa });
   }
 
   function potwierdz(id: string, kolejnosc?: Record<string, number>) {
@@ -265,10 +293,17 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
     patrzNa(obszar) {
-      mojWidok.poDzialaniu(obszar);
+      if (stan.podazaZa === null) mojWidok.poDzialaniu(obszar);
+      else mojWidok.poProwadzeniu(obszar);
       if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;
       popros();
       sprawdzWczytywanie();
+    },
+    podazajZa(konto) {
+      if (konto === stan.podazaZa) return;
+      zmienPodazanie(konto);
+      mojWidok.poDzialaniu();
+      nadazajZaOsoba();
     },
     widokOsoby: (konto) => widokiInnych.obszarOsoby(konto),
     polaczPonownie: () => lacze.polaczPonownie(),

@@ -87,11 +87,13 @@ export function zacznij() {
   const stany: StanRozmowy[] = [];
   const poKoncu = vi.fn();
   const poOdrzuceniu = vi.fn();
+  const poCeluPodazania = vi.fn();
   rozmowa = utworzRozmowe("abc", "kuba", elementy, {
     poStanie: (stan) => stany.push(stan),
     poNazwie: () => {},
     poKoncu,
     poRuchuInnych: () => {},
+    poCeluPodazania,
     poOdrzuceniu,
   });
   rozmowa.patrzNa(EKRAN);
@@ -100,6 +102,7 @@ export function zacznij() {
     stan: () => stany.at(-1),
     poKoncu,
     poOdrzuceniu,
+    poCeluPodazania,
     widoczne: () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id),
     dodaj: (id: string) => wykonaj({ operacja: "dodaj", element: kreska(id) }),
     usun: (id: string) => wykonaj({ operacja: "usun", id }),

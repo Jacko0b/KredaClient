@@ -1,6 +1,6 @@
 /** Testy przejścia: droga z bliska i z daleka, dojście dokładnie do celu, zatrzymanie i ograniczony ruch. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { utworzPrzejscie, wyznaczDroge } from "./przejscie";
+import { PODAZANIE, SKOK, utworzPrzejscie, wyznaczDroge } from "./przejscie";
 import { miejsceNaTablicy, type Widok } from "./widok";
 
 const SRODEK = { x: 300, y: 400 }; // okno 600×800, przekątna 1000 px
@@ -41,7 +41,7 @@ function zacznij() {
   const poDojsciu = vi.fn();
   const przejscie = utworzPrzejscie(pokaz, poDojsciu);
   const cel = widok(2000);
-  przejscie.zacznij(wyznaczDroge(widok(0), cel, SRODEK));
+  przejscie.zacznij(wyznaczDroge(widok(0), cel, SRODEK), SKOK);
   return { przejscie, pokaz, poDojsciu, cel, gdzie: () => pokaz.mock.lastCall![0].x };
 }
 
@@ -70,12 +70,23 @@ it("zatrzymane zostaje w bieżącym miejscu, a nowe zastępuje poprzednie", () =
   expect(gdzie()).toBe(tutaj);
   expect(poDojsciu).not.toHaveBeenCalled();
 
-  przejscie.zacznij(wyznaczDroge(widok(tutaj), widok(5000), SRODEK));
+  przejscie.zacznij(wyznaczDroge(widok(tutaj), widok(5000), SRODEK), SKOK);
   vi.advanceTimersByTime(100);
-  przejscie.zacznij(wyznaczDroge(widok(gdzie()), widok(0), SRODEK));
+  przejscie.zacznij(wyznaczDroge(widok(gdzie()), widok(0), SRODEK), SKOK);
   vi.advanceTimersByTime(1000);
   expect(pokaz).toHaveBeenLastCalledWith(widok(0));
   expect(poDojsciu).toHaveBeenCalledTimes(1);
+});
+
+it("podążanie nie hamuje: w połowie czasu jest w połowie drogi", () => {
+  const pokaz = vi.fn();
+  utworzPrzejscie(pokaz, vi.fn()).zacznij(wyznaczDroge(widok(0), widok(3000), SRODEK), PODAZANIE);
+
+  for (const czas of [48, 48, 48]) {
+    const przed = pokaz.mock.lastCall![0].x;
+    vi.advanceTimersByTime(czas);
+    expect(pokaz.mock.lastCall![0].x - przed).toBeCloseTo((3000 * czas) / 150);
+  }
 });
 
 it("przy ograniczonym ruchu jest w celu od razu", () => {

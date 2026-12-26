@@ -7,7 +7,7 @@ import type { Dzialanie } from "./historia";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
-import { utworzPrzejscie, wyznaczDroge } from "./przejscie";
+import { PODAZANIE, SKOK, utworzPrzejscie, wyznaczDroge, type Tempo } from "./przejscie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Styl } from "./rodzaje/kreska";
 import { pilnujRozmiaru } from "./rozmiar";
@@ -19,6 +19,7 @@ import {
   obszarNaTablicy,
   procent,
   przybliz,
+  tenSamWidok,
   widokNaObszar,
   type Widok,
 } from "./widok";
@@ -36,6 +37,11 @@ export interface Plotno {
    * leży na środku. Zapamiętuje widok, z którego wyrusza, chyba że jeden już pamięta. W trakcie ruchu wskaźnikiem nic nie robi.
    */
   pokazObszar(obszar: Obrys): void;
+  /**
+   * Prowadzi widok do obszaru tak jak `pokazObszar` i trzyma go tam, także po zmianie rozmiaru okna. Kolejny obszar zastępuje
+   * poprzedni. W trakcie ruchu wskaźnikiem widok stoi, a po nim dogania ostatni obszar. Null zatrzymuje widok i kończy prowadzenie.
+   */
+  prowadz(obszar: Obrys | null): void;
   /**
    * Płynnie wraca do zapamiętanego widoku i go zapomina. Zwraca false, gdy nie ma dokąd wrócić albo trwa ruch
    * wskaźnikiem.
@@ -57,7 +63,9 @@ export interface Sluchacze {
   poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. Przejście podaje go na starcie, od razu ten docelowy, i na końcu. */
   poWidoku?(obszar: Obrys): void;
-  /** Nowe przybliżenie w procentach. Na początku jest 100. */
+  /** Osoba sama rusza widok: przesuwa, przybliża, skacze albo wraca. Przychodzi przed `poWidoku` z nowym obszarem. */
+  poRuszeniuWidoku?(): void;
+  /** Nowe przybliżenie w procentach. Na początku jest 100. Prowadzony widok podaje od razu docelowe. */
   poProcencie?(procent: number): void;
   /** Czy jest widok, do którego można wrócić. Na początku nie ma. */
   poMoznaWrocic?(mozna: boolean): void;
@@ -73,6 +81,8 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   let narzedzie: Narzedzie | null = null;
   /** Widok sprzed pierwszego skoku, od którego jeszcze nie wrócono. */
   let przedSkokiem: Widok | null = null;
+  /** Obszar, do którego widok jest prowadzony. */
+  let prowadzonyDo: Obrys | null = null;
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
@@ -86,6 +96,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   const przestanPilnowac = pilnujRozmiaru(kontener, () => {
     warstwy.forEach((warstwa) => warstwa.dopasuj());
     oglosWidok();
+    dogon(PODAZANIE);
   });
   const wskaznik = sluchajWskaznika(kontener, widok, {
     wybraneNarzedzie: () => narzedzie,
@@ -96,21 +107,43 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       ukryj([]);
     },
     zatrzymajPrzejscie,
+    poGescie: () => dogon(SKOK),
     przesunWidok,
     przyblizDo,
   });
   const przejscie = utworzPrzejscie((posredni) => {
     Object.assign(widok, posredni);
     nadazWarstwami();
-  }, oglosWidok);
+  }, () => oglosWidok());
 
   function zatrzymajPrzejscie() {
     if (przejscie.zatrzymaj()) oglosWidok();
   }
 
-  function przejdzDo(cel: Widok) {
+  function przejdzDo(cel: Widok, tempo: Tempo) {
+    if (!przedSkokiem) zapamietaj({ ...widok });
+    przejscie.zacznij(wyznaczDroge({ ...widok }, cel, srodekEkranu()), tempo);
+  }
+
+  /** Widok, który pokazuje cały obszar na tym ekranie. */
+  function widokObszaru(obszar: Obrys): Widok {
+    return widokNaObszar(obszar, kontener.clientWidth, kontener.clientHeight);
+  }
+
+  /** Prowadzi widok do obszaru, za którym ma iść, chyba że już tam jest albo właśnie tam zmierza. */
+  function dogon(tempo: Tempo) {
+    if (!prowadzonyDo || wskaznik.trwaRuch()) return;
+    const cel = widokObszaru(prowadzonyDo);
+    if (tenSamWidok(cel, przejscie.cel() ?? widok)) return;
+    oglosWidok(cel); // z procentem, bo zanim to przejście się skończy, zwykle zaczyna się następne
+    przejdzDo(cel, tempo);
+  }
+
+  /** Przejście, które wybrała osoba. */
+  function skocz(cel: Widok) {
+    sluchacze.poRuszeniuWidoku?.();
     sluchacze.poWidoku?.(widocznyObszar(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
-    przejscie.zacznij(wyznaczDroge({ ...widok }, cel, srodekEkranu()));
+    przejdzDo(cel, SKOK);
   }
 
   function zapamietaj(miejsce: Widok | null) {
@@ -119,13 +152,14 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   }
 
   function przesunWidok(dx: number, dy: number) {
+    if (dx === 0 && dy === 0) return; // naciśnięta łapka jeszcze nie ruszyła tablicy
     widok.x += dx;
     widok.y += dy;
-    nadazZaWidokiem();
+    poRuchuOsoby();
   }
 
   function przyblizDo(przyblizenie: number, naEkranie: Punkt) {
-    if (przybliz(widok, przyblizenie, naEkranie)) nadazZaWidokiem();
+    if (przybliz(widok, przyblizenie, naEkranie)) poRuchuOsoby();
   }
 
   function srodekEkranu(): Punkt {
@@ -137,15 +171,17 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     return obszarNaTablicy(wWidoku, 1, ekran); // w pikselach CSS, więc bez gęstości ekranu
   }
 
-  function oglosWidok() {
-    sluchacze.poWidoku?.(widocznyObszar(widok));
-    if (procent(widok) === ogloszonyProcent) return;
-    ogloszonyProcent = procent(widok);
+  function oglosWidok(ogloszony = widok) {
+    sluchacze.poWidoku?.(widocznyObszar(ogloszony));
+    if (procent(ogloszony) === ogloszonyProcent) return;
+    ogloszonyProcent = procent(ogloszony);
     sluchacze.poProcencie?.(ogloszonyProcent);
   }
 
-  function nadazZaWidokiem() {
+  /** Po tym, jak osoba przesunęła albo przybliżyła widok. */
+  function poRuchuOsoby() {
     nadazWarstwami();
+    sluchacze.poRuszeniuWidoku?.();
     oglosWidok();
   }
 
@@ -205,19 +241,24 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       warstwaNaZywo.odswiez(zmieniony);
     },
     przyblizKrokiem(kierunek) {
-      if (wskaznik.trwaRuch()) return;
-      zatrzymajPrzejscie();
       const prog = nastepnyProg(procent(widok), kierunek);
-      if (prog !== undefined) przyblizDo(prog / 100, srodekEkranu());
+      if (wskaznik.trwaRuch() || prog === undefined) return;
+      zatrzymajPrzejscie();
+      przyblizDo(prog / 100, srodekEkranu());
     },
     pokazObszar(obszar) {
       if (wskaznik.trwaRuch()) return;
-      if (!przedSkokiem) zapamietaj({ ...widok });
-      przejdzDo(widokNaObszar(obszar, kontener.clientWidth, kontener.clientHeight));
+      skocz(widokObszaru(obszar));
+    },
+    prowadz(obszar) {
+      const tempo = prowadzonyDo ? PODAZANIE : SKOK;
+      prowadzonyDo = obszar;
+      if (obszar) dogon(tempo);
+      else zatrzymajPrzejscie();
     },
     wroc() {
       if (wskaznik.trwaRuch() || !przedSkokiem) return false;
-      przejdzDo(przedSkokiem);
+      skocz(przedSkokiem);
       zapamietaj(null);
       return true;
     },

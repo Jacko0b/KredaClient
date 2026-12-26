@@ -40,3 +40,35 @@ it("wybiera kartę z najświeższym działaniem, a nie z ostatnio przysłanym wi
   widoki.zastap([{ karta: 3, ...ola, widok: widok(40, 60_000) }]);
   expect(widoki.obszarOsoby(1)).toEqual(obszar(40));
 });
+
+it.each<[string, Record<number, { za?: number } | null>, number | undefined]>([
+  ["za nikim nie podąża", { 2: {} }, 2],
+  ["idzie za kimś, kto idzie za jeszcze kimś", { 2: { za: 3 }, 3: { za: 4 }, 4: {} }, 4],
+  ["idzie za mną", { 2: { za: 1 } }, undefined],
+  ["idzie za kimś, kto idzie za mną", { 2: { za: 3 }, 3: { za: 1 } }, undefined],
+  ["jest w kółku beze mnie", { 2: { za: 3 }, 3: { za: 4 }, 4: { za: 3 } }, undefined],
+  ["idzie za kimś, kogo nie ma", { 2: { za: 9 } }, 2],
+  ["idzie za kimś, kto nie podał widoku", { 2: { za: 3 }, 3: null }, 2],
+])("źródło podążania za osobą, która %s", (_, osoby, zrodlo) => {
+  const widoki = new WidokiInnych();
+  widoki.zastap(
+    Object.entries(osoby).map(([konto, za]) => ({
+      karta: 10 * Number(konto), konto: Number(konto), nick: konto, kolor: 0, widok: za ? { ...widok(Number(konto)), ...za } : undefined,
+    })),
+  );
+  expect(widoki.obszarZrodla(2, 1)).toEqual(zrodlo && obszar(zrodlo));
+});
+
+it("o tym, za kim idzie osoba, decyduje karta, w której ostatnio coś zrobiła", () => {
+  const widoki = new WidokiInnych();
+  const ola = { konto: 2, nick: "ola", kolor: 0 };
+  widoki.zastap([
+    { karta: 1, ...ola, widok: { ...widok(10, 5000), za: 3 } },
+    { karta: 2, ...ola, widok: widok(20, 3000) },
+    { karta: 3, konto: 3, nick: "ewa", kolor: 1, widok: widok(30) },
+  ]);
+  expect(widoki.obszarZrodla(2, 1)).toEqual(obszar(20));
+
+  widoki.zmien(1, { ...widok(10), za: 3 });
+  expect(widoki.obszarZrodla(2, 1)).toEqual(obszar(30));
+});

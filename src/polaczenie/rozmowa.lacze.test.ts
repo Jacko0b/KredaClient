@@ -22,7 +22,7 @@ it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda os
   gniazdo().wpusc();
 
   const osoby = [{ konto: 2, nick: "kuba", kolor: 1 }, { konto: 1, nick: "ola", kolor: 0 }].map((o) => ({ ...o, znanyWidok: false }));
-  expect(stan()).toEqual({ etap: "polaczono", osoby, odrzucono: false, wczytuje: false });
+  expect(stan()).toEqual({ etap: "polaczono", osoby, podazaZa: null, odrzucono: false, wczytuje: false });
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
   await minelo(100);
   expect(gniazdo().wyslane.slice(1)).toEqual([{ typ: "widok", x: 0, y: 0, szerokosc: 100, wysokosc: 100, temu: 100 }]);

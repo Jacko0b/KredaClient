@@ -12,6 +12,7 @@ const OSOBY = [
 const POLACZONO: StanRozmowy = { ...STAN_POCZATKOWY, etap: "polaczono", osoby: OSOBY };
 const fetchMock = vi.fn();
 const przejdzDoOsoby = vi.fn();
+const podazajZa = vi.fn();
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
@@ -30,6 +31,7 @@ function panel(stan: StanRozmowy, polaczPonownie = vi.fn()) {
       wlasciciel
       stan={stan}
       przejdzDoOsoby={przejdzDoOsoby}
+      podazajZa={podazajZa}
       polaczPonownie={polaczPonownie}
     />
   );
@@ -45,6 +47,50 @@ it("przyciskiem jest tylko inna osoba, i dopiero gdy wiadomo, na co patrzy", asy
   await userEvent.click(przejscia()[0]);
 
   expect(przejdzDoOsoby).toHaveBeenCalledExactlyOnceWith(2);
+});
+
+it("oko włącza podążanie, a przy osobie, za którą idę, je kończy", async () => {
+  const oczy = () => screen.queryAllByRole("button", { name: /^Podążaj za/ });
+  const osoby = [...OSOBY, { konto: 3, nick: "ewa", kolor: 2, znanyWidok: true }].map((osoba) => ({ ...osoba, znanyWidok: true }));
+  const { rerender } = render(panel({ ...POLACZONO, osoby: OSOBY }));
+  expect(oczy(), "ani przy mnie, ani przy osobie o nieznanym widoku").toEqual([]);
+
+  rerender(panel({ ...POLACZONO, osoby, podazaZa: 2 }));
+  expect(oczy().map((oko) => [oko.title, oko.getAttribute("aria-pressed")])).toEqual([
+    ["Podążaj za: kuba", "true"],
+    ["Podążaj za: ewa", "false"],
+  ]);
+  await userEvent.click(oczy()[1]);
+  await userEvent.click(oczy()[0]);
+
+  expect(podazajZa.mock.calls).toEqual([[3], [null]]);
+});
+
+it("przy zwiniętej liście podążanie kończy karta, a fokus przechodzi na nagłówek", async () => {
+  const osoby = OSOBY.map((osoba) => ({ ...osoba, znanyWidok: true }));
+  render(panel({ ...POLACZONO, osoby, podazaZa: 2 }));
+  const zakoncz = () => screen.queryByRole("button", { name: "Zakończ podążanie" });
+  const naglowek = screen.getByRole("button", { name: "Osoby: 2" });
+  expect(zakoncz()).toBeNull();
+
+  await userEvent.click(naglowek);
+  await userEvent.click(zakoncz()!);
+
+  expect(podazajZa).toHaveBeenCalledExactlyOnceWith(null);
+  expect(document.activeElement).toBe(naglowek);
+});
+
+it("czytnik ekranu słyszy o początku i końcu podążania, ale nie o końcu, gdy go nie było", () => {
+  const osoby = OSOBY.map((osoba) => ({ ...osoba, znanyWidok: true }));
+  const { container, rerender } = render(panel(POLACZONO));
+  const ogloszenie = [...container.querySelectorAll('p[aria-live="polite"]')].at(-1)!;
+  expect(ogloszenie.textContent).toBe("");
+
+  rerender(panel({ ...POLACZONO, osoby, podazaZa: 2 }));
+  expect(ogloszenie.textContent).toBe("Podążasz za: kuba");
+  rerender(panel({ ...STAN_POCZATKOWY, etap: "ponawianie" }));
+
+  expect(ogloszenie.textContent).toBe("Podążanie zakończone");
 });
 
 it.each([

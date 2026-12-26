@@ -38,8 +38,20 @@ it("wiersz prowadzi na tablicę i mówi, kiedy powstała i kim na niej jestem", 
   const wiersz = await screen.findByRole("link", { name: /Plan/ });
 
   expect(wiersz.getAttribute("href")).toBe("/tablica/abc");
-  expect(wiersz.textContent).toContain("23 grudnia 2026, 14:05");
+  expect(wiersz.textContent).toContain("Utworzona 23 grudnia 2026, 14:05");
   expect(wiersz.textContent).toContain("Członek");
+});
+
+it("wiersz używanej tablicy mówi, kiedy jej używałem, zamiast kiedy powstała", async () => {
+  const wpis = { id: "abc", nazwa: "Plan", rola: "czlonek", utworzono: "2026-12-23T14:05:00" };
+  fetchMock.mockResolvedValue(lista({ ...wpis, uzyto: "2026-12-26T21:11:00" }));
+  pokaz();
+
+  const wiersz = await screen.findByRole("link", { name: /Plan/ });
+
+  expect(wiersz.textContent).toContain("Używana 26 grudnia 2026, 21:11");
+  expect(wiersz.textContent).not.toContain("Utworzona");
+  expect(wiersz.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-26T21:11:00");
 });
 
 it("po nieudanym pobraniu można spróbować ponownie", async () => {

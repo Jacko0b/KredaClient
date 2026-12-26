@@ -4,7 +4,7 @@
  */
 import type { Elementy, Polozony } from "../tablica/elementy";
 import { nachodza, type Obrys } from "../tablica/geometria";
-import { obrysKawalka, type NumerKawalka } from "../tablica/kawalki";
+import { obrysKawalka, type KawalekWidoku, type NumerKawalka } from "../tablica/kawalki";
 import type { DoSerwera, PorcjaKawalka } from "./protokol";
 
 /** Tyle kawałków trzyma najwyżej przeglądarka i tyle mieści się w jednej prośbie. */
@@ -16,6 +16,8 @@ interface Kawalek extends NumerKawalka {
   wersja: number;
   /** Jest w ostatniej prośbie, więc serwer mówi nam o jego zmianach. */
   ogladany: boolean;
+  /** Treść przyszła w całości choć raz. Sama wersja tego nie mówi, bo nietknięta tablica ma wersję 0. */
+  wczytany: boolean;
   /** Ostatnia porcja jeszcze nie przyszła. */
   wczytuje: boolean;
   /** Prosiliśmy o całość, więc porcje sprzed tej z `odNowa` są spóźnioną odpowiedzią na poprzednią prośbę. */
@@ -30,14 +32,14 @@ export class Kawalki {
   private readonly elementy: Elementy;
   /** Od najdawniej oglądanego. */
   private znane = new Map<string, Kawalek>();
-  private prosba: NumerKawalka[] = [];
+  private prosba: KawalekWidoku[] = [];
 
   constructor(elementy: Elementy) {
     this.elementy = elementy;
   }
 
   /** Zapamiętuje, na co karta teraz patrzy, od najważniejszych. Zwraca false, gdy to te same kawałki co poprzednio. */
-  ogladaj(numery: NumerKawalka[]): boolean {
+  ogladaj(numery: KawalekWidoku[]): boolean {
     const nowa = numery.slice(0, NAJWIECEJ);
     const poprzednie = new Set(this.prosba.map(klucz));
     if (nowa.length === poprzednie.size && nowa.every((numer) => poprzednie.has(klucz(numer)))) return false;
@@ -50,10 +52,12 @@ export class Kawalki {
     for (const kawalek of this.znane.values()) kawalek.ogladany = false;
     const kawalki = this.prosba.map((numer) => {
       const { x, y } = numer;
-      const wersja = this.znane.get(klucz(numer))?.wersja ?? 0;
+      const poprzedni = this.znane.get(klucz(numer));
+      const wersja = poprzedni?.wersja ?? 0;
       this.znane.delete(klucz(numer)); // wstawiony od nowa trafia na koniec, czyli do ostatnio oglądanych
       this.znane.set(klucz(numer), {
         x, y, wersja, obrys: obrysKawalka(numer), ogladany: true, wczytuje: true, czekaNaCalosc: wersja === 0,
+        wczytany: poprzedni?.wczytany ?? false,
         sprzedCalosci: new Set(),
       });
       return { x, y, wersja };
@@ -83,6 +87,7 @@ export class Kawalki {
       kawalek.sprzedCalosci.clear();
       kawalek.wersja = porcja.wersja;
       kawalek.wczytuje = false;
+      kawalek.wczytany = true;
     }
   }
 
@@ -96,6 +101,11 @@ export class Kawalki {
   /** Czy przyszło wszystko, o co prosiliśmy. */
   wczytane(): boolean {
     return ![...this.znane.values()].some(({ ogladany, wczytuje }) => ogladany && wczytuje);
+  }
+
+  /** Czy na ekranie jest miejsce, o którym jeszcze nie wiemy, co na nim leży. Rząd zapasu się nie liczy. */
+  brakujeWidocznych(): boolean {
+    return this.prosba.some((numer) => numer.widoczny && !this.znane.get(klucz(numer))?.wczytany);
   }
 
   /** Zapomina kawałki ponad limit, od najdawniej oglądanych, i te, których nie zdążyliśmy wczytać, a już ich nie widać. */

@@ -99,6 +99,11 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
     return () => ekran.removeEventListener("wheel", zatrzymajPowiekszanie);
   }, []);
 
+  const przejdzDoOsoby = (konto: number) => {
+    const obszar = rozmowaRef.current?.widokOsoby(konto);
+    if (obszar) plotnoRef.current?.pokazObszar(obszar);
+  };
+
   return {
     ekranRef,
     kontenerRef,
@@ -109,6 +114,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
     cofnij,
     ponow,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
+    przejdzDoOsoby,
     polaczPonownie: () => rozmowaRef.current?.polaczPonownie(),
   };
 }

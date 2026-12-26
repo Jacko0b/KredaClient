@@ -58,7 +58,13 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
         </Header>
         {wlasciciel && <Zapros tablica={id} className="przycisk glowny zapros">Zaproś</Zapros>}
       </div>
-      <PanelOsob tablica={id} wlasciciel={wlasciciel} stan={tablica.stan} polaczPonownie={tablica.polaczPonownie} />
+      <PanelOsob
+        tablica={id}
+        wlasciciel={wlasciciel}
+        stan={tablica.stan}
+        przejdzDoOsoby={tablica.przejdzDoOsoby}
+        polaczPonownie={tablica.polaczPonownie}
+      />
       {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,
           bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
       <div

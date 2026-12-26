@@ -14,16 +14,18 @@ import {
 
 przygotujRozmowe();
 
-it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda osoba raz", () => {
+it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda osoba raz", async () => {
   const { stan } = zacznij();
   expect(gniazdo().adres).toBe(`${location.origin.replace("http", "ws")}/api/tablice/abc/ws`);
   expect(stan()).toBeUndefined();
 
   gniazdo().wpusc();
 
-  const osoby = [{ konto: 2, nick: "kuba", kolor: 1 }, { konto: 1, nick: "ola", kolor: 0 }];
+  const osoby = [{ konto: 2, nick: "kuba", kolor: 1 }, { konto: 1, nick: "ola", kolor: 0 }].map((o) => ({ ...o, znanyWidok: false }));
   expect(stan()).toEqual({ etap: "polaczono", osoby, odrzucono: false, wczytuje: false });
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
+  await minelo(100);
+  expect(gniazdo().wyslane.slice(1)).toEqual([{ typ: "widok", x: 0, y: 0, szerokosc: 100, wysokosc: 100, temu: 100 }]);
 });
 
 it("o wczytywaniu mówi po 400 ms, raz przy pojawieniu i raz przy zniknięciu, a zmiana widoku nie zaczyna odliczania od nowa", async () => {

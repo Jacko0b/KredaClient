@@ -12,12 +12,19 @@ import { CudzeKursory, wysylanieKursora, type EkranKursorow } from "./kursory";
 import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
 import { dodajNadawce, usunNadawce, zglosUtrate } from "./niewyslane";
 import { najwyzejCo } from "./odstep";
-import type { DoSerwera, Obecny, OdSerwera, Osoba } from "./protokol";
+import type { DoSerwera, Obecny, OdSerwera } from "./protokol";
 import { RuchInnych, wysylanieKreski } from "./ruch";
 import { poZalogowaniu } from "./sesja";
+import { WidokiInnych, wysylanieWidoku } from "./widoki";
 
 const ODSTEP_KAWALKOW = 100; // przy szybkim przesuwaniu widoczne kawałki zmieniają się co klatkę
 const OPOZNIENIE_WCZYTYWANIA = 400; // przy szybkim łączu dopisek o wczytywaniu nie miga
+
+/** Osoba obecna na tablicy, choćby w kilku kartach. */
+export interface Osoba extends Pick<Obecny, "konto" | "nick" | "kolor"> {
+  /** Czy wiadomo, na co patrzy. Sam obszar zmienia się zbyt często, żeby odświeżał ekran: podaje go `widokOsoby`. */
+  znanyWidok: boolean;
+}
 
 export interface StanRozmowy {
   etap: EtapLacza;
@@ -61,6 +68,8 @@ export interface Rozmowa {
   patrzNa(obszar: Obrys): void;
   /** Mój wskaźnik ruszył się i wskazuje to miejsce tablicy. */
   wskaz(miejsce: Punkt): void;
+  /** Na co patrzy osoba w karcie, w której ostatnio coś zrobiła. */
+  widokOsoby(konto: number): Obrys | undefined;
   polaczPonownie(): void;
   /** Ekran już nie słucha. Rozmowa kończy się sama, gdy serwer odpowie na wszystkie moje zmiany albo nie da się ich wysłać. */
   zakoncz(): void;
@@ -80,6 +89,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     pokaz: (kursor) => sluchacze?.kursory.pokaz(kursor),
     schowaj: (karta) => sluchacze?.kursory.schowaj(karta),
   });
+  const widokiInnych = new WidokiInnych();
   let lacze = polacz();
   const kolejka = new Kolejka({
     jestPolaczenie,
@@ -90,6 +100,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
   const wyslijRuch = wysylanieKreski((czesc) => wyslij({ typ: "punkty", ...czesc }));
   const wyslijKursor = wysylanieKursora((miejsce) => wyslij({ typ: "kursor", ...miejsce }));
+  const mojWidok = wysylanieWidoku((widok) => wyslij({ typ: "widok", ...widok }));
   const popros = najwyzejCo(ODSTEP_KAWALKOW, () => {
     if (jestPolaczenie()) wyslij(kawalki.popros());
   });
@@ -113,8 +124,10 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     if (etap === "polaczono") {
       zmienStan({ etap });
       wyslij(kawalki.popros());
+      mojWidok.wyslijObecny();
       kolejka.wyslijOdNowa();
     } else {
+      widokiInnych.zastap([]);
       zmienStan({ etap, osoby: [] });
       ruchInnych.zostawTylko([]);
       cudzeKursory.zostawTylko([]);
@@ -150,7 +163,8 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   function poWiadomosci(wiadomosc: OdSerwera) {
     switch (wiadomosc.typ) {
       case "osoby":
-        zmienStan({ osoby: osobyZKart(nick, wiadomosc.osoby) });
+        widokiInnych.zastap(wiadomosc.osoby);
+        zmienStan({ osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)) });
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
         cudzeKursory.zostawTylko(wiadomosc.osoby);
         break;
@@ -184,7 +198,15 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "porzuc":
         ruchInnych.porzuc(wiadomosc.karta, wiadomosc.id);
         break;
+      case "widok":
+        widokiInnych.zmien(wiadomosc.karta, wiadomosc);
+        zmienStan({ osoby: zeZnanymiWidokami(stan.osoby) });
+        break;
     }
+  }
+
+  function zeZnanymiWidokami(osoby: Omit<Osoba, "znanyWidok">[]): Osoba[] {
+    return osoby.map((osoba) => ({ ...osoba, znanyWidok: widokiInnych.obszarOsoby(osoba.konto) !== undefined }));
   }
 
   function potwierdz(id: string, kolejnosc?: Record<string, number>) {
@@ -250,6 +272,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     wykonaj(lista) {
       elementy.wykonaj(lista);
       kolejka.dodaj(lista);
+      mojWidok.poDzialaniu();
     },
     pokazRuch([kreska]) {
       wyslijRuch(kreska);
@@ -258,11 +281,13 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
     patrzNa(obszar) {
+      mojWidok.poDzialaniu(obszar);
       if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;
       popros();
       sprawdzWczytywanie();
     },
     wskaz: wyslijKursor,
+    widokOsoby: (konto) => widokiInnych.obszarOsoby(konto),
     polaczPonownie: () => lacze.polaczPonownie(),
     zakoncz() {
       sluchacze = null;
@@ -272,7 +297,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
 }
 
 /** Łączy karty jednej osoby. Ja pierwszy, pozostali w kolejności wejścia. */
-function osobyZKart(moj: string, karty: Obecny[]): Osoba[] {
+function osobyZKart(moj: string, karty: Obecny[]): Omit<Osoba, "znanyWidok">[] {
   const osoby = new Map(karty.map(({ konto, nick, kolor }) => [konto, { konto, nick, kolor }]));
   return [...osoby.values()].sort((a, b) => Number(b.nick === moj) - Number(a.nick === moj));
 }

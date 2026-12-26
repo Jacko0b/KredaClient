@@ -3,8 +3,8 @@
  * PROTOKOL.md serwera w „Kolejności przy wejściu”.
  */
 import type { Elementy, Polozony } from "../tablica/elementy";
-import { nachodza, type Obrys } from "../tablica/geometria";
-import { obrysKawalka, type KawalekWidoku, type NumerKawalka } from "../tablica/kawalki";
+import type { Obrys } from "../tablica/geometria";
+import { kluczKawalka as klucz, obrysKawalka, type KawalekWidoku, type NumerKawalka } from "../tablica/kawalki";
 import type { DoSerwera, PorcjaKawalka } from "./protokol";
 
 /** Tyle kawałków trzyma najwyżej przeglądarka i tyle mieści się w jednej prośbie. */
@@ -23,10 +23,8 @@ interface Kawalek extends NumerKawalka {
   /** Prosiliśmy o całość, więc porcje sprzed tej z `odNowa` są spóźnioną odpowiedzią na poprzednią prośbę. */
   czekaNaCalosc: boolean;
   /** Co było w kawałku, gdy zaczął przychodzić od nowa. Po ostatniej porcji zapomina to, o czym serwer nic już nie powiedział. */
-  sprzedCalosci: Set<Polozony>;
+  sprzedCalosci: Polozony[];
 }
-
-const klucz = ({ x, y }: NumerKawalka) => `${x},${y}`;
 
 export class Kawalki {
   private readonly elementy: Elementy;
@@ -58,7 +56,7 @@ export class Kawalki {
       this.znane.set(klucz(numer), {
         x, y, wersja, obrys: obrysKawalka(numer), ogladany: true, wczytuje: true, czekaNaCalosc: wersja === 0,
         wczytany: poprzedni?.wczytany ?? false,
-        sprzedCalosci: new Set(),
+        sprzedCalosci: [],
       });
       return { x, y, wersja };
     });
@@ -79,12 +77,12 @@ export class Kawalki {
     if (porcja.usuniete.length > 0) {
       const usuniete = new Set(porcja.usuniete);
       // Element, który przeszedł do innego kawałka i już tam przyszedł, nie leży w tym, więc zostaje.
-      this.elementy.zapomnij(({ element, obrys }) => usuniete.has(element.id) && nachodza(obrys, kawalek.obrys));
+      this.elementy.zapomnij(this.elementy.zSerwera(kawalek.obrys).filter(({ element }) => usuniete.has(element.id)));
     }
     this.elementy.przyjmij(porcja.elementy.map((element) => ({ operacja: "dodaj", element })));
     if (!porcja.dalej) {
-      this.elementy.zapomnij((stan) => kawalek.sprzedCalosci.has(stan));
-      kawalek.sprzedCalosci.clear();
+      this.elementy.zapomnij(kawalek.sprzedCalosci);
+      kawalek.sprzedCalosci = [];
       kawalek.wersja = porcja.wersja;
       kawalek.wczytuje = false;
       kawalek.wczytany = true;
@@ -115,7 +113,6 @@ export class Kawalki {
       if (!ogladany && (wersja === 0 || this.znane.size > NAJWIECEJ)) this.znane.delete(nazwa);
     }
     if (this.znane.size === przed) return;
-    const zostaja = [...this.znane.values()];
-    this.elementy.zapomnij(({ obrys }) => !zostaja.some((kawalek) => nachodza(obrys, kawalek.obrys)));
+    this.elementy.zapomnij(this.elementy.zSerweraPoza([...this.znane.values()]));
   }
 }

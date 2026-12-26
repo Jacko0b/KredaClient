@@ -22,6 +22,8 @@ export interface Sterowanie {
   reka: Narzedzie;
   /** Usuwa to, co przerwane narzędzie zdążyło pokazać na żywo. */
   przerwij(): void;
+  /** Osoba zaczyna ruch wskaźnikiem albo kółkiem, więc widok nie może się już zmieniać sam. */
+  zatrzymajPrzejscie(): void;
   przesunWidok(dx: number, dy: number): void;
   /** Zmienia przybliżenie (w granicach zakresu) tak, że miejsce pod punktem płótna zostaje pod nim. */
   przyblizDo(przyblizenie: number, naPlotnie: Punkt): void;
@@ -58,7 +60,7 @@ function rozstaw(wskazniki: Map<number, Punkt>): number {
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, przesunWidok, przyblizDo, wskazano } = sterowanie;
+  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, przesunWidok, przyblizDo, wskazano } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
@@ -134,6 +136,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     const { button } = zdarzenie;
     const wybrane = wybraneNarzedzie();
     if (!wybrane || (button !== 0 && button !== SRODKOWY)) return;
+    zatrzymajPrzejscie();
     ruch = {
       narzedzie: button === SRODKOWY || spacja ? reka : wybrane,
       przycisk: button === SRODKOWY ? 4 : 1,
@@ -210,6 +213,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function przewinieto(zdarzenie: WheelEvent) {
     zdarzenie.preventDefault(); // bez tego gest w bok cofa w historii przeglądarki, a z Ctrl powiększa się strona
     if (ruch) return;
+    zatrzymajPrzejscie();
     const { ctrlKey, metaKey, clientX, clientY, deltaX, deltaY } = zdarzenie;
     // Rozsuwanie palców na gładziku przeglądarka zgłasza jako kółko z Ctrl.
     if (ctrlKey || metaKey) {

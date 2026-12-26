@@ -2,8 +2,10 @@
  * Jedyne miejsce ze stanem elementów tablicy. O każdym pamięta, co ma serwer i co zmieniłem ja, a serwer jeszcze tego nie
  * potwierdził. Na ekranie wygrywa moja zmiana, więc nie czeka na sieć, a po odrzuceniu wraca stan serwera.
  */
-import { nachodza, otoczenie, suma, type Obrys, type Punkt } from "./geometria";
+import { nachodza, otoczenie, type Obrys, type Punkt } from "./geometria";
+import { obrysKawalka, type NumerKawalka } from "./kawalki";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import { SpisKawalkow } from "./spisKawalkow";
 
 /** Jedna operacja z listy zmian opisanej w PROTOKOL.md serwera. */
 export type Zmiana<Element = ElementTablicy> =
@@ -26,8 +28,8 @@ export type ElementZSerwera = ElementTablicy & { kolejnosc: number };
 export interface DoNarysowania {
   /** Elementy, których nie było. Leżą nad pozostałymi, więc wystarczy je dorysować. */
   nowe: Set<ElementTablicy>;
-  /** Obszar, który trzeba narysować od nowa, bo coś się w nim zmieniło lub zniknęło. */
-  zmieniony: Obrys | null;
+  /** Obszary, które trzeba narysować od nowa, bo coś się w nich zmieniło lub zniknęło. */
+  zmienione: Obrys[];
 }
 
 /** Element razem ze swoim miejscem. Nigdy się nie zmienia: nowy stan, nawet taki sam, to nowy obiekt. */
@@ -44,13 +46,16 @@ interface Wpis {
   moje: { lista: Lista; stan: Polozony | null }[];
 }
 
-const NAD_WSZYSTKIM = Infinity; // kolejność mojego nowego elementu, dopóki nie poda jej serwer
+/** Od tej liczby w górę idą kolejności moich nowych elementów, dopóki nie poda ich serwer. Jego liczby są dużo mniejsze. */
+const NAD_WSZYSTKIM = 2 ** 52;
 
 export class Elementy {
   /** Płótno, które rysuje zmiany. */
   poZmianie?: (doNarysowania: DoNarysowania) => void;
 
   private wpisy = new Map<string, Wpis>();
+  /** Te same wpisy według miejsca. Każdy leży tam, gdzie go widać, i tam, gdzie ma go serwer. */
+  private wKawalkach = new SpisKawalkow<Wpis>();
   private niepotwierdzone = new Set<Lista>();
   /**
    * Ostatni wygląd i miejsce elementów, które sam zmieniałem. Dzięki temu przywrócony widać od razu, także wtedy, gdy jego
@@ -58,6 +63,7 @@ export class Elementy {
    */
   private zapamietane = new Map<string, Polozony>();
   private najwyzszaZSerwera = -Infinity;
+  private mojaNajwyzsza = NAD_WSZYSTKIM;
 
   /** Moja zmiana: widać ją od razu, a na odpowiedź serwera czeka do `zatwierdz` albo `wycofaj`. */
   wykonaj(lista: Lista) {
@@ -74,7 +80,7 @@ export class Elementy {
   private poMojej(zmiana: MojaZmiana, przed: Polozony | null): Polozony | null {
     if (zmiana.operacja === "usun") return null;
     if ("id" in zmiana) return this.zapamietane.get(zmiana.id) ?? null;
-    return poloz(zmiana.element, przed?.kolejnosc ?? NAD_WSZYSTKIM);
+    return poloz(zmiana.element, przed?.kolejnosc ?? ++this.mojaNajwyzsza);
   }
 
   /** Lista, która wykonana zaraz po podanej przywróci obecny stan. */
@@ -117,27 +123,32 @@ export class Elementy {
   }
 
   /** To, co ma serwer w obszarze. Moich niepotwierdzonych zmian tu nie widać. */
-  zSerwera(obszar: Obrys): Set<Polozony> {
-    const stany = [...this.wpisy.values()].flatMap(({ zSerwera }) => zSerwera ?? []);
-    return new Set(stany.filter(({ obrys }) => nachodza(obrys, obszar)));
+  zSerwera(obszar: Obrys): Polozony[] {
+    return stanySerwera(this.wKawalkach.wPoblizu(obszar)).filter(({ obrys }) => nachodza(obrys, obszar));
   }
 
-  /** Usuwa z pamięci wybrane elementy z serwera. Moich niepotwierdzonych zmian nie rusza. */
-  zapomnij(ktore: (stan: Polozony) => boolean) {
-    const wybrane = [...this.wpisy].filter(([, { zSerwera }]) => zSerwera && ktore(zSerwera));
-    this.przyjmij(wybrane.map(([id]) => ({ operacja: "usun", id })));
+  /** To, co ma serwer, a nie leży w żadnym z podanych kawałków. */
+  zSerweraPoza(kawalki: NumerKawalka[]): Polozony[] {
+    const obrysy = kawalki.map(obrysKawalka);
+    return stanySerwera(this.wKawalkach.poza(kawalki)).filter(
+      ({ obrys }) => !obrysy.some((kawalek) => nachodza(obrys, kawalek)),
+    );
+  }
+
+  /** Usuwa z pamięci podane stany z serwera, oprócz tych, które zastąpił już nowszy. Moich niepotwierdzonych zmian nie rusza. */
+  zapomnij(stany: Polozony[]) {
+    const aktualne = stany.filter((stan) => this.wpisy.get(stan.element.id)?.zSerwera === stan);
+    this.przyjmij(aktualne.map(({ element }) => ({ operacja: "usun", id: element.id })));
   }
 
   /** Od najniższego do najwyższego. */
   wObszarze(obszar: Obrys): ElementTablicy[] {
     const wynik: Polozony[] = [];
-    for (const wpis of this.wpisy.values()) {
+    for (const wpis of this.wKawalkach.wPoblizu(obszar)) {
       const polozony = widoczny(wpis);
       if (polozony && nachodza(polozony.obrys, obszar)) wynik.push(polozony);
     }
-    // Moje nowe elementy mają równą kolejność, więc zostają w tej, w której powstały.
-    wynik.sort((a, b) => (a.kolejnosc === b.kolejnosc ? 0 : a.kolejnosc - b.kolejnosc));
-    return wynik.map(({ element }) => element);
+    return wynik.sort((a, b) => a.kolejnosc - b.kolejnosc).map(({ element }) => element);
   }
 
   trafione(punkt: Punkt, promien: number): ElementTablicy[] {
@@ -163,7 +174,9 @@ export class Elementy {
       const znany = this.wpisy.get(id);
       const wpis = znany ?? { zSerwera: null, moje: [] };
       const przed = widoczny(wpis);
+      miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
       poprawka(wpis);
+      miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
       const po = widoczny(wpis);
       if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
       else this.wpisy.delete(id);
@@ -179,21 +192,21 @@ export class Elementy {
       if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
     }
     if (nowe.size > 0 || zmienione.length > 0) {
-      this.poZmianie?.({ nowe, zmieniony: zmienione.length > 0 ? zmienione.reduce(suma) : null });
+      this.poZmianie?.({ nowe, zmienione });
     }
   }
 
   /** Czy ten sam element trafił pod coś, nad czym dotąd leżał. */
   private schodziPodInny(przed: Polozony, po: Polozony): boolean {
     if (po.kolejnosc >= przed.kolejnosc) return false;
-    return [...this.wpisy.values()].some((wpis) => {
+    return [...this.wKawalkach.wPoblizu(po.obrys)].some((wpis) => {
       const inny = widoczny(wpis);
       return inny && inny.kolejnosc > po.kolejnosc && inny.kolejnosc < przed.kolejnosc && nachodza(inny.obrys, po.obrys);
     });
   }
 
   private naWierzchu({ kolejnosc }: Polozony): boolean {
-    if (kolejnosc === NAD_WSZYSTKIM) return true;
+    if (kolejnosc === this.mojaNajwyzsza) return true;
     return this.niepotwierdzone.size === 0 && kolejnosc > this.najwyzszaZSerwera;
   }
 }
@@ -204,6 +217,14 @@ function idZmiany(zmiana: MojaZmiana): string {
 
 function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
   return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc };
+}
+
+function stanySerwera(wpisy: Set<Wpis>): Polozony[] {
+  return [...wpisy].flatMap(({ zSerwera }) => zSerwera ?? []);
+}
+
+function miejsca(wpis: Wpis): Obrys[] {
+  return [wpis.zSerwera, widoczny(wpis)].flatMap((stan) => stan?.obrys ?? []);
 }
 
 function widoczny({ zSerwera, moje }: Wpis): Polozony | null {

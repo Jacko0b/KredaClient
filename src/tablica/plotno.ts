@@ -1,5 +1,6 @@
 /**
- * Płótno tablicy: składa trzy warstwy, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta ani serwera.
+ * Płótno tablicy: składa trzy warstwy, cudze kursory, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta
+ * ani serwera.
  */
 import type { DoNarysowania, Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
@@ -8,12 +9,21 @@ import { utworzKursory, type CudzyKursor } from "./kursory";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
+import { utworzPrzejscie, wyznaczDroge } from "./przejscie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Styl } from "./rodzaje/kreska";
 import { pilnujRozmiaru } from "./rozmiar";
 import { narysujKropki } from "./tlo";
 import { utworzWarstwe } from "./warstwa";
-import { dlugoscNaTablicy, nastepnyProg, obszarNaTablicy, procent, przybliz, type Widok } from "./widok";
+import {
+  dlugoscNaTablicy,
+  nastepnyProg,
+  obszarNaTablicy,
+  procent,
+  przybliz,
+  widokNaObszar,
+  type Widok,
+} from "./widok";
 import { sluchajWskaznika } from "./wskaznik";
 
 export interface Plotno {
@@ -25,6 +35,11 @@ export interface Plotno {
   schowajCudzyKursor(karta: number): void;
   /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
   przyblizKrokiem(kierunek: 1 | -1): void;
+  /**
+   * Płynnie przechodzi do widoku, w którym obszar tablicy mieści się cały albo, gdy nie pozwala na to zakres przybliżenia,
+   * leży na środku. W trakcie ruchu wskaźnikiem nic nie robi.
+   */
+  pokazObszar(obszar: Obrys): void;
   /** Czy trwa ruch narzędziem, które zmienia tablicę, np. rysowanie. Przesuwanie widoku się nie liczy. */
   trwaZmienianie(): boolean;
   /** Przerywa taki ruch bez śladu. Do puszczenia wskaźnika nic więcej się nie dzieje. */
@@ -39,7 +54,7 @@ export interface Sluchacze {
   poRuchu?(elementy: ElementTablicy[]): void;
   /** Ruch przerwano, więc to, co w nim powstawało, nie trafi na tablicę. */
   poPorzuceniu?(elementy: ElementTablicy[]): void;
-  /** Widoczny obszar tablicy: na początku i po każdej zmianie. */
+  /** Widoczny obszar tablicy: na początku i po każdej zmianie. Przejście podaje go na starcie, od razu ten docelowy, i na końcu. */
   poWidoku?(obszar: Obrys): void;
   /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
   poWskazaniu?(miejsce: Punkt): void;
@@ -49,6 +64,7 @@ export interface Sluchacze {
 
 export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacze: Sluchacze): Plotno {
   const widok: Widok = { x: 0, y: 0, przyblizenie: 1 };
+  let ogloszonyProcent = procent(widok);
   let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
   /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
@@ -77,10 +93,19 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       pokazMojRuch([]);
       ukryj([]);
     },
+    zatrzymajPrzejscie,
     przesunWidok,
     przyblizDo,
     wskazano: (miejsce) => sluchacze.poWskazaniu?.(miejsce),
   });
+  const przejscie = utworzPrzejscie((posredni) => {
+    Object.assign(widok, posredni);
+    nadazWarstwami();
+  }, oglosWidok);
+
+  function zatrzymajPrzejscie() {
+    if (przejscie.zatrzymaj()) oglosWidok();
+  }
 
   function przesunWidok(dx: number, dy: number) {
     widok.x += dx;
@@ -89,24 +114,36 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   }
 
   function przyblizDo(przyblizenie: number, naEkranie: Punkt) {
-    const poprzedni = procent(widok);
-    if (!przybliz(widok, przyblizenie, naEkranie)) return;
-    nadazZaWidokiem();
-    if (procent(widok) !== poprzedni) sluchacze.poProcencie?.(procent(widok));
+    if (przybliz(widok, przyblizenie, naEkranie)) nadazZaWidokiem();
+  }
+
+  function srodekEkranu(): Punkt {
+    return { x: kontener.clientWidth / 2, y: kontener.clientHeight / 2 };
+  }
+
+  function widocznyObszar(wWidoku: Widok): Obrys {
+    const ekran = { x0: 0, y0: 0, x1: kontener.clientWidth, y1: kontener.clientHeight };
+    return obszarNaTablicy(wWidoku, 1, ekran); // w pikselach CSS, więc bez gęstości ekranu
   }
 
   function oglosWidok() {
-    const ekran = { x0: 0, y0: 0, x1: kontener.clientWidth, y1: kontener.clientHeight };
-    sluchacze.poWidoku?.(obszarNaTablicy(widok, 1, ekran)); // w pikselach CSS, więc bez gęstości ekranu
+    sluchacze.poWidoku?.(widocznyObszar(widok));
+    if (procent(widok) === ogloszonyProcent) return;
+    ogloszonyProcent = procent(widok);
+    sluchacze.poProcencie?.(ogloszonyProcent);
   }
 
   function nadazZaWidokiem() {
+    nadazWarstwami();
+    oglosWidok();
+  }
+
+  function nadazWarstwami() {
     warstwaTla.nadaz();
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
     if (mojRuch.length > 0 || ruchInnych.length > 0) warstwaNaZywo.nadaz();
     kursory.nadaz();
-    oglosWidok();
   }
 
   function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
@@ -131,13 +168,13 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     warstwaGotowych.odswiez(zmienione.map((element) => rodzajElementu(element).obrys(element)).reduce(suma));
   }
 
-  elementy.poZmianie = ({ nowe, zmieniony }: DoNarysowania) => {
+  elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
         narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar),
       );
     }
-    if (zmieniony) warstwaGotowych.odswiez(zmieniony);
+    zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
   };
 
   return {
@@ -160,14 +197,22 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     pokazCudzyKursor: kursory.pokaz,
     schowajCudzyKursor: kursory.schowaj,
     przyblizKrokiem(kierunek) {
+      if (wskaznik.trwaRuch()) return;
+      zatrzymajPrzejscie();
       const prog = nastepnyProg(procent(widok), kierunek);
-      if (prog === undefined || wskaznik.trwaRuch()) return;
-      przyblizDo(prog / 100, { x: kontener.clientWidth / 2, y: kontener.clientHeight / 2 });
+      if (prog !== undefined) przyblizDo(prog / 100, srodekEkranu());
+    },
+    pokazObszar(obszar) {
+      if (wskaznik.trwaRuch()) return;
+      const cel = widokNaObszar(obszar, kontener.clientWidth, kontener.clientHeight);
+      sluchacze.poWidoku?.(widocznyObszar(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
+      przejscie.zacznij(wyznaczDroge({ ...widok }, cel, srodekEkranu()));
     },
     trwaZmienianie: wskaznik.trwaZmienianie,
     przerwijZmienianie: wskaznik.przerwijZmienianie,
     usun() {
       elementy.poZmianie = undefined;
+      przejscie.zatrzymaj();
       wskaznik.usun();
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());

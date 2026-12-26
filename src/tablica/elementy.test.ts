@@ -4,8 +4,10 @@ import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmian
 import { WSZYSTKO } from "./geometria";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
 
+const BOK = 10240; // kawałka
 const kropka = (id: string, x = 0) =>
   kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
+const OBRYS_KROPKI = { x0: -10, y0: -10, x1: 10, y1: 10 }; // w punkcie 0,0
 const zSerwera = (id: string, kolejnosc: number, x = 0): ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
 const dodaj = (element: ElementZSerwera): Zmiana<ElementZSerwera> => ({ operacja: "dodaj", element });
 const lista = (...zmiany: MojaZmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
@@ -25,6 +27,13 @@ it("o tym, co leży wyżej, decyduje kolejność z serwera, a moje nowe elementy
   elementy.przyjmij([dodaj(zSerwera("b", 2)), dodaj(zSerwera("a", 1))]);
 
   expect(widoczne()).toEqual(["a", "b", "moja", "druga moja"]);
+});
+
+it("moje nowe elementy z różnych kawałków leżą w kolejności, w jakiej powstały", () => {
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("sąsiedni kawałek", BOK + 20) }));
+  elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("na granicy", BOK) }));
+
+  expect(widoczne()).toEqual(["sąsiedni kawałek", "na granicy"]);
 });
 
 it("moja zmiana nie rusza kolejności elementu", () => {
@@ -62,7 +71,7 @@ it("moja kreska, która po potwierdzeniu trafia pod cudzą, rysuje się od nowa"
   elementy.zatwierdz(moja, { moja: 5 });
 
   expect(widoczne()).toEqual(["moja", "cudza"]);
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
 });
 
 it("po odrzuceniu mojej zmiany wraca to, co ma serwer, także gdy zmieniło się w międzyczasie", () => {
@@ -91,9 +100,33 @@ it("zapomina wybrane elementy z serwera, ale nie moje niepotwierdzone", () => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2, 500))]);
   elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("moja") }));
 
-  elementy.zapomnij(({ obrys }) => obrys.x0 < 100);
+  elementy.zapomnij(elementy.zSerwera(OBRYS_KROPKI));
 
   expect(widoczne()).toEqual(["b", "moja"]);
+});
+
+it("nie zapomina elementu, którego stan zastąpił już nowszy", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
+  const dawne = elementy.zSerwera(WSZYSTKO);
+  elementy.przyjmij([dodaj(zSerwera("a", 1, 500))]);
+
+  elementy.zapomnij(dawne);
+
+  expect(widoczne()).toEqual(["a"]);
+});
+
+it("poza podanymi kawałkami leży to, co nie zachodzi na żaden z nich, także po przesunięciu i potwierdzeniu", () => {
+  const przezGranice = zSerwera("przez granicę", 1, BOK);
+  const ogromny = { ...zSerwera("ogromny", 2), przesuniecia: [[100 * BOK, 0]] as [number, number][] };
+  elementy.przyjmij([dodaj(przezGranice), dodaj(ogromny), dodaj(zSerwera("przesuwany", 3)), dodaj(zSerwera("obok", 4, 3 * BOK))]);
+  const przesuniecie = lista({ operacja: "zmien", element: kropka("przesuwany", 5 * BOK) });
+  elementy.wykonaj(przesuniecie);
+  const poza = (x: number) => elementy.zSerweraPoza([{ x, y: 0 }, { x, y: -1 }]).map(({ element }) => element.id).sort();
+
+  expect(poza(0), "serwer ma jeszcze stare miejsce").toEqual(["obok"]);
+  elementy.zatwierdz(przesuniecie, { przesuwany: 3 });
+  expect(poza(0)).toEqual(["obok", "przesuwany"]);
+  expect(poza(200)).toHaveLength(4);
 });
 
 it("po przesunięciu elementu zmieniony obszar obejmuje stare i nowe miejsce", () => {
@@ -101,22 +134,21 @@ it("po przesunięciu elementu zmieniony obszar obejmuje stare i nowe miejsce", (
 
   elementy.wykonaj(lista({ operacja: "zmien", element: kreska.przesun(kropka("a"), 100, 0) }));
 
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 110, y1: 10 } });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI, { x0: 90, y0: -10, x1: 110, y1: 10 }] });
 });
 
 it("element nad wszystkimi wystarczy dorysować, a włożony pod inne trzeba odświeżyć", () => {
-  const obrys = { x0: -10, y0: -10, x1: 10, y1: 10 };
   const [najwyzszy, nizszy, podMoim] = [zSerwera("a", 5), zSerwera("b", 3), zSerwera("c", 9)];
   const moj = kropka("moja");
 
   elementy.przyjmij([dodaj(najwyzszy)]);
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([najwyzszy]), zmieniony: null });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([najwyzszy]), zmienione: [] });
   elementy.przyjmij([dodaj(nizszy)]);
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: obrys });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
   elementy.wykonaj(lista({ operacja: "dodaj", element: moj }));
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([moj]), zmieniony: null });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set([moj]), zmienione: [] });
   elementy.przyjmij([dodaj(podMoim)]);
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: obrys });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
 });
 
 it("element, który przychodzi drugi raz, odświeża swoje miejsce, zamiast rysować się na sobie", () => {
@@ -124,7 +156,7 @@ it("element, który przychodzi drugi raz, odświeża swoje miejsce, zamiast ryso
 
   elementy.przyjmij([dodaj(zSerwera("a", 1))]);
 
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI, OBRYS_KROPKI] });
 });
 
 it("usunięcie nieznanego elementu niczego nie zmienia", () => {
@@ -152,7 +184,7 @@ it("element przywrócony pod inny odświeża swoje miejsce, zamiast rysować si�
   elementy.wykonaj(lista({ operacja: "dodaj", id: "dol" }));
 
   expect(widoczne()).toEqual(["dol", "gora"]);
-  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmieniony: { x0: -10, y0: -10, x1: 10, y1: 10 } });
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
 });
 
 it("przywrócenie, którego serwer nie wykonał, znika, a pozostałe z tej samej listy zostają", () => {

@@ -16,6 +16,7 @@ import { RuchInnych, wysylanieKreski } from "./ruch";
 import { poZalogowaniu } from "./sesja";
 
 const ODSTEP_KAWALKOW = 100; // przy szybkim przesuwaniu widoczne kawałki zmieniają się co klatkę
+const OPOZNIENIE_WCZYTYWANIA = 400; // przy szybkim łączu dopisek o wczytywaniu nie miga
 
 export interface StanRozmowy {
   etap: EtapLacza;
@@ -23,9 +24,11 @@ export interface StanRozmowy {
   osoby: string[];
   /** Serwer nie przyjął mojej ostatniej zmiany. */
   odrzucono: boolean;
+  /** Na widoczny fragment tablicy czekamy już tak długo, że trzeba o tym powiedzieć. */
+  wczytuje: boolean;
 }
 
-export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], odrzucono: false };
+export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], odrzucono: false, wczytuje: false };
 
 export interface KoniecRozmowy {
   /** O braku sesji mówi ekran logowania, który zastępuje tablicę. */
@@ -60,6 +63,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   let stan = STAN_POCZATKOWY;
   /** Listy zapisane przed zerwaniem połączenia. O tym, co z nich zostało, dowiemy się dopiero z kawałków. */
   let bezKolejnosci: Lista[] = [];
+  let odliczanie: ReturnType<typeof setTimeout> | undefined;
 
   const kawalki = new Kawalki(elementy);
   const ruchInnych = new RuchInnych((kreski, zmieniony) => sluchacze?.poRuchuInnych(kreski, zmieniony));
@@ -101,6 +105,18 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       ruchInnych.zostawTylko([]);
       zamknijGdySkonczone();
     }
+    sprawdzWczytywanie();
+  }
+
+  /** `wczytuje` włącza się z opóźnieniem, a wyłącza od razu. Kolejne wywołania nie zaczynają odliczania od nowa. */
+  function sprawdzWczytywanie() {
+    if (jestPolaczenie() && kawalki.brakujeWidocznych()) {
+      odliczanie ??= setTimeout(() => zmienStan({ wczytuje: true }), OPOZNIENIE_WCZYTYWANIA);
+    } else {
+      clearTimeout(odliczanie);
+      odliczanie = undefined;
+      zmienStan({ wczytuje: false });
+    }
   }
 
   function poOdmowie(powod: PowodOdmowy) {
@@ -126,6 +142,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
         kawalki.przyjmij(wiadomosc);
         ruchInnych.usun(wiadomosc.elementy.map(({ id }) => id));
         zdejmijBezKolejnosci();
+        sprawdzWczytywanie();
         break;
       case "zmiana":
         elementy.przyjmij(wiadomosc.zmiany);
@@ -192,6 +209,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   function posprzataj() {
     window.removeEventListener("beforeunload", zapytajPrzedZamknieciem);
     usunNadawce(nadawca);
+    clearTimeout(odliczanie);
     ruchInnych.zostawTylko([]);
     lacze.zamknij();
   }
@@ -211,7 +229,9 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       wyslijRuch(kreska);
     },
     patrzNa(obszar) {
-      if (kawalki.ogladaj(kawalkiZZapasem(obszar))) popros();
+      if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;
+      popros();
+      sprawdzWczytywanie();
     },
     polaczPonownie: () => lacze.polaczPonownie(),
     zakoncz() {

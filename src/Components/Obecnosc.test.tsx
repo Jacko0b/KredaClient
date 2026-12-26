@@ -6,7 +6,7 @@ import { STAN_POCZATKOWY } from "../polaczenie/rozmowa";
 import { Obecnosc } from "./Obecnosc";
 
 it("po połączeniu pokazuje osoby, a ich liczby czytnik ekranu nie ogłasza", () => {
-  render(<Obecnosc stan={{ etap: "polaczono", osoby: ["kuba", "ola"], odrzucono: false }} polaczPonownie={vi.fn()} />);
+  render(<Obecnosc stan={{ etap: "polaczono", osoby: ["kuba", "ola"], odrzucono: false, wczytuje: false }} polaczPonownie={vi.fn()} />);
 
   expect(screen.getAllByRole("listitem").map((e) => e.textContent)).toEqual(["kuba (Ty)", "ola"]);
   expect(screen.getByRole("status").textContent).toBe("Połączono");
@@ -23,6 +23,18 @@ it.each([
   expect(screen.getByRole("status").textContent).toBe(nazwa);
   expect(container.querySelector(".dopisek")?.textContent ?? null).toBe(dopisek);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("o wczytywaniu mówi w obszarze, który czytnik ekranu ma od początku, a stan zostaje bez zmian", () => {
+  const polaczono = { ...STAN_POCZATKOWY, etap: "polaczono" as const };
+  const { container, rerender } = render(<Obecnosc stan={polaczono} polaczPonownie={vi.fn()} />);
+  const obszar = container.querySelector('[aria-live="polite"]')!;
+  expect(obszar.textContent).toBe("");
+
+  rerender(<Obecnosc stan={{ ...polaczono, wczytuje: true }} polaczPonownie={vi.fn()} />);
+
+  expect(obszar.textContent).toBe("Wczytuję rysunek…");
+  expect(screen.getByRole("status").textContent).toBe("Połączono");
 });
 
 it("po rozłączeniu ostrzega przed utratą zmian, daje przycisk, a o odrzuconej zmianie mówi komunikatem", async () => {

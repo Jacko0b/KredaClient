@@ -27,8 +27,9 @@ beforeEach(() => {
   kawalki = new Kawalki(elementy);
 });
 const widoczne = () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id).sort();
+const naEkranie = (...numery: (typeof A)[]) => numery.map((numer) => ({ ...numer, widoczny: true }));
 function popros(...numery: (typeof A)[]) {
-  kawalki.ogladaj(numery);
+  kawalki.ogladaj(naEkranie(...numery));
   return kawalki.popros();
 }
 
@@ -163,7 +164,30 @@ it("trzyma najwyżej 200 kawałków, a treść najdawniej oglądanych zapomina",
 });
 
 it("nie prosi drugi raz o te same kawałki, także w innej kolejności", () => {
-  expect(kawalki.ogladaj([A, B])).toBe(true);
-  expect(kawalki.ogladaj([B, A])).toBe(false);
-  expect(kawalki.ogladaj([A])).toBe(true);
+  expect(kawalki.ogladaj(naEkranie(A, B))).toBe(true);
+  expect(kawalki.ogladaj(naEkranie(B, A))).toBe(false);
+  expect(kawalki.ogladaj(naEkranie(A))).toBe(true);
+});
+
+it("widocznego kawałka brakuje od chwili, gdy go widać, do jego ostatniej porcji, a brak zapasu się nie liczy", () => {
+  kawalki.ogladaj([...naEkranie(A), { ...B, widoczny: false }]);
+  expect(kawalki.brakujeWidocznych(), "jeszcze przed wysłaniem prośby").toBe(true);
+  kawalki.popros();
+  kawalki.przyjmij({ ...calosc(A, 5), dalej: true });
+  expect(kawalki.brakujeWidocznych()).toBe(true);
+
+  kawalki.przyjmij(calosc(A, 5));
+
+  expect(kawalki.brakujeWidocznych()).toBe(false);
+});
+
+it.each([0, 5])("wczytanego kawałka w wersji %i nie brakuje, gdy karta prosi o niego ponownie", (wersja) => {
+  popros(A);
+  kawalki.przyjmij(calosc(A, wersja));
+
+  popros(A, B);
+  kawalki.przyjmij(calosc(B, wersja));
+
+  expect(kawalki.wczytane(), "o A jeszcze czekamy na odpowiedź").toBe(false);
+  expect(kawalki.brakujeWidocznych()).toBe(false);
 });

@@ -87,6 +87,7 @@ function zacznij() {
   });
   rozmowa.patrzNa(EKRAN);
   return {
+    stany,
     stan: () => stany.at(-1),
     poKoncu,
     poOdrzuceniu,
@@ -107,8 +108,42 @@ it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda os
 
   gniazdo().wpusc();
 
-  expect(stan()).toEqual({ etap: "polaczono", osoby: ["kuba", "ola"], odrzucono: false });
+  expect(stan()).toEqual({ etap: "polaczono", osoby: ["kuba", "ola"], odrzucono: false, wczytuje: false });
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
+});
+
+it("o wczytywaniu mówi po 400 ms, raz przy pojawieniu i raz przy zniknięciu, a zmiana widoku nie zaczyna odliczania od nowa", async () => {
+  const { stan, stany } = zacznij();
+  gniazdo().wpusc();
+  await minelo(399);
+  rozmowa.patrzNa({ x0: 20_000, y0: 0, x1: 20_100, y1: 100 });
+  expect(stan()).toMatchObject({ wczytuje: false });
+  const przed = stany.length;
+  await minelo(1);
+  expect(stan()).toMatchObject({ wczytuje: true });
+  await minelo(1000);
+  expect(stany).toHaveLength(przed + 1);
+
+  gniazdo().dajKawalki(1);
+
+  expect(stan()).toMatchObject({ wczytuje: false });
+  expect(stany).toHaveLength(przed + 2);
+});
+
+it("zerwanie połączenia kończy mówienie o wczytywaniu i odliczanie", async () => {
+  const { stan } = zacznij();
+  gniazdo().wpusc();
+  await minelo(400);
+  utrataSieci();
+  expect(stan()).toMatchObject({ etap: "ponawianie", wczytuje: false });
+
+  await minelo(500);
+  gniazdo().wpusc();
+  await minelo(399);
+  utrataSieci();
+  await minelo(1000);
+
+  expect(stan()).toMatchObject({ etap: "ponawianie", wczytuje: false });
 });
 
 it("po zerwaniu wysyła listy bez potwierdzenia z tymi samymi identyfikatorami i prosi o różnice", async () => {

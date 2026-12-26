@@ -2,11 +2,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { MAKS_ROZMIAR } from "../polaczenie/protokol";
 import { Elementy, type Lista, type MojaZmiana } from "./elementy";
+import { WSZYSTKO } from "./geometria";
 import { Historia } from "./historia";
 import { NAJWIECEJ_ELEMENTOW } from "./narzedzia/gumka";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
 
-const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
 const kropka = (id: string) => kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x: 0, y: 0 }]);
 const dodanie = (id: string): MojaZmiana => ({ operacja: "dodaj", element: kropka(id) });
 const usuniecie = (id: string): MojaZmiana => ({ operacja: "usun", id });
@@ -30,7 +30,7 @@ beforeEach(() => {
     poZmianie,
   });
 });
-const widoczne = () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id);
+const widoczne = () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id);
 
 it("cofa od ostatniego działania, a ponawia w odwrotnej kolejności", () => {
   historia.wykonaj([[dodanie("a")]]);
@@ -102,9 +102,9 @@ it("cofa zmianę elementu do poprzedniego wyglądu", () => {
   historia.wykonaj([[{ operacja: "zmien", element: po }]]);
 
   historia.cofnij();
-  expect(elementy.wObszarze(WSZEDZIE)).toEqual([przed]);
+  expect(elementy.wObszarze(WSZYSTKO)).toEqual([przed]);
   historia.ponow();
-  expect(elementy.wObszarze(WSZEDZIE)).toEqual([po]);
+  expect(elementy.wObszarze(WSZYSTKO)).toEqual([po]);
 });
 
 it("cofnięcie dodania elementu, którego ktoś już usunął, nie przeszkadza następnym", () => {

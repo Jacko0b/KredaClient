@@ -1,6 +1,7 @@
 /** Testy ołówka, zakreślacza i gumki na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
 import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
+import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
@@ -9,7 +10,6 @@ import { NAJWIECEJ_PUNKTOW } from "./prowadzenieKreski";
 import { zakreslacz } from "./zakreslacz";
 
 const STYL = { kolor: "#f76c00", grubosc: 30, krycie: 100 };
-const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
 
 function przygotuj() {
   const elementy = new Elementy();
@@ -49,7 +49,7 @@ it("ołówek pokazuje kreskę na żywo, a po puszczeniu dodaje ją bez zbędnych
   narzedzie.puszczono();
 
   expect(naZywo.at(-1)).toEqual([]);
-  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ rodzaj: "kreska", x: 0, y: 0, przesuniecia: [[200, 0]] }]);
+  expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ rodzaj: "kreska", x: 0, y: 0, przesuniecia: [[200, 0]] }]);
 });
 
 it("ołówek zgłasza do odświeżenia tylko nowe punkty i koniec linii, który przez nie zmienia kształt", () => {
@@ -73,7 +73,7 @@ it("ołówek pomija punkty bliżej niż 3 px, ale kończy linię tam, gdzie pusz
   expect(naZywo.at(-1)).toMatchObject([{ przesuniecia: [[30, 0]] }]);
   narzedzie.puszczono();
 
-  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ x: 0, y: 0, przesuniecia: [[40, 0]] }]);
+  expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ x: 0, y: 0, przesuniecia: [[40, 0]] }]);
 });
 
 it("ołówek zachowuje bliski punkt, gdy pen zmienił w nim grubość linii", () => {
@@ -93,7 +93,7 @@ it("ołówek po samym kliknięciu zostawia kropkę", () => {
   narzedzie.nacisnieto({ x: 7, y: 8 });
   narzedzie.puszczono();
 
-  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ x: 7, y: 8, przesuniecia: [] }]);
+  expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ x: 7, y: 8, przesuniecia: [] }]);
 });
 
 it("ołówek dzieli kreskę za długą dla protokołu na części, które stykają się w środku odcinka", () => {
@@ -106,7 +106,7 @@ it("ołówek dzieli kreskę za długą dla protokołu na części, które stykaj
   narzedzie.puszczono();
 
   const czesci = elementy
-    .wObszarze(WSZEDZIE)
+    .wObszarze(WSZYSTKO)
     .flatMap((element) => (element.rodzaj === "kreska" ? [punktyKreski(element)] : []));
   expect(czesci).toHaveLength(3);
   czesci.forEach((punkty) => expect(punkty.length).toBeLessThanOrEqual(NAJWIECEJ_PUNKTOW));
@@ -129,7 +129,7 @@ it("zakreślacz pomija nacisk pena na żywo i w gotowej kresce", () => {
   expect(naZywo.at(-1)).toMatchObject([{ przesuniecia: [[100, 0], [0, 100]] }]);
   narzedzie.puszczono();
 
-  expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ przesuniecia: [[100, 0], [0, 100]] }]);
+  expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ przesuniecia: [[100, 0], [0, 100]] }]);
 });
 
 it("bardzo długa kreska zakreślacza jest jednym elementem, który mieści się w protokole", () => {
@@ -145,7 +145,7 @@ it("bardzo długa kreska zakreślacza jest jednym elementem, który mieści się
   narzedzie.przesunieto(petelki.slice(1));
   narzedzie.puszczono();
 
-  const kreski = elementy.wObszarze(WSZEDZIE);
+  const kreski = elementy.wObszarze(WSZYSTKO);
   expect(kreski).toHaveLength(1);
   const punkty = punktyKreski(kreski[0]);
   expect(punkty.length).toBeLessThanOrEqual(NAJWIECEJ_PUNKTOW);
@@ -167,7 +167,7 @@ it("gumka po puszczeniu usuwa jedną listą elementy przecięte szybkim ruchem, 
 
   expect(zmiany).toEqual([[{ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" }]]);
   expect(ukryte.at(-1)).toEqual([]);
-  expect(elementy.wObszarze(WSZEDZIE)).toEqual([daleka]);
+  expect(elementy.wObszarze(WSZYSTKO)).toEqual([daleka]);
 });
 
 it("gumka po pustym miejscu niczego nie zmienia, a samym kliknięciem usuwa", () => {
@@ -212,5 +212,5 @@ it("jedno przeciągnięcie gumką usuwa najwyżej tyle, ile mieści wiadomość,
   narzedzie.nacisnieto({ x: 2000, y: 0 });
   narzedzie.puszczono();
   expect(zmiany.map((lista) => lista.length)).toEqual([NAJWIECEJ_ELEMENTOW, 5]);
-  expect(elementy.wObszarze(WSZEDZIE)).toEqual([]);
+  expect(elementy.wObszarze(WSZYSTKO)).toEqual([]);
 });

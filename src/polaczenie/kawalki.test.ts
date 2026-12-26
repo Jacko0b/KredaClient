@@ -1,6 +1,7 @@
 /** Testy wersji kawałków: o co prosić po powrocie i co usunąć, gdy przyjdą różnice albo cały kawałek. */
 import { beforeEach, expect, it } from "vitest";
 import { Elementy, type ElementZSerwera, type Lista } from "../tablica/elementy";
+import { WSZYSTKO } from "../tablica/geometria";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
 import { Kawalki } from "./kawalki";
 import type { PorcjaKawalka } from "./protokol";
@@ -8,7 +9,6 @@ import type { PorcjaKawalka } from "./protokol";
 const BOK = 10240;
 const A = { x: 0, y: 0 };
 const B = { x: 1, y: 0 };
-const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
 
 /** Kreska przez punkty o podanych x, na wysokości 5000. */
 const element = (id: string, ...xy: number[]): ElementZSerwera => ({
@@ -26,7 +26,7 @@ beforeEach(() => {
   elementy = new Elementy();
   kawalki = new Kawalki(elementy);
 });
-const widoczne = () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id).sort();
+const widoczne = () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id).sort();
 const naEkranie = (...numery: (typeof A)[]) => numery.map((numer) => ({ ...numer, widoczny: true }));
 function popros(...numery: (typeof A)[]) {
   kawalki.ogladaj(naEkranie(...numery));
@@ -144,7 +144,7 @@ it("element, który przeszedł do sąsiedniego kawałka, zostaje bez względu na
 
     kolejnosc.forEach((numer) => kawalki.przyjmij(odpowiedzi.get(numer)!));
 
-    expect(elementy.wObszarze(WSZEDZIE)).toMatchObject([{ id: "a", x: BOK + 100 }]);
+    expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ id: "a", x: BOK + 100 }]);
   }
 });
 

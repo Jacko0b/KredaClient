@@ -1,6 +1,7 @@
 /**
  * Prawa strona tablicy: zwijana lista obecnych osób, a pod nią stan połączenia i komunikaty o błędach, których
- * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby albo za nim podąża, każdy członek kopiuje link do tablicy, a właściciel też zaprasza i usuwa.
+ * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby albo za nim podąża, a każdy członek kopiuje link
+ * do tablicy. Właściciel też zaprasza i usuwa.
  */
 import { useCallback, useRef, useState } from "react";
 import type { Osoba, StanRozmowy } from "../polaczenie/rozmowa";

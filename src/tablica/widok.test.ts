@@ -8,6 +8,7 @@ import {
   przesuniecieObrazu,
   przybliz,
   punktNaTablicy,
+  ukladOdMiejsca,
   widokNaObszar,
 } from "./widok";
 
@@ -33,6 +34,14 @@ it("obraz przesuwa się o całe piksele, a drobne kroki nie gubią się i nie su
 
   expect(kroki.every(Number.isInteger)).toBe(true);
   expect(kroki.reduce((suma, dx) => suma + dx)).toBe(-30);
+});
+
+it("układ od miejsca tablicy zaczyna się w punkcie ekranu, w którym to miejsce widać, także na końcu tablicy", () => {
+  const daleko = { x: 1_000_000_000, y: -1_000_000_000 };
+  const zDaleka = { x: daleko.x - 5000, y: daleko.y - 3000, przyblizenie: 0.5 };
+
+  expect(ukladOdMiejsca(widok, 1, { x: 1500, y: 0 })).toEqual({ a: 0.2, e: 100, f: 100 });
+  expect(ukladOdMiejsca(zDaleka, 1, daleko)).toEqual({ a: 0.05, e: 250, f: 150 });
 });
 
 it("przybliżanie zostawia miejsce pod punktem ekranu i nie wychodzi poza zakres", () => {

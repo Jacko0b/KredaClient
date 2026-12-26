@@ -383,12 +383,12 @@
     overflow: hidden;
     pointer-events: none;
 
-    // Element 0×0, którego układ współrzędnych to tablica.
+    // Element 0×0 w miejscu, w którym kursor się pojawił. Jednostka jego układu to jednostka tablicy.
     > div {
       position: absolute;
       transform-origin: 0 0;
     }
-    // Każdy kursor: punkt w miejscu ostrza, przeskalowany z powrotem do pikseli ekranu.
+    // Sam kursor: punkt w miejscu ostrza, przeskalowany z powrotem do pikseli ekranu.
     > div > div {
       position: absolute;
       scale: var(--odskala);

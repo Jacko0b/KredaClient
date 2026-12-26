@@ -91,6 +91,12 @@ export function ukladWidoku(widok: Widok, gestosc: number): Uklad {
   return { a: skala, e: Math.round(-widok.x * skala), f: Math.round(-widok.y * skala) };
 }
 
+/** Układ widoku, w którym współrzędne liczą się od podanego miejsca tablicy, więc blisko niego są małe nawet na jej końcu. */
+export function ukladOdMiejsca(widok: Widok, gestosc: number, { x, y }: Punkt): Uklad {
+  const { a, e, f } = ukladWidoku(widok, gestosc);
+  return { a, e: x * a + e, f: y * a + f };
+}
+
 /** O ile pikseli płótna trzeba przesunąć obraz narysowany dla widoku `z`, żeby pasował do widoku `na`. */
 export function przesuniecieObrazu(z: Widok, na: Widok, gestosc: number): { dx: number; dy: number } {
   const stary = ukladWidoku(z, gestosc);

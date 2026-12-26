@@ -1,7 +1,7 @@
 /** Testy rozmowy z serwerem na atrapie WebSocketu: potwierdzenia, wykrycie zerwania i powrót, odmowa, wygaśnięcie sesji i zamknięcie. */
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Elementy } from "../tablica/elementy";
+import { Elementy, type MojaZmiana } from "../tablica/elementy";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
 import { useAutorNiewyslanych, useUtrata, zapomnijUtrate } from "./niewyslane";
 import { utworzRozmowe, type StanRozmowy } from "./rozmowa";
@@ -72,22 +72,27 @@ afterEach(async () => {
   fetchMock.mockReset();
 });
 
+const wykonaj = (zmiana: MojaZmiana) => rozmowa.wykonaj({ id: crypto.randomUUID(), zmiany: [zmiana] });
+
 function zacznij() {
   const elementy = new Elementy();
   const stany: StanRozmowy[] = [];
   const poKoncu = vi.fn();
+  const poOdrzuceniu = vi.fn();
   rozmowa = utworzRozmowe("abc", "kuba", elementy, {
     poStanie: (stan) => stany.push(stan),
     poKoncu,
     poRuchuInnych: () => {},
+    poOdrzuceniu,
   });
   rozmowa.patrzNa(EKRAN);
   return {
     stan: () => stany.at(-1),
     poKoncu,
+    poOdrzuceniu,
     widoczne: () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id),
-    dodaj: (id: string) => rozmowa.wykonaj([{ operacja: "dodaj", element: kreska(id) }]),
-    usun: (id: string) => rozmowa.wykonaj([{ operacja: "usun", id }]),
+    dodaj: (id: string) => wykonaj({ operacja: "dodaj", element: kreska(id) }),
+    usun: (id: string) => wykonaj({ operacja: "usun", id }),
   };
 }
 
@@ -160,7 +165,7 @@ it("po potwierdzeniu samego usuwania, które ma pustą kolejność, element nie 
 });
 
 it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia, także przy samym usuwaniu", async () => {
-  const { stan, dodaj, usun, widoczne } = zacznij();
+  const { stan, dodaj, usun, widoczne, poOdrzuceniu } = zacznij();
   gniazdo().wpusc();
   const odrzucOstatnia = () => gniazdo().odbierz({ typ: "blad", id: gniazdo().listy().at(-1)!.id, powod: "nie" });
 
@@ -168,6 +173,7 @@ it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia,
   await minelo(20);
   odrzucOstatnia();
   expect(widoczne()).toEqual([]);
+  expect(poOdrzuceniu.mock.calls).toEqual([[gniazdo().listy()[0].id]]);
   expect(stan()).toMatchObject({ odrzucono: true });
 
   dodaj("b");
@@ -183,17 +189,18 @@ it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia,
 });
 
 it("listy większej niż wiadomość nie wysyła, bo serwer zerwałby połączenie", async () => {
-  const { stan, widoczne, dodaj } = zacznij();
+  const { stan, widoczne, dodaj, poOdrzuceniu } = zacznij();
   gniazdo().wpusc();
   const punkty = Array.from({ length: 10_000 }, (_, i) => ({ x: i * 100, y: 0 }));
 
-  rozmowa.wykonaj([{ operacja: "dodaj", element: kreskaZPunktow("a", STYL, punkty) }]);
+  rozmowa.wykonaj({ id: "za duza", zmiany: [{ operacja: "dodaj", element: kreskaZPunktow("a", STYL, punkty) }] });
   dodaj("b");
   await minelo(100);
 
   expect(gniazdo().listy()).toMatchObject([{ zmiany: [{ element: { id: "b" } }] }]);
   expect(widoczne()).toEqual(["b"]);
   expect(stan()).toMatchObject({ odrzucono: true });
+  expect(poOdrzuceniu.mock.calls).toEqual([["za duza"]]);
 });
 
 it("wiele zmian naraz mieści się w limicie wiadomości na sekundę", async () => {
@@ -389,7 +396,7 @@ it("element usunięty i przywrócony tuż przed zerwaniem zostaje, gdy serwer po
   gniazdo().wpusc();
   gniazdo().dajKawalki(1, [a]);
   usun("a");
-  rozmowa.wykonaj([{ operacja: "dodaj", id: "a" }]);
+  wykonaj({ operacja: "dodaj", id: "a" });
   await minelo(100);
   gniazdo().onclose!({ code: 1006 });
   await minelo(500);

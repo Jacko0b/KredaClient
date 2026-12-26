@@ -2,7 +2,7 @@
  * Rozmowa na żywo o jednej tablicy: łączy `Elementy` z serwerem. Wysyła moje zmiany i ruch, przyjmuje cudze, prosi o kawałki,
  * na które patrzę, i mówi ekranowi, w jakim stanie jest połączenie.
  */
-import type { Elementy, Lista, MojaZmiana } from "../tablica/elementy";
+import type { Elementy, Lista } from "../tablica/elementy";
 import type { Obrys } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
@@ -39,11 +39,13 @@ export interface SluchaczeRozmowy {
   /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
   poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  /** Moja lista się nie zapisze, a jej zmiany zniknęły już z `Elementy`. */
+  poOdrzuceniu(idListy: string): void;
 }
 
 export interface Rozmowa {
-  /** Pokazuje moje zmiany od razu i wysyła je w tle jako jedną listę. */
-  wykonaj(zmiany: MojaZmiana[]): void;
+  /** Pokazuje moje zmiany od razu i wysyła je w tle. */
+  wykonaj(lista: Lista): void;
   /** Co właśnie rysuję. Pusta lista, gdy nic. */
   pokazRuch(elementy: ElementTablicy[]): void;
   patrzNa(obszar: Obrys): void;
@@ -171,7 +173,8 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     if (!lista) return;
     elementy.wycofaj(lista);
     zmienStan({ odrzucono: true });
-    if (!sluchacze) zglosUtrate({ nick, powod: "serwer" });
+    if (sluchacze) sluchacze.poOdrzuceniu(id);
+    else zglosUtrate({ nick, powod: "serwer" });
     zamknijGdySkonczone();
   }
 
@@ -200,8 +203,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   dodajNadawce(nadawca);
 
   return {
-    wykonaj(zmiany) {
-      const lista = { id: crypto.randomUUID(), zmiany };
+    wykonaj(lista) {
       elementy.wykonaj(lista);
       kolejka.dodaj(lista);
     },

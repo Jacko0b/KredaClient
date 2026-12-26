@@ -1,5 +1,5 @@
 /** Test wejścia i wyjścia płótna: ruch wskaźnika wychodzi jako zmiana, a to, co trafi do `Elementy`, jest na tablicy. */
-import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { Elementy } from "./elementy";
 import { utworzPlotno } from "./plotno";
 import { kreskaZPunktow } from "./rodzaje/kreska";
@@ -38,8 +38,10 @@ function przygotuj() {
   const wykonaj = vi.fn();
   const poRuchu = vi.fn();
   const poPorzuceniu = vi.fn();
+  const poWidoku = vi.fn();
+  const poProcencie = vi.fn();
   const elementy = new Elementy();
-  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu, poPorzuceniu });
+  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie });
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
@@ -48,7 +50,7 @@ function przygotuj() {
     elementy.przyjmij([
       { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
     ]);
-  return { kontener, wykonaj, poRuchu, poPorzuceniu, plotno, wskaznik, dodajKropke };
+  return { kontener, wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie, plotno, wskaznik, dodajKropke };
 }
 
 it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
@@ -267,4 +269,77 @@ it("przesuwanie widoku nie jest zmienianiem tablicy, więc nie da się go tak pr
   expect(plotno.trwaZmienianie()).toBe(false);
   plotno.przerwijZmienianie();
   expect(vi.mocked(requestAnimationFrame)).not.toHaveBeenCalled();
+});
+
+/** Płótno 100×100 px z zegarem, który przesuwa też klatki. */
+function przygotujPrzejscie() {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const przygotowane = przygotuj();
+  for (const bok of ["clientWidth", "clientHeight"]) Object.defineProperty(przygotowane.kontener, bok, { value: 100 });
+  const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 500, y1: 500 }); // przy 200%
+  return { ...przygotowane, obszar };
+}
+
+it("o obszar celu prosi od razu, o miejsca po drodze wcale, a procent podaje raz, na końcu", () => {
+  const { plotno, poWidoku, poProcencie, obszar } = przygotujPrzejscie();
+
+  plotno.pokazObszar(obszar(2000));
+  expect(poWidoku.mock.calls).toEqual([[obszar(2000)]]);
+  vi.advanceTimersByTime(200);
+  expect(poWidoku).toHaveBeenCalledTimes(1);
+  expect(poProcencie).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(200);
+
+  expect(poWidoku.mock.calls).toEqual([[obszar(2000)], [obszar(2000)]]);
+  expect(poProcencie.mock.calls).toEqual([[200]]);
+});
+
+it("naciśnięcie w trakcie przejścia zatrzymuje je, a kreska zaczyna się pod wskaźnikiem", () => {
+  const { plotno, wykonaj, poWidoku, wskaznik, obszar } = przygotujPrzejscie();
+  plotno.wybierz("olowek", STYL);
+  plotno.pokazObszar(obszar(2000));
+  vi.advanceTimersByTime(100);
+
+  wskaznik("pointerdown", 0, 0);
+  const { x0 } = poWidoku.mock.lastCall![0];
+  expect(x0).toBeGreaterThan(0);
+  expect(x0).toBeLessThan(2000);
+  vi.advanceTimersByTime(1000);
+  wskaznik("pointerup", 0, 0);
+
+  expect(poWidoku).toHaveBeenCalledTimes(2);
+  // Ogłoszony obszar jest zaokrąglony do pikseli ekranu, a miejsce kreski nie.
+  expect(Math.abs(wykonaj.mock.lastCall![0][0][0].element.x - x0)).toBeLessThanOrEqual(5);
+});
+
+it.each<[string, (p: ReturnType<typeof przygotujPrzejscie>) => void]>([
+  ["kółko", ({ kontener }) => kontener.dispatchEvent(new WheelEvent("wheel", { deltaX: 0 }))],
+  ["„Przybliż”", ({ plotno }) => plotno.przyblizKrokiem(1)],
+  ["usunięcie płótna", ({ plotno }) => plotno.usun()],
+])("%s zatrzymuje przejście", (_, zrob) => {
+  const przygotowane = przygotujPrzejscie();
+  const { plotno, poWidoku, obszar } = przygotowane;
+  plotno.pokazObszar(obszar(2000));
+  vi.advanceTimersByTime(100);
+
+  zrob(przygotowane);
+  poWidoku.mockClear();
+  vi.advanceTimersByTime(1000);
+
+  expect(poWidoku).not.toHaveBeenCalled();
+});
+
+it("w trakcie kreski nie przechodzi, także po jej puszczeniu", () => {
+  const { plotno, wykonaj, poWidoku, wskaznik, obszar } = przygotujPrzejscie();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointerdown", 0, 0);
+  plotno.pokazObszar(obszar(2000));
+  wskaznik("pointermove", 20, 0);
+  wskaznik("pointerup", 20, 0);
+  vi.advanceTimersByTime(1000);
+
+  expect(poWidoku).not.toHaveBeenCalled();
+  expect(wykonaj.mock.lastCall![0][0][0].element).toMatchObject({ x: 0, y: 0, przesuniecia: [[200, 0]] });
 });

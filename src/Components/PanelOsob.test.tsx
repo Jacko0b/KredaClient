@@ -1,13 +1,17 @@
-/** Testy panelu „Osoby”: stan połączenia w każdym etapie oraz usuwanie osoby, które się nie udało. */
+/** Testy panelu „Osoby”: przechodzenie do widoku osoby, stan połączenia w każdym etapie oraz usuwanie osoby, które się nie udało. */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { STAN_POCZATKOWY, type StanRozmowy } from "../polaczenie/rozmowa";
 import { PanelOsob } from "./PanelOsob";
 
-const OSOBY = [{ konto: 1, nick: "ola", kolor: 0 }, { konto: 2, nick: "kuba", kolor: 1 }];
+const OSOBY = [
+  { konto: 1, nick: "ola", kolor: 0, znanyWidok: true },
+  { konto: 2, nick: "kuba", kolor: 1, znanyWidok: false },
+];
 const POLACZONO: StanRozmowy = { ...STAN_POCZATKOWY, etap: "polaczono", osoby: OSOBY };
 const fetchMock = vi.fn();
+const przejdzDoOsoby = vi.fn();
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
@@ -20,8 +24,28 @@ afterEach(() => {
 });
 
 function panel(stan: StanRozmowy, polaczPonownie = vi.fn()) {
-  return <PanelOsob tablica="abc" wlasciciel stan={stan} polaczPonownie={polaczPonownie} />;
+  return (
+    <PanelOsob
+      tablica="abc"
+      wlasciciel
+      stan={stan}
+      przejdzDoOsoby={przejdzDoOsoby}
+      polaczPonownie={polaczPonownie}
+    />
+  );
 }
+
+it("przyciskiem jest tylko inna osoba, i dopiero gdy wiadomo, na co patrzy", async () => {
+  const przejscia = () => screen.queryAllByRole("button", { name: /^Przejdź do widoku/ });
+  const { rerender } = render(panel(POLACZONO));
+  expect(przejscia()).toEqual([]);
+
+  rerender(panel({ ...POLACZONO, osoby: OSOBY.map((osoba) => ({ ...osoba, znanyWidok: true })) }));
+  expect(przejscia().map(({ title }) => title)).toEqual(["Przejdź do widoku: kuba"]);
+  await userEvent.click(przejscia()[0]);
+
+  expect(przejdzDoOsoby).toHaveBeenCalledExactlyOnceWith(2);
+});
 
 it.each([
   ["laczenie", "Łączę…", null],

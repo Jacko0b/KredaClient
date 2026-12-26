@@ -15,8 +15,8 @@ export interface Widok {
 }
 
 /** Zamienia długość w pikselach CSS na długość na tablicy. */
-export function dlugoscNaTablicy(widok: Widok, piksele: number): number {
-  return (piksele * CZESCI_JEDNOSTKI) / widok.przyblizenie;
+export function dlugoscNaTablicy({ przyblizenie }: Pick<Widok, "przyblizenie">, piksele: number): number {
+  return (piksele * CZESCI_JEDNOSTKI) / przyblizenie;
 }
 
 /** Zamienia punkt ekranu, liczony od rogu płótna w pikselach CSS, na miejsce tablicy. */
@@ -40,17 +40,34 @@ export function nastepnyProg(obecny: number, kierunek: 1 | -1): number | undefin
   return kierunek === 1 ? PROGI.find((prog) => prog > obecny) : PROGI.filter((prog) => prog < obecny).pop();
 }
 
+function wZakresie(przyblizenie: number): number {
+  return Math.min(PROGI[PROGI.length - 1] / 100, Math.max(PROGI[0] / 100, przyblizenie));
+}
+
+/** Widok, w którym podane miejsce tablicy leży pod podanym punktem ekranu. */
+export function widokZMiejscem(miejsce: Punkt, naEkranie: Punkt, przyblizenie: number): Widok {
+  return {
+    x: miejsce.x - dlugoscNaTablicy({ przyblizenie }, naEkranie.x),
+    y: miejsce.y - dlugoscNaTablicy({ przyblizenie }, naEkranie.y),
+    przyblizenie,
+  };
+}
+
+/** Widok ze środkiem obszaru na środku ekranu (w pikselach CSS), który pokazuje cały obszar, jeśli pozwala na to zakres. */
+export function widokNaObszar({ x0, y0, x1, y1 }: Obrys, szerokosc: number, wysokosc: number): Widok {
+  const calyObszar = Math.min((szerokosc * CZESCI_JEDNOSTKI) / (x1 - x0), (wysokosc * CZESCI_JEDNOSTKI) / (y1 - y0));
+  const srodekObszaru = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+  return widokZMiejscem(srodekObszaru, { x: szerokosc / 2, y: wysokosc / 2 }, wZakresie(calyObszar));
+}
+
 /**
  * Zmienia przybliżenie, nie wychodząc poza zakres. Miejsce tablicy pod punktem ekranu zostaje pod nim. Zwraca false,
  * gdy przybliżenie się nie zmieniło: widok zostaje wtedy nietknięty.
  */
 export function przybliz(widok: Widok, przyblizenie: number, naEkranie: Punkt): boolean {
-  const wZakresie = Math.min(PROGI[PROGI.length - 1] / 100, Math.max(PROGI[0] / 100, przyblizenie));
-  if (wZakresie === widok.przyblizenie) return false;
-  const stale = miejsceNaTablicy(widok, naEkranie);
-  widok.przyblizenie = wZakresie;
-  widok.x = stale.x - dlugoscNaTablicy(widok, naEkranie.x);
-  widok.y = stale.y - dlugoscNaTablicy(widok, naEkranie.y);
+  const nowe = wZakresie(przyblizenie);
+  if (nowe === widok.przyblizenie) return false;
+  Object.assign(widok, widokZMiejscem(miejsceNaTablicy(widok, naEkranie), naEkranie, nowe));
   return true;
 }
 

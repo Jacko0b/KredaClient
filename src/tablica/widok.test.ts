@@ -1,4 +1,4 @@
-/** Testy widoku: przeliczanie ekranu na tablicę po przesunięciu i przybliżeniu. */
+/** Testy widoku: przeliczanie ekranu na tablicę po przesunięciu i przybliżeniu oraz widok, który pokazuje podany obszar. */
 import { expect, it } from "vitest";
 import {
   miejsceNaTablicy,
@@ -8,6 +8,7 @@ import {
   przesuniecieObrazu,
   przybliz,
   punktNaTablicy,
+  widokNaObszar,
 } from "./widok";
 
 const widok = { x: 1000, y: -500, przyblizenie: 2 };
@@ -55,4 +56,14 @@ it("próg to najbliższy w wybraną stronę, a na granicy go nie ma", () => {
   expect([nastepnyProg(137, 1), nastepnyProg(137, -1)]).toEqual([150, 125]);
   expect([nastepnyProg(125, 1), nastepnyProg(125, -1)]).toEqual([150, 100]);
   expect([nastepnyProg(400, 1), nastepnyProg(50, -1)]).toEqual([undefined, undefined]);
+});
+
+it.each([
+  ["takie samo okno daje ten sam widok", { x0: 700, y0: -300, x1: 15_100, y1: 8700 }, { x: 700, y: -300, przyblizenie: 1 }],
+  ["mniejszy obszar mieści się cały", { x0: 0, y0: 0, x1: 3600, y1: 4500 }, { x: -1800, y: 0, przyblizenie: 2 }],
+  ["większy obszar mieści się cały", { x0: 0, y0: 0, x1: 18_000, y1: 9000 }, { x: 0, y: -1125, przyblizenie: 0.8 }],
+  ["z za dużego zostaje środek przy 50%", { x0: 0, y0: 0, x1: 100_000, y1: 100_000 }, { x: 35_600, y: 41_000, przyblizenie: 0.5 }],
+  ["bardzo mały jest na środku przy 400%", { x0: 1000, y0: 1000, x1: 1001, y1: 1001 }, { x: -799.5, y: -124.5, przyblizenie: 4 }],
+])("widok na obszar w oknie 1440×900: %s", (_, obszar, wynik) => {
+  expect(widokNaObszar(obszar, 1440, 900)).toEqual(wynik);
 });

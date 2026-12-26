@@ -12,6 +12,8 @@ $color-error:       #b3261e;
 
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
+// Wąskie okna, w których poziomy pasek mieści się tylko bez odstępów między przyciskami.
+$pasek-ciasny:      "(max-width: 359px), (min-width: 640px) and (max-width: 663px) and (max-height: 479px)";
 // Okno dość szerokie, żeby obok poziomego paska zmieścił się panel przybliżania. W węższym stoi nad paskiem.
 $przyblizanie-obok: "(min-width: 640px)";
 // W niskim oknie tej szerokości pasek narzędzi stoi obok przybliżania, więc „Wróć” staje nad nim, a nie z lewej.

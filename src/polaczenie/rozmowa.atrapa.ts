@@ -95,6 +95,7 @@ export function zacznij() {
     poNazwie: () => {},
     poKoncu,
     poRuchuInnych: () => {},
+    slady: { pokaz: () => {}, zostawTylko: () => {} },
     kursory: {
       pokaz: (kursor) => kursory.set(kursor.karta, kursor),
       schowaj: (karta) => kursory.delete(karta),

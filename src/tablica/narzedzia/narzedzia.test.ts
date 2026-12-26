@@ -21,6 +21,7 @@ function przygotuj() {
     dlugoscNaTablicy: (piksele: number) => piksele * 10,
     trafione: elementy.trafione.bind(elementy),
     przesunWidok: () => {},
+    swiec: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
     ukryj: (doUkrycia: ElementTablicy[]) => void ukryte.push(doUkrycia.map(({ id }) => id)),
     wykonaj(listy: Zmiana[][]) {

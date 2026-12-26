@@ -363,6 +363,7 @@
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
+    &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
     // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
     &[data-przesuwanie="mozna"] { cursor: grab; }
     &[data-przesuwanie="trwa"] { cursor: grabbing; }
@@ -429,8 +430,12 @@
     bottom: 16px;
     z-index: 69;
     display: flex;
-    gap: 4px;
+    gap: 2px;
     padding: 6px;
+    @media #{$pasek-ciasny} {
+      gap: 0;
+      padding: 6px 0;
+    }
 
     @media #{$pasek-pionowy} {
       flex-direction: column;

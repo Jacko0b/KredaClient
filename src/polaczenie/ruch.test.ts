@@ -1,8 +1,9 @@
 /** Testy kresek rysowanych na żywo: podział mojej na części i składanie cudzej, także gdy część przepadnie. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { kreskaZPunktow, punktyKreski, type Kreska, type PunktKreski } from "../tablica/rodzaje/kreska";
+import { NAJWIECEJ_PUNKTOW_KARTY } from "../tablica/slady";
 import type { CzescKreski } from "./protokol";
-import { NAJWIECEJ_KRESEK_KARTY, NAJWIECEJ_PUNKTOW_KARTY, RuchInnych, wysylanieKreski } from "./ruch";
+import { NAJWIECEJ_KRESEK_KARTY, RuchInnych, wysylanieKreski } from "./ruch";
 
 const STYL = { kolor: "#f76c00", grubosc: 40, krycie: 50 };
 const kreska = (...punkty: PunktKreski[]) => kreskaZPunktow("a", STYL, punkty);

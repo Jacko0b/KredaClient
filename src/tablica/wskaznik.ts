@@ -201,7 +201,8 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   }
 
   function trwaZmienianie(): boolean {
-    return ruch !== null && ruch.narzedzie !== BEZCZYNNE && !ruch.narzedzie.przesuwaWidok;
+    if (!ruch || ruch.narzedzie === BEZCZYNNE) return false;
+    return !ruch.narzedzie.przesuwaWidok && !ruch.narzedzie.tylkoPokazuje;
   }
 
   function przerwijZmienianie() {

@@ -6,9 +6,11 @@ import type { Elementy, Lista } from "../tablica/elementy";
 import type { Obrys, Punkt } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
+import { punktyKreski } from "../tablica/rodzaje/kreska";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
 import { CudzeKursory, wysylanieKursora, type EkranKursorow } from "./kursory";
+import { wysylanieSladu } from "./laser";
 import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
 import { dodajNadawce, usunNadawce, zglosUtrate } from "./niewyslane";
 import { najwyzejCo } from "./odstep";
@@ -30,6 +32,8 @@ export interface StanRozmowy {
   etap: EtapLacza;
   /** Obecni bez powtórzeń, ja pierwszy. Bez połączenia nie wiadomo, kto jest, więc lista jest pusta. */
   osoby: Osoba[];
+  /** Numer mojego koloru. Po zerwaniu połączenia zostaje ostatni znany, a przed pierwszym go nie ma. */
+  mojKolor?: number;
   /** Serwer nie przyjął mojej ostatniej zmiany. */
   odrzucono: boolean;
   /** Na widoczny fragment tablicy czekamy już tak długo, że trzeba o tym powiedzieć. */
@@ -52,6 +56,11 @@ export interface SluchaczeRozmowy {
   /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
   poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  /** Cudze ślady lasera: dopisuje część i gasi te, których kart już nie ma. */
+  slady: {
+    pokaz(karta: number, punkty: Punkt[], kolor: number): void;
+    zostawTylko(karty: number[]): void;
+  };
   /** Pokazuje i chowa cudze kursory. */
   kursory: EkranKursorow;
   /** Moja lista się nie zapisze, a jej zmiany zniknęły już z `Elementy`. */
@@ -65,6 +74,8 @@ export interface Rozmowa {
   pokazRuch(elementy: ElementTablicy[]): void;
   /** Zrezygnowałem z tego, co rysowałem, więc inni mają to usunąć. */
   porzucRuch(elementy: ElementTablicy[]): void;
+  /** Przybyła część mojego śladu lasera. */
+  swiec(punkty: Punkt[]): void;
   patrzNa(obszar: Obrys): void;
   /** Mój wskaźnik ruszył się i wskazuje to miejsce tablicy. */
   wskaz(miejsce: Punkt): void;
@@ -90,6 +101,8 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     schowaj: (karta) => sluchacze?.kursory.schowaj(karta),
   });
   const widokiInnych = new WidokiInnych();
+  /** Numer koloru każdej karty, bo wiadomość `laser` go nie niesie. */
+  let koloryKart = new Map<number, number>();
   let lacze = polacz();
   const kolejka = new Kolejka({
     jestPolaczenie,
@@ -99,6 +112,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   const nadawca = { nick, maNiewyslane: () => !kolejka.pusta() };
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
   const wyslijRuch = wysylanieKreski((czesc) => wyslij({ typ: "punkty", ...czesc }));
+  const wyslijSlad = wysylanieSladu((czesc) => wyslij({ typ: "laser", ...czesc }));
   const wyslijKursor = wysylanieKursora((miejsce) => wyslij({ typ: "kursor", ...miejsce }));
   const mojWidok = wysylanieWidoku((widok) => wyslij({ typ: "widok", ...widok }));
   const popros = najwyzejCo(ODSTEP_KAWALKOW, () => {
@@ -130,6 +144,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       widokiInnych.zastap([]);
       zmienStan({ etap, osoby: [] });
       ruchInnych.zostawTylko([]);
+      sluchacze?.slady.zostawTylko([]);
       cudzeKursory.zostawTylko([]);
       zamknijGdySkonczone();
     }
@@ -164,8 +179,13 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     switch (wiadomosc.typ) {
       case "osoby":
         widokiInnych.zastap(wiadomosc.osoby);
-        zmienStan({ osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)) });
-        ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
+        koloryKart = new Map(wiadomosc.osoby.map(({ karta, kolor }) => [karta, kolor]));
+        zmienStan({
+          osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)),
+          mojKolor: koloryKart.get(wiadomosc.ty),
+        });
+        ruchInnych.zostawTylko([...koloryKart.keys()]);
+        sluchacze?.slady.zostawTylko([...koloryKart.keys()]);
         cudzeKursory.zostawTylko(wiadomosc.osoby);
         break;
       case "nazwa":
@@ -189,6 +209,11 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "blad":
         if (wiadomosc.id) odrzuc(wiadomosc.id);
         break;
+      case "laser": {
+        const kolor = koloryKart.get(wiadomosc.karta);
+        if (kolor !== undefined) sluchacze?.slady.pokaz(wiadomosc.karta, punktyKreski(wiadomosc), kolor);
+        break;
+      }
       case "kursor":
         cudzeKursory.przesun(wiadomosc.karta, wiadomosc);
         break;
@@ -280,6 +305,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     porzucRuch(elementy) {
       elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
+    swiec: wyslijSlad,
     patrzNa(obszar) {
       mojWidok.poDzialaniu(obszar);
       if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;

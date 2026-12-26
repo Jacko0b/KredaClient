@@ -37,8 +37,9 @@ function przygotuj() {
   kontener.setPointerCapture = vi.fn();
   const wykonaj = vi.fn();
   const poRuchu = vi.fn();
+  const poPorzuceniu = vi.fn();
   const elementy = new Elementy();
-  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu });
+  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu, poPorzuceniu });
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
@@ -47,7 +48,7 @@ function przygotuj() {
     elementy.przyjmij([
       { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
     ]);
-  return { kontener, wykonaj, poRuchu, plotno, wskaznik, dodajKropke };
+  return { kontener, wykonaj, poRuchu, poPorzuceniu, plotno, wskaznik, dodajKropke };
 }
 
 it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
@@ -197,15 +198,17 @@ it("po drugim palcu kreska przepada, a tablica idzie za środkiem z bieżących 
 });
 
 it("przerwana kreska przepada, a reszta ruchu nic nie robi, choć następny rysuje", () => {
-  const { plotno, wykonaj, poRuchu, wskaznik } = przygotuj();
+  const { plotno, wykonaj, poRuchu, poPorzuceniu, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
   expect(plotno.trwaZmienianie()).toBe(false);
 
   wskaznik("pointerdown", 10, 20);
   expect(plotno.trwaZmienianie()).toBe(true);
+  const [rysowane] = poRuchu.mock.lastCall!;
   plotno.przerwijZmienianie();
   expect(plotno.trwaZmienianie()).toBe(false);
   expect(poRuchu).toHaveBeenLastCalledWith([]);
+  expect(poPorzuceniu).toHaveBeenCalledExactlyOnceWith(rysowane);
   poRuchu.mockClear();
   wskaznik("pointermove", 30, 20);
   wskaznik("pointerup", 30, 20);
@@ -215,6 +218,7 @@ it("przerwana kreska przepada, a reszta ruchu nic nie robi, choć następny rysu
   wskaznik("pointerdown", 10, 20);
   wskaznik("pointerup", 10, 20);
   expect(wykonaj).toHaveBeenCalledTimes(1);
+  expect(poPorzuceniu, "dokończona kreska nie jest porzucona").toHaveBeenCalledTimes(1);
 });
 
 it("przesuwanie widoku nie jest zmienianiem tablicy, więc nie da się go tak przerwać", () => {

@@ -49,6 +49,7 @@ export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy)
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
       wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
       poRuchu: rozmowa.pokazRuch,
+      poPorzuceniu: rozmowa.porzucRuch,
       poWidoku: rozmowa.patrzNa,
       poProcencie: setProcent,
     });

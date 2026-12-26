@@ -1,0 +1,72 @@
+/** Testy panelu „Osoby”: stan połączenia w każdym etapie oraz usuwanie osoby, które się nie udało. */
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { STAN_POCZATKOWY, type StanRozmowy } from "../polaczenie/rozmowa";
+import { PanelOsob } from "./PanelOsob";
+
+const OSOBY = [{ konto: 1, nick: "ola", kolor: 0 }, { konto: 2, nick: "kuba", kolor: 1 }];
+const POLACZONO: StanRozmowy = { ...STAN_POCZATKOWY, etap: "polaczono", osoby: OSOBY };
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("fetch", fetchMock);
+  Element.prototype.scrollIntoView = () => {}; // jsdom nie umie przewijać
+});
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function panel(stan: StanRozmowy, polaczPonownie = vi.fn()) {
+  return <PanelOsob tablica="abc" wlasciciel stan={stan} polaczPonownie={polaczPonownie} />;
+}
+
+it.each([
+  ["laczenie", "Łączę…", null],
+  ["ponawianie", "Łączę ponownie…", "Rysuj dalej i nie zamykaj karty. Zmiany wyślą się po połączeniu."],
+] as const)("w stanie %s mówi, co się dzieje, i nie daje przycisku połączenia", (etap, nazwa, dopisek) => {
+  const { container } = render(panel({ ...STAN_POCZATKOWY, etap }));
+
+  expect(screen.getByRole("status").textContent).toBe(nazwa);
+  expect(container.querySelector(".dopisek")?.textContent ?? null).toBe(dopisek);
+  expect(screen.queryByRole("button", { name: "Połącz ponownie" })).toBeNull();
+});
+
+it("o wczytywaniu mówi w obszarze, który czytnik ekranu ma od początku, a stan zostaje bez zmian", () => {
+  const { container, rerender } = render(panel(POLACZONO));
+  const obszar = container.querySelector('[aria-live="polite"]')!;
+  expect(obszar.textContent).toBe("");
+
+  rerender(panel({ ...POLACZONO, wczytuje: true }));
+
+  expect(obszar.textContent).toBe("Wczytuję rysunek…");
+  expect(screen.getByRole("status").textContent).toBe("Połączono");
+});
+
+it("po rozłączeniu ostrzega przed utratą zmian, daje przycisk, a o odrzuconej zmianie mówi komunikatem", async () => {
+  const polaczPonownie = vi.fn();
+  render(panel({ ...STAN_POCZATKOWY, etap: "rozlaczono", odrzucono: true }, polaczPonownie));
+
+  expect(
+    screen.getByText("Połącz ponownie, zanim zamkniesz kartę lub wyjdziesz z tablicy, bo niewysłane zmiany przepadną."),
+  ).toBeDefined();
+  await userEvent.click(screen.getByRole("button", { name: "Połącz ponownie" }));
+
+  expect(polaczPonownie).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert").textContent).toContain("Nie udało się zapisać ostatniej zmiany.");
+  expect(screen.queryByRole("listitem")).toBeNull();
+});
+
+it("po nieudanym usunięciu wraca pytanie z błędem, który znika po „Anuluj”", async () => {
+  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+  render(panel(POLACZONO));
+
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Nie udało się usunąć osoby.");
+  await userEvent.click(screen.getByRole("button", { name: "Anuluj: kuba" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});

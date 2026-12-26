@@ -1,8 +1,6 @@
-/** Panel „Obecność” na tablicy: stan połączenia z serwerem, wczytywanie rysunku i lista osób, które są teraz na tablicy. */
+/** Karta o połączeniu z serwerem i wczytywaniu rysunku. Widać ją tylko, gdy jest o czym mówić. */
 import type { EtapLacza } from "../polaczenie/lacze";
 import type { StanRozmowy } from "../polaczenie/rozmowa";
-import { Komunikat } from "./Komunikat";
-import { MojNick } from "./MojNick";
 
 const OPISY: Record<EtapLacza, { nazwa: string; dopisek?: string }> = {
   laczenie: { nazwa: "Łączę…" },
@@ -17,29 +15,22 @@ const OPISY: Record<EtapLacza, { nazwa: string; dopisek?: string }> = {
   },
 };
 
-interface ObecnoscProps {
+interface StanPolaczeniaProps {
   stan: StanRozmowy;
   polaczPonownie: () => void;
 }
 
-export function Obecnosc({ stan: { etap, osoby, odrzucono, wczytuje }, polaczPonownie }: ObecnoscProps) {
+export function StanPolaczenia({ stan: { etap, wczytuje }, polaczPonownie }: StanPolaczeniaProps) {
   const { nazwa, dopisek = wczytuje ? "Wczytuję rysunek…" : undefined } = OPISY[etap];
+  const polaczono = etap === "polaczono";
   return (
-    <section className="panel obecnosc" aria-label="Obecność">
-      <p className={`stan ${etap}`}>
+    // Elementy są w DOM zawsze, bo czytnik ekranu pomija obszar dodany razem z tekstem.
+    <div className={polaczono && !wczytuje ? "tylko-dla-czytnika" : `panel polaczenie ${etap}`}>
+      <p className={polaczono ? "tylko-dla-czytnika" : `stan ${etap}`}>
         <span role="status">{nazwa}</span>
-        {/* Poza role="status", żeby czytnik ekranu nie mówił przy każdym wejściu i wyjściu. */}
-        {osoby.length > 0 && <span>&nbsp;· osoby: {osoby.length}</span>}
       </p>
-      {/* Zawsze w panelu, bo czytnik ekranu pomija obszar dodany razem z tekstem. */}
       <div aria-live="polite">{dopisek && <p className="dopisek">{dopisek}</p>}</div>
       {etap === "rozlaczono" && <button className="przycisk glowny" onClick={polaczPonownie}>Połącz ponownie</button>}
-      {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
-      {osoby.length > 0 && (
-        <ul>
-          {osoby.map((nick, i) => <li key={nick}>{i === 0 ? <MojNick nick={nick} /> : nick}</li>)}
-        </ul>
-      )}
-    </section>
+    </div>
   );
 }

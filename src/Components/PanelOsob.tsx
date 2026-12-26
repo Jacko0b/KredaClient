@@ -1,0 +1,93 @@
+/**
+ * Prawa strona tablicy: zwijana lista obecnych osób, a pod nią stan połączenia i komunikaty o błędach, których
+ * zwinięcie listy nie chowa. Właściciel zaprasza i usuwa z listy.
+ */
+import { useRef, useState } from "react";
+import type { Osoba } from "../polaczenie/protokol";
+import type { StanRozmowy } from "../polaczenie/rozmowa";
+import { usunCzlonka } from "../polaczenie/zaproszenia";
+import { kolorOsoby } from "../tablica/koloryOsob";
+import { Komunikat } from "./Komunikat";
+import { MojNick } from "./MojNick";
+import { StanPolaczenia } from "./StanPolaczenia";
+import { WierszCzlonka } from "./WierszCzlonka";
+import { Zapros } from "./Zapros";
+
+// Ten sam próg co $pasek-pionowy w arkuszach. W mniejszym oknie lista zasłaniałaby za dużo tablicy.
+const OKNO_Z_ROZWINIETA_LISTA = "(min-width: 600px) and (min-height: 480px)";
+
+interface PanelOsobProps {
+  tablica: string;
+  wlasciciel: boolean;
+  stan: StanRozmowy;
+  polaczPonownie: () => void;
+}
+
+export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOsobProps) {
+  const { osoby, odrzucono } = stan;
+  const [rozwiniety, setRozwiniety] = useState(() => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches);
+  const [nieusuniete, setNieusuniete] = useState<number | null>(null);
+  const naglowek = useRef<HTMLButtonElement>(null);
+  // Błąd znika razem z wierszem: ktoś mógł wyjść albo stracić dostęp mimo nieudanej odpowiedzi.
+  const bladUsuwania = osoby.some(({ konto }) => konto === nieusuniete);
+
+  const usun = async (konto: number) => {
+    setNieusuniete(null);
+    try {
+      await usunCzlonka(tablica, konto);
+    } catch {
+      setNieusuniete(konto);
+      return false;
+    }
+    naglowek.current?.focus(); // wiersz z fokusem zaraz zniknie
+    return true;
+  };
+
+  return (
+    <section className="osoby" aria-label="Osoby">
+      <div className={rozwiniety ? "panel lista-osob rozwinieta" : "panel lista-osob"}>
+        <button ref={naglowek} className="naglowek-osob" aria-expanded={rozwiniety} onClick={() => setRozwiniety(!rozwiniety)}>
+          {osoby.length > 0 ? `Osoby: ${osoby.length}` : "Osoby"}
+          <img src="/strzalka.svg" alt="" />
+        </button>
+        <div className="tresc-listy" hidden={!rozwiniety}>
+          <ul>
+            {osoby.map((osoba, i) => {
+              if (i === 0) return <li key={osoba.konto}><Wizytowka osoba={osoba} ja /></li>;
+              if (!wlasciciel) return <li key={osoba.konto}><Wizytowka osoba={osoba} /></li>;
+              return (
+                <WierszCzlonka
+                  key={osoba.konto}
+                  nick={osoba.nick}
+                  usun={() => usun(osoba.konto)}
+                  poAnulowaniu={() => setNieusuniete(null)}
+                >
+                  {(zapytaj) => (
+                    <>
+                      <Wizytowka osoba={osoba} />
+                      <button className="usun-osobe" aria-label={`Usuń: ${osoba.nick}`} onClick={zapytaj}>×</button>
+                    </>
+                  )}
+                </WierszCzlonka>
+              );
+            })}
+          </ul>
+          {wlasciciel && <Zapros tablica={tablica} className="przycisk">Zaproś osobę</Zapros>}
+        </div>
+      </div>
+      <StanPolaczenia stan={stan} polaczPonownie={polaczPonownie} />
+      {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
+      {bladUsuwania && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
+    </section>
+  );
+}
+
+/** Kolor i nick jednej osoby. */
+function Wizytowka({ osoba: { nick, kolor }, ja = false }: { osoba: Osoba; ja?: boolean }) {
+  return (
+    <>
+      <span className="kolor-osoby" data-testid="kolor-osoby" aria-hidden="true" style={{ backgroundColor: kolorOsoby(kolor) }} />
+      {ja ? <MojNick nick={nick} /> : <span className="nick">{nick}</span>}
+    </>
+  );
+}

@@ -1,4 +1,5 @@
-// Ekran tablicy (#Board): górny pasek, obecność, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+@use "sass:color";
 @use "zmienne" as *;
 
 #Board{
@@ -60,26 +61,144 @@
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki nagłówka
   }
 
-  // —— obecność ————————————————————————————————————————————————————————
-  .obecnosc {
+  // —— panel osób ——————————————————————————————————————————————————————
+  // Kolumna z prawej strony: lista, a pod nią karta połączenia i komunikaty. Gdy brakuje wysokości, przewija się lista.
+  .osoby {
     position: fixed;
     top: 72px;
     left: 16px;
+    right: 16px;
     z-index: 68; // pod paskami narzędzi
-    max-width: calc(100vw - 32px);
-    padding: 6px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-height: calc(100dvh - 328px); // zostawia miejsce na panel rysowania i przybliżanie
+    pointer-events: none;
+    > * { pointer-events: auto; }
+
+    @media #{$pasek-pionowy} {
+      left: auto;
+      width: min(240px, 100vw - 408px); // obok panelu rysowania, który sięga do 384 px
+      max-height: calc(100dvh - 152px);
+    }
+    @media #{$okno-niskie} {
+      top: 16px;
+      max-height: calc(100dvh - 216px);
+    }
+  }
+
+  .lista-osob {
+    display: flex;
+    flex-direction: column;
+    min-height: 48px; // nagłówek zostaje, choćby reszta zajęła całą wysokość
+
+    &.rozwinieta {
+      width: min(240px, 100%);
+      @media #{$pasek-pionowy} { width: 100%; }
+      @media #{$okno-niskie} { width: min(240px, 100vw - 432px); }
+    }
+  }
+  .naglowek-osob {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px 0 12px;
+    border: none;
+    border-radius: 22px;
+    outline-offset: -5px; // jak link w nagłówku tablicy
+    background: none;
+    color: $color-text;
+    font: 600 14px sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
+
+    img {
+      width: 24px;
+      height: 24px;
+      @media (prefers-reduced-motion: no-preference) { transition: transform 0.15s; }
+    }
+    &[aria-expanded="true"] img { transform: rotate(180deg); }
+  }
+  // Klasy i dzieci wprost, bo w treści listy leży też okno „Zaproś”.
+  .tresc-listy {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px 12px;
+
+    > ul > li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      list-style: none;
+      font-size: 14px;
+      line-height: 20px;
+
+      > .nick, > .moj-nick {
+        @include jedna-linia;
+        min-width: 0;
+      }
+      > .usun-osobe { margin-left: auto; }
+
+      &.pytanie {
+        flex-wrap: wrap;
+        padding: 8px 0;
+        > .opis {
+          flex-basis: 100%;
+          overflow-wrap: anywhere; // nick nie ma spacji
+          > * { display: block; }
+        }
+        > .przycisk {
+          flex: 1;
+          padding: 0 8px;
+        }
+      }
+    }
+    > .przycisk {
+      display: flex;
+      width: 100%;
+    }
+  }
+  .kolor-osoby {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+  }
+  .usun-osobe {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 16px;
+    outline-offset: -3px; // na obrys na zewnątrz nie ma miejsca w przewijanej liście
+    background: none;
+    color: $color-text-soft;
+    font-size: 24px;
+    cursor: pointer;
+    @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
+  }
+
+  // Karta i komunikaty biorą całą szerokość i się nie kurczą.
+  .osoby > .polaczenie, .osoby > .komunikat {
+    align-self: stretch;
+    flex-shrink: 0;
+  }
+  .osoby > .komunikat { background-color: $color-bg; }
+
+  .polaczenie {
+    padding: 8px 12px;
     border-radius: 16px;
     font-size: 14px;
     line-height: 20px;
 
-    @media #{$pasek-pionowy} {
-      left: auto;
-      right: 16px;
-      width: 200px;
-      max-height: calc(100dvh - 152px);
-      padding: 8px 12px;
-      overflow-y: auto;
-    }
+    // Przy wejściu na tablicę łączenie trwa chwilę, więc karta nie miga.
+    &.laczenie { animation: pojawienie 0s 0.4s backwards; }
 
     .stan {
       display: flex;
@@ -95,14 +214,6 @@
         border: 2px solid $color-text;
         border-radius: 50%;
       }
-      &.polaczono {
-        color: $color-text-soft;
-        font-weight: 400;
-        &::before {
-          border-color: $color-text-soft;
-          background-color: $color-text-soft;
-        }
-      }
       @media (prefers-reduced-motion: no-preference) {
         &.ponawianie::before { animation: pulsowanie 1.5s infinite; }
       }
@@ -114,37 +225,31 @@
     .przycisk {
       width: 100%;
       margin-top: 8px;
+      padding: 0 8px;
     }
-    .komunikat { margin-top: 8px; }
 
-    // W małym oknie nicki idą po przecinku, najwyżej w dwóch liniach.
-    ul {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-    }
-    li {
-      display: inline;
-      &:not(:last-child)::after { content: ", "; }
-    }
-    .moj-nick { display: inline; } // łamie się razem z resztą listy
-    @media #{$pasek-pionowy} {
-      ul {
-        display: block;
-        margin-top: 4px;
-        padding-top: 4px;
-        border-top: 2px solid $color-border;
+    // W niskim oknie przycisk stoi obok tekstu.
+    @media #{$okno-niskie} {
+      &.rozlaczono {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        column-gap: 8px;
+        .przycisk {
+          grid-area: 1 / 2 / span 2;
+          width: auto;
+          margin-top: 0;
+          padding: 0 18px;
+        }
       }
-      li {
-        @include jedna-linia;
-        display: block;
-        line-height: 28px;
-        &:not(:last-child)::after { content: none; }
-      }
-      .moj-nick { display: flex; }
     }
+  }
+
+  // W niskim oknie panel osób stoi w górnym rzędzie, między nagłówkiem a „Zaproś”.
+  @media #{$okno-niskie} {
+    #Header { max-width: 288px; }
+    .zapros { width: $szerokosc-zapros; }
+    &:has(.zapros) .lista-osob { margin-right: $szerokosc-zapros + 8px; }
   }
 
   // —— Canvas ————————————————————————————————————————————————————————
@@ -312,6 +417,10 @@
       font-variant-numeric: tabular-nums;
     }
   }
+}
+
+@keyframes pojawienie {
+  from { visibility: hidden; }
 }
 
 @keyframes pulsowanie {

@@ -21,7 +21,8 @@ it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda os
 
   gniazdo().wpusc();
 
-  expect(stan()).toEqual({ etap: "polaczono", osoby: ["kuba", "ola"], odrzucono: false, wczytuje: false });
+  const osoby = [{ konto: 2, nick: "kuba", kolor: 1 }, { konto: 1, nick: "ola", kolor: 0 }];
+  expect(stan()).toEqual({ etap: "polaczono", osoby, odrzucono: false, wczytuje: false });
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
 });
 

@@ -4,7 +4,7 @@ import { gniazdo, minelo, przygotujRozmowe, rozmowa, utrataSieci, zacznij } from
 
 const OLA = 1; // w atrapie ma karty 1 i 3
 const JA = 2;
-const widok = (x: number, reszta = {}) => ({ x, y: 0, szerokosc: 200, wysokosc: 100, temu: 0, ...reszta });
+const widok = (x: number, reszta = {}) => ({ x, y: 0, szerokosc: 200, wysokosc: 100, przyblizenie: 1, temu: 0, ...reszta });
 const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 200, y1: 100 });
 const widokOli = (x: number, reszta = {}) => gniazdo().odbierz({ typ: "widok", karta: 1, ...widok(x, reszta) });
 const wyslaneWidoki = () => gniazdo().wyslane.filter(({ typ }) => typ === "widok");
@@ -37,7 +37,7 @@ it("karta mówi, za kim idzie, a widok zmieniony przez podążanie nie jest dzia
   await podazaj();
   expect(wyslaneWidoki().at(-1), "włączenie jest działaniem").toMatchObject({ za: OLA, temu: 0 });
 
-  rozmowa.patrzNa(obszar(1000));
+  rozmowa.patrzNa({ ...obszar(1000), przyblizenie: 1 });
   expect(wyslaneWidoki().at(-1)).toMatchObject({ x: 1000, za: OLA, temu: 1000 });
 
   await minelo(1000);

@@ -19,6 +19,8 @@ export interface WidokKarty {
   y: number;
   szerokosc: number;
   wysokosc: number;
+  /** 1 oznacza 100%. */
+  przyblizenie: number;
   /** Ile milisekund temu osoba ostatnio coś zrobiła w tej karcie. */
   temu: number;
   /** Numer konta osoby, za której widokiem podąża ta karta. Nie ma go, gdy za nikim. */

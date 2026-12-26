@@ -10,10 +10,13 @@ import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/kreska";
 import { sluchajSkrotow } from "../tablica/skroty";
+import type { ZostawionyWidok } from "../tablica/widok";
 
 interface OpcjeTablicy {
   id: string;
   nick: string;
+  /** Od niego zaczyna płótno. Musi być stały między odświeżeniami. */
+  ostatniWidok?: ZostawionyWidok;
   /** Musi być stała między odświeżeniami. */
   poKoncu: (koniec: KoniecRozmowy) => void;
   /** Musi być stała między odświeżeniami. */
@@ -22,7 +25,7 @@ interface OpcjeTablicy {
   styl: Styl;
 }
 
-export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: OpcjeTablicy) {
+export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl }: OpcjeTablicy) {
   const ekranRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
@@ -64,7 +67,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poMoznaWrocic: setMoznaWrocic,
-    });
+    }, ostatniWidok);
     plotnoRef.current = plotno;
     rozmowaRef.current = rozmowa;
     historiaRef.current = historia;
@@ -72,7 +75,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       plotno.usun();
       rozmowa.zakoncz();
     };
-  }, [id, nick, poKoncu, poNazwie]);
+  }, [id, nick, ostatniWidok, poKoncu, poNazwie]);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);

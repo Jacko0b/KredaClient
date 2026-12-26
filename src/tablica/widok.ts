@@ -14,6 +14,17 @@ export interface Widok {
   przyblizenie: number;
 }
 
+/** Widok karty razem z przybliżeniem: to karta mówi o sobie innym i serwerowi. */
+export type Ogladany = Obrys & Pick<Widok, "przyblizenie">;
+
+/** Gdzie osoba zostawiła tablicę. Środek zamiast rogu, bo okno przy następnym wejściu może mieć inną wielkość. */
+export interface ZostawionyWidok {
+  /** Punkt tablicy na środku ekranu. */
+  x: number;
+  y: number;
+  przyblizenie: number;
+}
+
 export function tenSamWidok(a: Widok, b: Widok): boolean {
   return a.x === b.x && a.y === b.y && a.przyblizenie === b.przyblizenie;
 }

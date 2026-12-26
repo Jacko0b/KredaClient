@@ -23,7 +23,10 @@ import {
   przybliz,
   tenSamWidok,
   widokNaObszar,
+  widokZMiejscem,
+  type Ogladany,
   type Widok,
+  type ZostawionyWidok,
 } from "./widok";
 import { sluchajWskaznika } from "./wskaznik";
 
@@ -67,7 +70,7 @@ export interface Sluchacze {
   /** Ruch przerwano, więc to, co w nim powstawało, nie trafi na tablicę. */
   poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. Przejście podaje go na starcie, od razu ten docelowy, i na końcu. */
-  poWidoku?(obszar: Obrys): void;
+  poWidoku?(widziany: Ogladany): void;
   /** Osoba sama rusza widok: przesuwa, przybliża, skacze albo wraca. Przychodzi przed `poWidoku` z nowym obszarem. */
   poRuszeniuWidoku?(): void;
   /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
@@ -78,9 +81,17 @@ export interface Sluchacze {
   poMoznaWrocic?(mozna: boolean): void;
 }
 
-export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacze: Sluchacze): Plotno {
-  const widok: Widok = { x: 0, y: 0, przyblizenie: 1 };
-  let ogloszonyProcent = procent(widok);
+/** Bez `poczatek` widać początek tablicy w 100%. */
+export function utworzPlotno(
+  kontener: HTMLElement,
+  elementy: Elementy,
+  sluchacze: Sluchacze,
+  poczatek?: ZostawionyWidok,
+): Plotno {
+  const widok: Widok = poczatek
+    ? widokZMiejscem(poczatek, srodekEkranu(), poczatek.przyblizenie)
+    : { x: 0, y: 0, przyblizenie: 1 };
+  let ogloszonyProcent = 100; // tyle zakłada słuchacz, dopóki nie usłyszy o innym
   let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
   /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
@@ -151,7 +162,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   /** Przejście, które wybrała osoba. */
   function skocz(cel: Widok) {
     sluchacze.poRuszeniuWidoku?.();
-    sluchacze.poWidoku?.(widocznyObszar(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
+    sluchacze.poWidoku?.(widziany(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
     przejdzDo(cel, SKOK);
   }
 
@@ -175,13 +186,14 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     return { x: kontener.clientWidth / 2, y: kontener.clientHeight / 2 };
   }
 
-  function widocznyObszar(wWidoku: Widok): Obrys {
+  function widziany(wWidoku: Widok): Ogladany {
     const ekran = { x0: 0, y0: 0, x1: kontener.clientWidth, y1: kontener.clientHeight };
-    return obszarNaTablicy(wWidoku, 1, ekran); // w pikselach CSS, więc bez gęstości ekranu
+    // Ekran w pikselach CSS, więc bez gęstości ekranu.
+    return { ...obszarNaTablicy(wWidoku, 1, ekran), przyblizenie: wWidoku.przyblizenie };
   }
 
   function oglosWidok(ogloszony = widok) {
-    sluchacze.poWidoku?.(widocznyObszar(ogloszony));
+    sluchacze.poWidoku?.(widziany(ogloszony));
     if (procent(ogloszony) === ogloszonyProcent) return;
     ogloszonyProcent = procent(ogloszony);
     sluchacze.poProcencie?.(ogloszonyProcent);

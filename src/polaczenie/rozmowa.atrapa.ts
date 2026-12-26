@@ -11,7 +11,7 @@ import { zapomnijUtrate } from "./niewyslane";
 import { utworzRozmowe, type StanRozmowy } from "./rozmowa";
 
 export const STYL = { kolor: "#f76c00", grubosc: 40, krycie: 100 };
-const EKRAN = { x0: 0, y0: 0, x1: 100, y1: 100 }; // z zapasem 9 kawałków
+const EKRAN = { x0: 0, y0: 0, x1: 100, y1: 100, przyblizenie: 1 }; // z zapasem 9 kawałków
 export const kreska = (id: string) => kreskaZPunktow(id, STYL, [{ x: 0, y: 0 }]);
 
 export class AtrapaGniazda {

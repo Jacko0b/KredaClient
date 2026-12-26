@@ -25,7 +25,7 @@ interface WhiteboardProps extends OpisTablicy {
   zapiszNazwe: (nazwa: string) => Promise<void>;
 }
 
-export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNazwe }: WhiteboardProps) {
+export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNazwie, zapiszNazwe }: WhiteboardProps) {
   const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
   const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
   const [style, setStyle] = useState(odczytajStyle);
@@ -35,7 +35,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
   const styl = style[rysujace];
   const wlasciciel = rola === "wlasciciel";
 
-  const tablica = useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl });
+  const tablica = useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl });
 
   const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };

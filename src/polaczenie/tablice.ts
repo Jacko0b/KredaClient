@@ -1,4 +1,5 @@
 /** Żądania o tablice zalogowanej osoby. Kształt odpowiedzi opisuje PROTOKOL.md w KredaServer. */
+import type { ZostawionyWidok } from "../tablica/widok";
 import { zapytajJakoOsoba } from "./sesja";
 
 export type Rola = "wlasciciel" | "czlonek";
@@ -41,6 +42,8 @@ export interface OpisTablicy {
   rola: Rola;
   /** Osoba, która o nią zapytała. */
   nick: string;
+  /** Gdzie ta osoba ją zostawiła. Brak, gdy jeszcze na niej nie była. */
+  ostatniWidok?: ZostawionyWidok;
 }
 
 /** Koniec `sygnal` przerywa czekanie na odpowiedź. */

@@ -21,6 +21,11 @@ export async function pobierzMojeTablice(): Promise<MojeTablice> {
   return (await zapytajJakoOsoba("GET", "/api/tablice")).json();
 }
 
+/** Zwraca nazwę tak, jak zapisał ją serwer. Koniec `sygnal` przerywa czekanie na odpowiedź. */
+export async function zapiszNazweTablicy(id: string, nazwa: string, sygnal: AbortSignal): Promise<string> {
+  return (await (await zapytajJakoOsoba("PATCH", adresTablicy(id), { nazwa }, sygnal)).json()).nazwa;
+}
+
 /** Tworzy pustą tablicę i zwraca jej identyfikator. */
 export async function utworzTablice(): Promise<string> {
   return (await zapytajJakoOsoba("POST", "/api/tablice")).json();

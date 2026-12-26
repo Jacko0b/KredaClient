@@ -8,6 +8,7 @@ import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { CofnijPonow } from "./CofnijPonow";
+import { NazwaTablicy } from "./NazwaTablicy";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
@@ -19,9 +20,12 @@ interface WhiteboardProps extends OpisTablicy {
   id: string;
   /** Musi być stała między odświeżeniami. */
   poKoncu: (koniec: KoniecRozmowy) => void;
+  /** Musi być stała między odświeżeniami. */
+  poNazwie: (nazwa: string) => void;
+  zapiszNazwe: (nazwa: string) => Promise<void>;
 }
 
-export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
+export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNazwe }: WhiteboardProps) {
   const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
   const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
   const [style, setStyle] = useState(odczytajStyle);
@@ -30,7 +34,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
   const narzedzie = wybrane === "rysowanie" ? rysujace : wybrane;
   const styl = style[rysujace];
 
-  const tablica = useTablica({ id, nick, poKoncu, narzedzie, styl });
+  const tablica = useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl });
 
   const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };
@@ -41,7 +45,9 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
   return (
     <div id="Board" ref={tablica.ekranRef}>
       <div className="gorny-pasek">
-        <Header nazwa={nazwa}>
+        <Header>
+          {/* Otwarty panel rysowania zamykałby Escape razem z polem nazwy. */}
+          <NazwaTablicy nazwa={nazwa} zapisz={zapiszNazwe} poRozpoczeciu={() => setPanelOtwarty(false)} />
           <CofnijPonow
             moznaCofnac={tablica.moznaCofnac}
             moznaPonowic={tablica.moznaPonowic}
@@ -76,13 +82,12 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
   );
 }
 
-function Header({ nazwa, children }: { nazwa: string; children: ReactNode }) {
+function Header({ children }: { children: ReactNode }) {
   return (
     <div id="Header">
       <Link to="/" aria-label="Moje tablice">
         <img src="/logo_1.svg" alt="" />
       </Link>
-      <h1>{nazwa}</h1>
       {children}
     </div>
   );

@@ -85,6 +85,7 @@ export function zacznij() {
   const poOdrzuceniu = vi.fn();
   rozmowa = utworzRozmowe("abc", "kuba", elementy, {
     poStanie: (stan) => stany.push(stan),
+    poNazwie: () => {},
     poKoncu,
     poRuchuInnych: () => {},
     poOdrzuceniu,

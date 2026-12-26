@@ -1,4 +1,5 @@
 // Ekran tablicy (#Board): górny pasek, obecność, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+@use "sass:color";
 @use "zmienne" as *;
 
 #Board{
@@ -16,7 +17,7 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    z-index: 69;
+    z-index: 70; // błąd nazwy leży też nad panelem rysowania
     pointer-events: none;
     > * { pointer-events: auto; }
   }
@@ -26,6 +27,7 @@
   }
 
   #Header {
+    position: relative; // od niego liczy się miejsce błędu nazwy
     min-width: 0; // bez tego długa nazwa wypycha „Zaproś” poza ekran, zamiast się skrócić
     max-width: 320px;
     height: 48px;
@@ -47,16 +49,68 @@
     }
     img { width: 28px; }
     h1 {
-      @include jedna-linia;
+      min-width: 0;
       font-size: 16px;
       font-weight: 600;
       line-height: 24px;
+    }
+    h1 button {
+      @include jedna-linia;
+      @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
+      display: block;
+      max-width: 100%;
+      height: 44px;
+      padding: 0 4px;
+      border: none;
+      border-radius: 16px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      outline-offset: -3px;
+      cursor: text;
+      transition: background-color 0.15s;
+    }
+
+    // W czasie pisania nazwy ramką pola jest sam nagłówek, a cofanie ustępuje mu miejsca.
+    &:has(form) {
+      flex: 0 1 320px;
+      border-color: $color-field;
+      .cofnij-ponow { display: none; }
+    }
+    &:has([aria-invalid="true"]) { border-color: $color-error; }
+    form {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      padding: 0 12px 0 8px;
+      border: none;
+      border-radius: 22px;
+      background: none;
+      color: $color-text;
+      font: 600 16px sans-serif; // przy mniejszym iOS przybliża stronę po wejściu w pole
+      outline-offset: -3px;
+      &[readonly] { color: $color-text-soft; }
+    }
+    .blad-nazwy {
+      position: absolute;
+      top: calc(100% + 10px); // 8 px pod ramką nagłówka
+      left: -2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(320px, 100vw - 32px);
+      padding: 12px;
+      border-radius: 16px;
     }
   }
   .cofnij-ponow {
     flex-shrink: 0;
     display: flex;
-    margin-left: 8px;
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki nagłówka
   }
 

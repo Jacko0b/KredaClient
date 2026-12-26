@@ -1,21 +1,18 @@
 /**
- * Ekran tablicy: miejsce na płótno, panel z nazwą, obecność i paski narzędzi. Łączy rysowanie z src/tablica z rozmową
- * z serwerem z src/polaczenie.
+ * Ekran tablicy: układa miejsce na płótno, nazwę, obecność i paski narzędzi oraz pamięta wybór narzędzia i style.
+ * Rysowanie i rozmowę z serwerem prowadzi useTablica.
  */
-import { useCallback, useRef, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
+import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
-import { Elementy } from "../tablica/elementy";
-import { Historia } from "../tablica/historia";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
-import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import { sluchajSkrotow } from "../tablica/skroty";
 import { CofnijPonow } from "./CofnijPonow";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
 import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
+import { useTablica } from "./useTablica";
 import { Zapros } from "./Zapros";
 
 interface WhiteboardProps extends OpisTablicy {
@@ -24,56 +21,16 @@ interface WhiteboardProps extends OpisTablicy {
   poKoncu: (koniec: KoniecRozmowy) => void;
 }
 
-function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
-  const tablicaRef = useRef<HTMLDivElement>(null);
-  const kontenerRef = useRef<HTMLDivElement>(null);
-  const plotnoRef = useRef<Plotno | null>(null);
-  const rozmowaRef = useRef<Rozmowa | null>(null);
-  const historiaRef = useRef<Historia | null>(null);
+export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
   const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
   const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
   const [style, setStyle] = useState(odczytajStyle);
   const [panelOtwarty, setPanelOtwarty] = useState(false);
-  const [procent, setProcent] = useState(100);
-  const [stan, setStan] = useState(STAN_POCZATKOWY);
-  const [moznaCofnac, setMoznaCofnac] = useState(false);
-  const [moznaPonowic, setMoznaPonowic] = useState(false);
 
   const narzedzie = wybrane === "rysowanie" ? rysujace : wybrane;
   const styl = style[rysujace];
 
-  useEffect(() => {
-    const elementy = new Elementy();
-    const rozmowa = utworzRozmowe(id, nick, elementy, {
-      poStanie: setStan,
-      poKoncu,
-      poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
-    });
-    const historia = new Historia(elementy, {
-      wykonaj: rozmowa.wykonaj,
-      poZmianie: (cofnac, ponowic) => {
-        setMoznaCofnac(cofnac);
-        setMoznaPonowic(ponowic);
-      },
-    });
-    const plotno = utworzPlotno(kontenerRef.current!, elementy, {
-      wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
-      poRuchu: rozmowa.pokazRuch,
-      poWidoku: rozmowa.patrzNa,
-      poProcencie: setProcent,
-    });
-    plotnoRef.current = plotno;
-    rozmowaRef.current = rozmowa;
-    historiaRef.current = historia;
-    return () => {
-      plotno.usun();
-      rozmowa.zakoncz();
-    };
-  }, [id, nick, poKoncu]);
-
-  useEffect(() => {
-    plotnoRef.current?.wybierz(narzedzie, styl);
-  }, [narzedzie, styl]);
+  const tablica = useTablica({ id, nick, poKoncu, narzedzie, styl });
 
   const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };
@@ -81,44 +38,24 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
     zapiszStyle(nowe);
   };
 
-  /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
-  const cofnij = useCallback(() => {
-    if (plotnoRef.current!.trwaZmienianie()) plotnoRef.current!.przerwijZmienianie();
-    else historiaRef.current!.cofnij();
-  }, []);
-  const ponow = useCallback(() => {
-    if (!plotnoRef.current!.trwaZmienianie()) historiaRef.current!.ponow();
-  }, []);
-
-  useEffect(() => {
-    const sluchanie = new AbortController();
-    sluchajSkrotow({ cofnij, ponow }, sluchanie.signal);
-    return () => sluchanie.abort();
-  }, [cofnij, ponow]);
-
-  // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
-  useEffect(() => {
-    const zatrzymajPowiekszanie = (zdarzenie: WheelEvent) => {
-      if (zdarzenie.ctrlKey || zdarzenie.metaKey) zdarzenie.preventDefault();
-    };
-    const tablica = tablicaRef.current!;
-    tablica.addEventListener("wheel", zatrzymajPowiekszanie, { passive: false });
-    return () => tablica.removeEventListener("wheel", zatrzymajPowiekszanie);
-  }, []);
-
   return (
-    <div id="Board" ref={tablicaRef}>
+    <div id="Board" ref={tablica.ekranRef}>
       <div className="gorny-pasek">
         <Header nazwa={nazwa}>
-          <CofnijPonow moznaCofnac={moznaCofnac} moznaPonowic={moznaPonowic} cofnij={cofnij} ponow={ponow} />
+          <CofnijPonow
+            moznaCofnac={tablica.moznaCofnac}
+            moznaPonowic={tablica.moznaPonowic}
+            cofnij={tablica.cofnij}
+            ponow={tablica.ponow}
+          />
         </Header>
         {rola === "wlasciciel" && <Zapros tablica={id} />}
       </div>
-      <Obecnosc stan={stan} polaczPonownie={() => rozmowaRef.current?.polaczPonownie()} />
+      <Obecnosc stan={tablica.stan} polaczPonownie={tablica.polaczPonownie} />
       {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,
           bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
       <div
-        ref={kontenerRef}
+        ref={tablica.kontenerRef}
         className={`plotno ${narzedzie}`}
         onPointerDown={() => panelOtwarty && setPanelOtwarty(false)}
       />
@@ -134,7 +71,7 @@ function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) {
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}
       />
-      <Przyblizanie procent={procent} przybliz={(kierunek) => plotnoRef.current?.przyblizKrokiem(kierunek)} />
+      <Przyblizanie procent={tablica.procent} przybliz={tablica.przybliz} />
     </div>
   );
 }
@@ -150,5 +87,3 @@ function Header({ nazwa, children }: { nazwa: string; children: ReactNode }) {
     </div>
   );
 }
-
-export default Whiteboard;

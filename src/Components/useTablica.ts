@@ -1,0 +1,104 @@
+/**
+ * Życie otwartej tablicy: tworzy i sprząta elementy, rozmowę z serwerem, historię i płótno, łączy je ze sobą i podpina
+ * skróty. Ekran dostaje to, co ma pokazać, i funkcje dla przycisków.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
+import { Elementy } from "../tablica/elementy";
+import { Historia } from "../tablica/historia";
+import type { NazwaNarzedzia } from "../tablica/narzedzia";
+import { utworzPlotno, type Plotno } from "../tablica/plotno";
+import type { Styl } from "../tablica/rodzaje/kreska";
+import { sluchajSkrotow } from "../tablica/skroty";
+
+interface OpcjeTablicy {
+  id: string;
+  nick: string;
+  /** Musi być stała między odświeżeniami. */
+  poKoncu: (koniec: KoniecRozmowy) => void;
+  narzedzie: NazwaNarzedzia;
+  styl: Styl;
+}
+
+export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy) {
+  const ekranRef = useRef<HTMLDivElement>(null);
+  const kontenerRef = useRef<HTMLDivElement>(null);
+  const plotnoRef = useRef<Plotno | null>(null);
+  const rozmowaRef = useRef<Rozmowa | null>(null);
+  const historiaRef = useRef<Historia | null>(null);
+  const [procent, setProcent] = useState(100);
+  const [stan, setStan] = useState(STAN_POCZATKOWY);
+  const [moznaCofnac, setMoznaCofnac] = useState(false);
+  const [moznaPonowic, setMoznaPonowic] = useState(false);
+
+  useEffect(() => {
+    const elementy = new Elementy();
+    const rozmowa = utworzRozmowe(id, nick, elementy, {
+      poStanie: setStan,
+      poKoncu,
+      poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
+    });
+    const historia = new Historia(elementy, {
+      wykonaj: rozmowa.wykonaj,
+      poZmianie: (cofnac, ponowic) => {
+        setMoznaCofnac(cofnac);
+        setMoznaPonowic(ponowic);
+      },
+    });
+    const plotno = utworzPlotno(kontenerRef.current!, elementy, {
+      wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
+      poRuchu: rozmowa.pokazRuch,
+      poWidoku: rozmowa.patrzNa,
+      poProcencie: setProcent,
+    });
+    plotnoRef.current = plotno;
+    rozmowaRef.current = rozmowa;
+    historiaRef.current = historia;
+    return () => {
+      plotno.usun();
+      rozmowa.zakoncz();
+    };
+  }, [id, nick, poKoncu]);
+
+  useEffect(() => {
+    plotnoRef.current?.wybierz(narzedzie, styl);
+  }, [narzedzie, styl]);
+
+  /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
+  const cofnij = useCallback(() => {
+    if (plotnoRef.current!.trwaZmienianie()) plotnoRef.current!.przerwijZmienianie();
+    else historiaRef.current!.cofnij();
+  }, []);
+  const ponow = useCallback(() => {
+    if (!plotnoRef.current!.trwaZmienianie()) historiaRef.current!.ponow();
+  }, []);
+
+  useEffect(() => {
+    const sluchanie = new AbortController();
+    sluchajSkrotow({ cofnij, ponow }, sluchanie.signal);
+    return () => sluchanie.abort();
+  }, [cofnij, ponow]);
+
+  // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
+  useEffect(() => {
+    const zatrzymajPowiekszanie = (zdarzenie: WheelEvent) => {
+      if (zdarzenie.ctrlKey || zdarzenie.metaKey) zdarzenie.preventDefault();
+    };
+    const ekran = ekranRef.current!;
+    ekran.addEventListener("wheel", zatrzymajPowiekszanie, { passive: false });
+    return () => ekran.removeEventListener("wheel", zatrzymajPowiekszanie);
+  }, []);
+
+  return {
+    ekranRef,
+    kontenerRef,
+    stan,
+    procent,
+    moznaCofnac,
+    moznaPonowic,
+    cofnij,
+    ponow,
+    przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
+    polaczPonownie: () => rozmowaRef.current?.polaczPonownie(),
+  };
+}

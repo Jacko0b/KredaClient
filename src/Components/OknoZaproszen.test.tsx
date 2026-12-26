@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OknoZaproszen } from "./OknoZaproszen";
+import "./okno.atrapa";
 
 const DLUGI_NICK = "k".repeat(30);
 const serwer = { zaproszenia: [] as object[], czlonkowie: [] as object[], odmawia: false };
@@ -24,10 +25,7 @@ async function odpowiedz(sciezka: string, { method, body }: RequestInit): Promis
 beforeEach(() => {
   Object.assign(serwer, { zaproszenia: [], czlonkowie: [{ id: 2, nick: DLUGI_NICK, rola: "czlonek" }], odmawia: false });
   vi.stubGlobal("fetch", vi.fn(odpowiedz));
-  // jsdom nie umie otwierać okien ani przewijać.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
+  // jsdom nie umie przewijać.
   Element.prototype.scrollIntoView = () => {};
 });
 
@@ -42,6 +40,17 @@ async function pokaz() {
   await screen.findByRole("heading", { name: /Osoby na tablicy/ });
   return osoba;
 }
+
+it("naciśnięcie tła zamyka okno, a naciśnięcie jego treści nie", async () => {
+  const poZamknieciu = vi.fn();
+  render(<OknoZaproszen tablica="abc" poZamknieciu={poZamknieciu} />);
+  const naglowek = await screen.findByRole("heading", { name: /Osoby na tablicy/ });
+
+  await userEvent.click(naglowek);
+  expect(poZamknieciu).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("dialog", { name: "Zaproś na tablicę" }));
+  expect(poZamknieciu).toHaveBeenCalledOnce();
+});
 
 it("nowy link da się skopiować, a po cofnięciu znika razem z wierszem", async () => {
   const osoba = await pokaz();

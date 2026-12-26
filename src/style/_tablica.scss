@@ -7,6 +7,10 @@
   height: 100%;
   touch-action: pan-x pan-y; // palce i szybkie stukanie w panele nie powiększają strony
 
+  // Odległość panelu rysowania od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
+  --dol-panelu-rysowania: 140px; // nad przybliżaniem, które stoi nad paskiem
+  @media #{$przyblizanie-obok} { --dol-panelu-rysowania: 84px; }
+
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
   .gorny-pasek {
@@ -65,7 +69,8 @@
   // Kolumna z prawej strony: lista, a pod nią karta połączenia i komunikaty. Gdy brakuje wysokości, przewija się lista.
   .osoby {
     position: fixed;
-    top: 72px;
+    --gora: 72px;
+    top: var(--gora);
     left: 16px;
     right: 16px;
     z-index: 68; // pod paskami narzędzi
@@ -73,7 +78,8 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 8px;
-    max-height: calc(100dvh - 328px); // zostawia miejsce na panel rysowania i przybliżanie
+    // Kończy się 8 px nad panelem rysowania.
+    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-rysowania) - #{$wysokosc-panelu-rysowania + 8px});
     pointer-events: none;
     > * { pointer-events: auto; }
 
@@ -82,10 +88,7 @@
       width: min(240px, 100vw - 408px); // obok panelu rysowania, który sięga do 384 px
       max-height: calc(100dvh - 152px);
     }
-    @media #{$okno-niskie} {
-      top: 16px;
-      max-height: calc(100dvh - 216px);
-    }
+    @media #{$okno-niskie} { --gora: 16px; }
   }
 
   .lista-osob {
@@ -315,14 +318,13 @@
   // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
   .panel-rysowania {
     @include na-srodku-w-poziomie;
-    bottom: 140px; // nad przybliżaniem, które stoi nad paskiem
+    bottom: var(--dol-panelu-rysowania);
     width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
     flex-direction: column;
     gap: 4px;
     padding: 6px;
 
-    @media #{$przyblizanie-obok} { bottom: 84px; }
     // Z prawej strony pionowego paska, pod nagłówkiem.
     @media #{$pasek-pionowy} {
       top: 72px;

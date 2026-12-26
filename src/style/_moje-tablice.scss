@@ -16,7 +16,6 @@
     }
     .nick {
       @include jedna-linia;
-      max-width: 160px;
       margin-left: auto;
       color: $color-text-soft;
       font-size: 14px;

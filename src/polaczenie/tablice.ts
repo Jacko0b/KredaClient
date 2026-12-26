@@ -9,6 +9,8 @@ export interface WpisListy {
   rola: Rola;
   /** Czas UTC w zapisie ISO 8601. */
   utworzono: string;
+  /** Kiedy pytająca osoba ostatnio używała tablicy, w tym samym zapisie. Brak, gdy jeszcze na niej nie była. */
+  uzyto?: string;
 }
 
 export interface MojeTablice {
@@ -16,7 +18,7 @@ export interface MojeTablice {
   tablice: WpisListy[];
 }
 
-/** Zwraca nick zalogowanej osoby i jej tablice od najnowszej. */
+/** Zwraca nick zalogowanej osoby i jej tablice od ostatnio przez nią używanej. */
 export async function pobierzMojeTablice(): Promise<MojeTablice> {
   return (await zapytajJakoOsoba("GET", "/api/tablice")).json();
 }

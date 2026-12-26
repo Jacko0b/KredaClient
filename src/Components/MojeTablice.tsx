@@ -89,12 +89,15 @@ function Lista({ tablice }: { tablice: WpisListy[] }) {
 }
 
 function Wiersz({ tablica }: { tablica: WpisListy }) {
-  const utworzono = new Date(tablica.utworzono);
+  const chwila = tablica.uzyto ?? tablica.utworzono;
+  const data = new Date(chwila);
   return (
     <Link to={`/tablica/${tablica.id}`}>
       <span className="opis">
         <span className="nazwa">{tablica.nazwa}</span>
-        <time dateTime={tablica.utworzono}>{`${DZIEN.format(utworzono)}, ${GODZINA.format(utworzono)}`}</time>
+        <time dateTime={chwila}>
+          {`${tablica.uzyto ? "Używana" : "Utworzona"} ${DZIEN.format(data)}, ${GODZINA.format(data)}`}
+        </time>
       </span>
       <span>{NAZWY_ROL[tablica.rola]}</span>
       <span aria-hidden="true">›</span>

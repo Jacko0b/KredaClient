@@ -143,7 +143,7 @@ it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
   const { kontener, plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
-  expect(kontener.childElementCount).toBe(3);
+  expect(kontener.childElementCount).toBe(4); // trzy warstwy i kursory
 
   plotno.usun();
   wskaznik("pointerdown", 10, 20);

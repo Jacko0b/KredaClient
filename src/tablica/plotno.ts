@@ -4,6 +4,7 @@
 import type { DoNarysowania, Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
+import { utworzKursory, type CudzyKursor } from "./kursory";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
@@ -20,6 +21,8 @@ export interface Plotno {
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  pokazCudzyKursor(kursor: CudzyKursor): void;
+  schowajCudzyKursor(karta: number): void;
   /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
   przyblizKrokiem(kierunek: 1 | -1): void;
   /** Czy trwa ruch narzędziem, które zmienia tablicę, np. rysowanie. Przesuwanie widoku się nie liczy. */
@@ -38,6 +41,8 @@ export interface Sluchacze {
   poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. */
   poWidoku?(obszar: Obrys): void;
+  /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
+  poWskazaniu?(miejsce: Punkt): void;
   /** Nowe przybliżenie w procentach. Na początku jest 100. */
   poProcencie?(procent: number): void;
 }
@@ -58,6 +63,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     narysuj(ctx, [...ruchInnych, ...mojRuch], obszar),
   );
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
+  const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => {
     warstwy.forEach((warstwa) => warstwa.dopasuj());
@@ -73,6 +79,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     },
     przesunWidok,
     przyblizDo,
+    wskazano: (miejsce) => sluchacze.poWskazaniu?.(miejsce),
   });
 
   function przesunWidok(dx: number, dy: number) {
@@ -98,6 +105,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
     if (mojRuch.length > 0 || ruchInnych.length > 0) warstwaNaZywo.nadaz();
+    kursory.nadaz();
     oglosWidok();
   }
 
@@ -149,6 +157,8 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       ruchInnych = ruch;
       warstwaNaZywo.odswiez(zmieniony);
     },
+    pokazCudzyKursor: kursory.pokaz,
+    schowajCudzyKursor: kursory.schowaj,
     przyblizKrokiem(kierunek) {
       const prog = nastepnyProg(procent(widok), kierunek);
       if (prog === undefined || wskaznik.trwaRuch()) return;
@@ -161,6 +171,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       wskaznik.usun();
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());
+      kursory.usun();
     },
   };
 }

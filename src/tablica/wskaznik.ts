@@ -25,6 +25,8 @@ export interface Sterowanie {
   przesunWidok(dx: number, dy: number): void;
   /** Zmienia przybliżenie (w granicach zakresu) tak, że miejsce pod punktem płótna zostaje pod nim. */
   przyblizDo(przyblizenie: number, naPlotnie: Punkt): void;
+  /** Mysz, pierwszy palec albo pen ruszyły się i wskazują to miejsce tablicy. */
+  wskazano(miejsce: Punkt): void;
 }
 
 interface Ruch {
@@ -56,7 +58,7 @@ function rozstaw(wskazniki: Map<number, Punkt>): number {
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, przesunWidok, przyblizDo } = sterowanie;
+  const { wybraneNarzedzie, reka, przerwij, przesunWidok, przyblizDo, wskazano } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
@@ -64,6 +66,14 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function naPlotnie({ x, y }: Punkt): Punkt {
     const { left, top } = kontener.getBoundingClientRect();
     return { x: x - left, y: y - top };
+  }
+
+  function zglosMiejsce({ clientX, clientY }: MouseEvent) {
+    wskazano(punktNaTablicy(widok, naPlotnie({ x: clientX, y: clientY })));
+  }
+
+  function zglosMiejsceWskaznika(zdarzenie: PointerEvent) {
+    if (zdarzenie.isPrimary) zglosMiejsce(zdarzenie);
   }
 
   /** Punkt dla narzędzia, które zmienia tablicę. */
@@ -199,12 +209,16 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     } else {
       przesunWidok(dlugoscNaTablicy(widok, deltaX), dlugoscNaTablicy(widok, deltaY));
     }
+    zglosMiejsce(zdarzenie); // tablica przesunęła się pod nieruchomą myszą
   }
 
   const sluchanie = new AbortController();
   const { signal } = sluchanie;
   kontener.addEventListener("pointerdown", nacisnieto, { signal });
   kontener.addEventListener("pointermove", przesunieto, { signal });
+  // Po narzędziach, bo łapka w tym samym zdarzeniu przesuwa widok, od którego zależy miejsce.
+  kontener.addEventListener("pointerdown", zglosMiejsceWskaznika, { signal });
+  kontener.addEventListener("pointermove", zglosMiejsceWskaznika, { signal });
   kontener.addEventListener("touchmove", przesunietoPalce, { signal, passive: true });
   kontener.addEventListener("pointerup", puszczono, { signal });
   kontener.addEventListener("pointercancel", puszczono, { signal }); // system przerwał ruch: to, co narysowane, zostaje

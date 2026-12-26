@@ -347,6 +347,53 @@
     }
   }
 
+  // Cudze kursory. Miejsce, układ i kolor ustawia tablica/kursory.ts.
+  .kursory {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+
+    // Element 0×0, którego układ współrzędnych to tablica.
+    > div {
+      position: absolute;
+      transform-origin: 0 0;
+    }
+    // Każdy kursor: punkt w miejscu ostrza, przeskalowany z powrotem do pikseli ekranu.
+    > div > div {
+      position: absolute;
+      scale: var(--odskala);
+      transform-origin: 0 0;
+      transition: translate 100ms linear;
+    }
+    svg {
+      position: absolute;
+      top: -2px;
+      left: -2px;
+      fill: var(--kolor);
+      stroke: $color-bg;
+      stroke-width: 1.5px;
+      stroke-linejoin: round;
+    }
+    span {
+      @include jedna-linia;
+      position: absolute;
+      top: 18px;
+      left: 14px;
+      width: max-content;
+      max-width: 140px;
+      height: 20px;
+      padding: 0 8px;
+      border-radius: 10px;
+      background-color: var(--kolor);
+      box-shadow: 0 0 0 1px $color-bg;
+      color: $color-bg;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 20px;
+    }
+  }
+
   // —— pasek narzędzi ————————————————————————————————————————————————
   .pasek-narzedzi {
     @include na-srodku-w-poziomie;

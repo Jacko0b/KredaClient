@@ -449,6 +449,19 @@ dialog {
       flex-shrink: 0;
       padding: 0 12px;
     }
+    // Przed usunięciem trzeba widzieć cały nick, więc tekst dostaje całą szerokość, a przyciski schodzą pod niego.
+    &.pytanie {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      padding: 8px 0;
+      .opis {
+        flex-basis: 100%;
+        > * {
+          white-space: normal;
+          overflow-wrap: anywhere; // nick nie ma spacji
+        }
+      }
+    }
   }
   .opis {
     flex: 1;

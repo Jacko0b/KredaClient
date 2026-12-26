@@ -39,13 +39,14 @@ export interface KoniecRozmowy {
 }
 
 export interface SluchaczeRozmowy {
-  kursory: EkranKursorow;
   poStanie(stan: StanRozmowy): void;
   /** Tak teraz nazywa się tablica. */
   poNazwie(nazwa: string): void;
   /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
   poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  /** Pokazuje i chowa cudze kursory. */
+  kursory: EkranKursorow;
   /** Moja lista się nie zapisze, a jej zmiany zniknęły już z `Elementy`. */
   poOdrzuceniu(idListy: string): void;
 }

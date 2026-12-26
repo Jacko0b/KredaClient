@@ -37,6 +37,7 @@ export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy)
       poStanie: setStan,
       poKoncu,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
+      poOdrzuceniu: (idListy) => historia.odrzucono(idListy),
     });
     const historia = new Historia(elementy, {
       wykonaj: rozmowa.wykonaj,

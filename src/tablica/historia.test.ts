@@ -1,7 +1,7 @@
-/** Testy historii na prawdziwych elementach: kolejność cofania, ponawianie i działania z wielu list. */
+/** Testy historii na prawdziwych elementach: kolejność cofania, ponawianie, działania z wielu list i listy odrzucone. */
 import { beforeEach, expect, it, vi } from "vitest";
 import { MAKS_ROZMIAR } from "../polaczenie/protokol";
-import { Elementy, type MojaZmiana } from "./elementy";
+import { Elementy, type Lista, type MojaZmiana } from "./elementy";
 import { Historia } from "./historia";
 import { NAJWIECEJ_ELEMENTOW } from "./narzedzia/gumka";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
@@ -14,15 +14,18 @@ const usuniecie = (id: string): MojaZmiana => ({ operacja: "usun", id });
 let elementy: Elementy;
 let historia: Historia;
 let wyslane: MojaZmiana[][];
+let listy: Lista[];
 const poZmianie = vi.fn();
 beforeEach(() => {
   elementy = new Elementy();
   wyslane = [];
+  listy = [];
   poZmianie.mockClear();
   historia = new Historia(elementy, {
-    wykonaj(zmiany) {
-      elementy.wykonaj({ id: crypto.randomUUID(), zmiany });
-      wyslane.push(zmiany);
+    wykonaj(lista) {
+      elementy.wykonaj(lista);
+      listy.push(lista);
+      wyslane.push(lista.zmiany);
     },
     poZmianie,
   });
@@ -124,4 +127,94 @@ it("przywrócenie wszystkiego, co usuwa jeden ruch gumką, mieści się w wiadom
 
   const wiadomosc = JSON.stringify({ typ: "zmiana", id: crypto.randomUUID(), zmiany: wyslane.at(-1) });
   expect(wiadomosc.length).toBeLessThanOrEqual(MAKS_ROZMIAR);
+});
+
+/** Serwer odrzuca listę o podanym numerze, licząc od zera w kolejności wysłania. */
+function odrzuc(numer: number) {
+  elementy.wycofaj(listy[numer]);
+  historia.odrzucono(listy[numer].id);
+}
+
+it("odrzucone działanie znika z historii, także gdy zdążyłem je cofnąć", () => {
+  historia.wykonaj([[dodanie("a")]]);
+  historia.wykonaj([[dodanie("b")]]);
+  historia.cofnij();
+
+  odrzuc(1);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, false);
+  odrzuc(0);
+  expect(poZmianie).toHaveBeenLastCalledWith(false, false);
+});
+
+it("z działania o kilku listach cofa i ponawia tylko przyjęte", () => {
+  historia.wykonaj([[dodanie("a")], [dodanie("b")], [dodanie("c")]]);
+  odrzuc(1);
+
+  historia.cofnij();
+  expect(wyslane.slice(3)).toEqual([[usuniecie("c")], [usuniecie("a")]]);
+  historia.ponow();
+  expect(widoczne()).toEqual(["a", "c"]);
+});
+
+it("odrzucone cofnięcie i odrzucone ponowienie można powtórzyć", () => {
+  historia.wykonaj([[dodanie("a")]]);
+  historia.cofnij();
+  odrzuc(1);
+  expect(widoczne()).toEqual(["a"]);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, false);
+
+  historia.cofnij();
+  historia.ponow();
+  odrzuc(3);
+  expect(widoczne()).toEqual([]);
+  expect(poZmianie).toHaveBeenLastCalledWith(false, true);
+
+  historia.ponow();
+  expect(widoczne()).toEqual(["a"]);
+});
+
+it("gdy z cofnięcia kilku list odrzucona jest jedna, da się dokończyć cofanie albo ponowić resztę", () => {
+  historia.wykonaj([[dodanie("a")], [dodanie("b")]]);
+  historia.cofnij(); // najpierw „b”, potem „a”
+  odrzuc(3);
+  expect(widoczne()).toEqual(["a"]);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, true);
+
+  historia.ponow();
+  expect(wyslane.at(-1)).toEqual([{ operacja: "dodaj", id: "b" }]);
+  historia.cofnij();
+  expect(widoczne()).toEqual([]);
+});
+
+it("działanie z odrzuconym cofnięciem wraca na swoje miejsce, pod nowsze", () => {
+  historia.wykonaj([[dodanie("a")]]);
+  historia.cofnij();
+  historia.wykonaj([[dodanie("b")]]);
+  odrzuc(1);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, false);
+
+  historia.cofnij();
+  expect(widoczne()).toEqual(["a"]);
+  historia.cofnij();
+  expect(widoczne()).toEqual([]);
+});
+
+it("po nowym działaniu odrzucone ponowienie nie wraca do ponowienia", () => {
+  historia.wykonaj([[dodanie("a")]]);
+  historia.cofnij();
+  historia.ponow();
+  historia.wykonaj([[dodanie("b")]]);
+  odrzuc(2);
+
+  historia.ponow();
+  expect(widoczne()).toEqual(["b"]);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, false);
+});
+
+it("lista odrzucona od razu, jeszcze w trakcie wykonywania, nie trafia do historii", () => {
+  historia = new Historia(elementy, { wykonaj: ({ id }) => historia.odrzucono(id), poZmianie });
+
+  historia.wykonaj([[dodanie("a")], [dodanie("b")]]);
+
+  expect(poZmianie, "przyciski są nadal nieaktywne").not.toHaveBeenCalled();
 });

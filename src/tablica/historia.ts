@@ -1,22 +1,39 @@
 /**
  * Moje działania z tej karty, które można cofnąć i ponowić. Cofnięcie to zwykła zmiana odwrotna, więc historia nie zna
- * rodzajów elementów ani serwera.
+ * rodzajów elementów. O serwerze wie tylko tyle, że może odrzucić listę, a wtedy liczy się stan sprzed jej wysłania.
  */
-import type { Elementy, MojaZmiana } from "./elementy";
+import type { Elementy, Lista, MojaZmiana } from "./elementy";
 
 /** Jedno działanie to czasem kilka list zmian: bardzo długa kreska nie mieści się w jednej wiadomości. */
 export type Dzialanie = MojaZmiana[][];
 
 export interface OtoczenieHistorii {
-  /** Wykonuje jedną listę zmian. */
-  wykonaj(zmiany: MojaZmiana[]): void;
+  /** Wykonuje jedną listę zmian. O jej odrzuceniu, choćby natychmiastowym, historia dowiaduje się z `odrzucono`. */
+  wykonaj(lista: Lista): void;
   /** Woła się tylko wtedy, gdy któraś z odpowiedzi jest inna niż poprzednio. Na początku obie to „nie”. */
   poZmianie(moznaCofnac: boolean, moznaPonowic: boolean): void;
 }
 
+/** Lista z działania, które serwer przyjmuje lub odrzuca niezależnie od pozostałych. */
+interface Czesc {
+  /** Numer działania. Późniejsze ma większy. */
+  dzialanie: number;
+  /** Wykonanie, a po nim na zmianę cofnięcia i ponowienia, bez odrzuconych. O stanie części mówi ostatni krok. */
+  kroki: Krok[];
+}
+
+interface Krok {
+  idListy: string;
+  odwrotne: MojaZmiana[];
+  cofa: boolean;
+  /** Numer najnowszego działania w chwili tego kroku. Cofniętej części nie da się ponowić, gdy przybyło następne. */
+  najnowsze: number;
+}
+
 export class Historia {
-  private doCofniecia: Dzialanie[] = [];
-  private doPonowienia: Dzialanie[] = [];
+  /** Od najstarszej. */
+  private czesci: Czesc[] = [];
+  private najnowsze = 0;
   private zgloszone = { cofnac: false, ponowic: false };
   private readonly elementy: Elementy;
   private readonly otoczenie: OtoczenieHistorii;
@@ -27,37 +44,67 @@ export class Historia {
   }
 
   wykonaj(dzialanie: Dzialanie) {
-    this.doPonowienia = [];
-    this.zrob(dzialanie, this.doCofniecia);
+    this.najnowsze++;
+    for (const zmiany of dzialanie) {
+      const czesc: Czesc = { dzialanie: this.najnowsze, kroki: [] };
+      this.czesci.push(czesc);
+      this.zrobKrok(czesc, zmiany, false);
+    }
+    this.zglos();
   }
 
   cofnij() {
-    const dzialanie = this.doCofniecia.pop();
-    if (dzialanie) this.zrob(dzialanie, this.doPonowienia);
+    this.odwrocPierwszeDzialanie(this.czesci.filter(moznaCofnac).reverse());
   }
 
   ponow() {
-    const dzialanie = this.doPonowienia.pop();
-    if (dzialanie) this.zrob(dzialanie, this.doCofniecia);
+    this.odwrocPierwszeDzialanie(this.czesci.filter((czesc) => this.moznaPonowic(czesc)));
   }
 
-  /** Wykonuje działanie, a odwrotne do niego odkłada na wskazany stos. */
-  private zrob(dzialanie: Dzialanie, naStos: Dzialanie[]) {
-    const odwrotne = dzialanie.map((zmiany) => {
-      const odwrotna = this.elementy.odwroc(zmiany); // przed wykonaniem, bo zależy od obecnego stanu
-      this.otoczenie.wykonaj(zmiany);
-      return odwrotna;
-    });
-    naStos.push(odwrotne.reverse());
+  /** Serwer nie przyjął listy. Bez pierwszej części w ogóle nie było, a bez późniejszej jest taka jak przed nią. */
+  odrzucono(idListy: string) {
+    const czesc = this.czesci.find(({ kroki }) => kroki.some((krok) => krok.idListy === idListy));
+    if (!czesc) return;
+    if (czesc.kroki[0].idListy === idListy) this.czesci = this.czesci.filter((inna) => inna !== czesc);
+    else czesc.kroki = czesc.kroki.filter((krok) => krok.idListy !== idListy);
     this.zglos();
+  }
+
+  /** Odwraca te z podanych części, które należą do tego samego działania co pierwsza. */
+  private odwrocPierwszeDzialanie(czesci: Czesc[]) {
+    for (const czesc of czesci.filter(({ dzialanie }) => dzialanie === czesci[0].dzialanie)) {
+      const { odwrotne, cofa } = ostatniKrok(czesc);
+      this.zrobKrok(czesc, odwrotne, !cofa);
+    }
+    this.zglos();
+  }
+
+  private zrobKrok(czesc: Czesc, zmiany: MojaZmiana[], cofa: boolean) {
+    const lista = { id: crypto.randomUUID(), zmiany };
+    const odwrotne = this.elementy.odwroc(zmiany); // przed wykonaniem, bo zależy od obecnego stanu
+    czesc.kroki.push({ idListy: lista.id, odwrotne, cofa, najnowsze: this.najnowsze });
+    this.otoczenie.wykonaj(lista);
+  }
+
+  private moznaPonowic(czesc: Czesc): boolean {
+    const { cofa, najnowsze } = ostatniKrok(czesc);
+    return cofa && najnowsze === this.najnowsze;
   }
 
   /** Bez porównania każda kreska odświeżałaby ekran, choć przyciski się nie zmieniają. */
   private zglos() {
-    const cofnac = this.doCofniecia.length > 0;
-    const ponowic = this.doPonowienia.length > 0;
+    const cofnac = this.czesci.some(moznaCofnac);
+    const ponowic = this.czesci.some((czesc) => this.moznaPonowic(czesc));
     if (cofnac === this.zgloszone.cofnac && ponowic === this.zgloszone.ponowic) return;
     this.zgloszone = { cofnac, ponowic };
     this.otoczenie.poZmianie(cofnac, ponowic);
   }
+}
+
+function ostatniKrok({ kroki }: Czesc): Krok {
+  return kroki[kroki.length - 1];
+}
+
+function moznaCofnac(czesc: Czesc): boolean {
+  return !ostatniKrok(czesc).cofa;
 }

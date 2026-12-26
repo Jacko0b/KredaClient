@@ -58,7 +58,7 @@ function WierszCzlonka({ osoba, usun }: { osoba: Czlonek; usun: () => Promise<vo
   }
   const trwa = etap === "usuwanie";
   return (
-    <li>
+    <li className="pytanie">
       <Opis glowny="Usunąć tę osobę?" dodatkowy={osoba.nick} />
       <button
         key="anuluj" // bez klucza React przerobiłby na ten przycisk poprzedni „Usuń” i autoFocus by nie zadziałał

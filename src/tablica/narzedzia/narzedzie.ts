@@ -10,6 +10,8 @@ export type PunktWskaznika = PunktKreski;
 export interface Narzedzie {
   /** Narzędzie przesuwa tablicę, zamiast ją zmieniać: dostaje jeden punkt na ruch i ma inny kursor. */
   przesuwaWidok?: true;
+  /** Narzędzie tylko coś pokazuje, więc jego ruchu nie ma czego cofać ani przerywać. */
+  tylkoPokazuje?: true;
   nacisnieto(punkt: PunktWskaznika): void;
   /** Dostaje wszystkie punkty od poprzedniego wywołania, bo przeglądarka zbiera je i oddaje raz na klatkę. */
   przesunieto(punkty: PunktWskaznika[]): void;
@@ -33,6 +35,8 @@ export interface Otoczenie {
    * się w wiadomości.
    */
   wykonaj(listy: Zmiana[][]): void;
+  /** Dopisuje część mojego śladu lasera. Pierwszy punkt to koniec poprzedniej części tego samego ruchu. */
+  swiec(punkty: Punkt[]): void;
   /** Przesuwa widok o podany odcinek tablicy. */
   przesunWidok(dx: number, dy: number): void;
 }

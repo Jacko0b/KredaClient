@@ -51,7 +51,7 @@ export function kreskaZPunktow(id: string, { kolor, grubosc, krycie }: Styl, pun
 }
 
 /** Odwrotność `kreskaZPunktow`: zerowe przesunięcie na początku nie jest osobnym punktem. */
-export function punktyKreski({ x, y, przesuniecia }: Kreska): PunktKreski[] {
+export function punktyKreski({ x, y, przesuniecia }: Pick<Kreska, "x" | "y" | "przesuniecia">): PunktKreski[] {
   const [dx, dy, nacisk] = przesuniecia[0] ?? [];
   const punkty: PunktKreski[] = [{ x, y, nacisk }];
   const niesieNacisk = dx === 0 && dy === 0 && nacisk !== undefined;

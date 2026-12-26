@@ -97,7 +97,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   );
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) => {
     narysuj(ctx, [...ruchInnych, ...mojRuch], obszar);
-    slady.narysuj(ctx, obszar);
+    slady.narysuj(ctx);
   });
   const slady = utworzSlady(warstwaNaZywo.odswiez, (piksele) => dlugoscNaTablicy(widok, piksele));
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];

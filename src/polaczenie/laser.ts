@@ -8,15 +8,15 @@ const ODSTEP = 50;
 
 /** Zwraca funkcję, która dostaje każdą nową część mojego śladu, razem z końcem poprzedniej. */
 export function wysylanieSladu(wyslij: (czesc: CzescSladu) => void): (punkty: Punkt[]) => void {
-  /** Osobne linie, np. po puszczeniu i ponownym naciśnięciu. Każda idzie we własnej wiadomości. */
+  /** Części, których nie da się połączyć. Każda idzie we własnej wiadomości. */
   const czekaja: Punkt[][] = [];
 
   const wyslijNastepna = najwyzejCo(ODSTEP, () => {
-    const linia = czekaja.shift();
-    if (!linia) return;
-    const [{ x, y }, ...dalsze] = linia;
+    const czesc = czekaja.shift();
+    if (!czesc) return;
+    const [{ x, y }, ...dalsze] = czesc;
     const przesuniecia = dalsze.map(
-      (punkt, i): [number, number] => [punkt.x - linia[i].x, punkt.y - linia[i].y],
+      (punkt, i): [number, number] => [punkt.x - czesc[i].x, punkt.y - czesc[i].y],
     );
     wyslij({ x, y, przesuniecia });
     if (czekaja.length > 0) wyslijNastepna();
@@ -24,7 +24,8 @@ export function wysylanieSladu(wyslij: (czesc: CzescSladu) => void): (punkty: Pu
 
   return (punkty) => {
     const ostatnia = czekaja.at(-1);
-    if (ostatnia && ciagnieSieDalej(ostatnia, punkty)) ostatnia.push(...punkty.slice(1));
+    // Naciśnięcie idzie samo, bo po części z jednym punktem odbiorca poznaje nową linię.
+    if (ostatnia && ostatnia.length > 1 && ciagnieSieDalej(ostatnia, punkty)) ostatnia.push(...punkty.slice(1));
     else czekaja.push([...punkty]);
     wyslijNastepna();
   };

@@ -1,12 +1,15 @@
 /** Kreska: gładka linia wzdłuż punktów, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Punkt } from "../geometria";
+import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Obrys, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
 import { luki, naOdcinku, podzielNaOdcinki, type PunktLinii } from "../krzywa";
-import { wypelnijLinie } from "../wypelnienie";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
 const NAJCIENSZA_CZESC = 0.35; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
+// Odcinków w jednym fill(). Jego czas rośnie dużo szybciej niż ich liczba.
+const PORCJA = 10;
+// W pikselach płótna. Linia z odcinków przy 0,25 leży już prawie na krzywej, ale w powiększeniu widać na grubej linii kanty.
+const DOKLADNOSC_RYSOWANIA = 0.05;
 const DOKLADNOSC_TRAFIANIA = 1;
 
 export interface Styl {
@@ -82,11 +85,9 @@ export const kreska: Rodzaj<Kreska> = {
     const maNacisk = element.przesuniecia.some(([, , nacisk]) => nacisk !== undefined);
     // Linii bez długości stroke() nie rysuje.
     const kropka = element.przesuniecia.every(([dx, dy]) => dx === 0 && dy === 0);
+    const narysujLinie = maNacisk || kropka ? wypelnijLinie : pociagnijLinie;
     const widoczny = czescWspolna(kreska.obrys(element), obszar);
-    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => {
-      if (maNacisk || kropka) wypelnijLinie(ctx, liniaKreski(element), element.kolor, obszar);
-      else pociagnijLinie(ctx, element);
-    });
+    narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => narysujLinie(ctx, element, obszar));
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {
@@ -127,4 +128,42 @@ function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
     ctx.quadraticCurveTo(sterujacy.x, sterujacy.y, cel.x, cel.y);
   }
   ctx.stroke();
+}
+
+/**
+ * Linia o zmiennej grubości albo kropka: czworokąt wzdłuż każdego odcinka i koło na jego końcu. Koło na początku ma tylko
+ * pierwszy, bo przed innymi leży albo koło poprzedniego, albo część linii spoza obszaru. Wszystko obiega się w tę samą
+ * stronę, więc tam, gdzie części na siebie zachodzą, nie ma dziur.
+ */
+function wypelnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {
+  const skala = ctx.getTransform().a;
+  const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_RYSOWANIA / skala, obszar);
+  ctx.fillStyle = element.kolor;
+  for (let i = 0; i < odcinki.length; i += PORCJA) {
+    ctx.beginPath();
+    if (i === 0) dodajKolo(ctx, odcinki[0].od);
+    for (const { od, cel } of odcinki.slice(i, i + PORCJA)) {
+      dodajKolo(ctx, cel);
+      dodajOdcinek(ctx, od, cel);
+    }
+    ctx.fill();
+  }
+}
+
+function dodajKolo(ctx: CanvasRenderingContext2D, { x, y, promien }: PunktLinii) {
+  ctx.moveTo(x + promien, y);
+  ctx.arc(x, y, promien, 0, 2 * Math.PI);
+}
+
+function dodajOdcinek(ctx: CanvasRenderingContext2D, od: PunktLinii, cel: PunktLinii) {
+  const dlugosc = odleglosc(od, cel);
+  if (dlugosc === 0) return;
+  // Wektor długości 1, prostopadły do odcinka.
+  const px = (cel.y - od.y) / dlugosc;
+  const py = -(cel.x - od.x) / dlugosc;
+  ctx.moveTo(od.x + px * od.promien, od.y + py * od.promien);
+  ctx.lineTo(cel.x + px * cel.promien, cel.y + py * cel.promien);
+  ctx.lineTo(cel.x - px * cel.promien, cel.y - py * cel.promien);
+  ctx.lineTo(od.x - px * od.promien, od.y - py * od.promien);
+  ctx.closePath();
 }

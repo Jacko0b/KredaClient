@@ -2,25 +2,15 @@
  * Ślady lasera, moje i cudze: świecące linie, które gasną od ogona i znikają. Żyją tylko tutaj, więc nie ma ich w
  * `Elementy`, w historii ani na serwerze.
  */
-import { czescWspolna, suma, type Obrys, type Punkt } from "./geometria";
-import { narysujZKryciem } from "./krycie";
-import { wypelnijLinie } from "./wypelnienie";
+import { otoczenie, suma, type Obrys, type Punkt } from "./geometria";
+import { NAJWIECEJ_PUNKTOW_KARTY } from "./limity";
+import { utworzMalowanieSladow, ZASIEG_SLADU } from "./malowanieSladow";
 
 /** Tyle milisekund żyje punkt śladu, a przez ostatnie GASNIE z nich się zwęża. */
 const ZYJE = 2000;
 const GASNIE = 1200;
-/** Tyle najwyżej pokazujemy na żywo z jednej karty: punktów śladu i, osobno, punktów rysowanych kresek. */
-export const NAJWIECEJ_PUNKTOW_KARTY = 5000;
 /** Numer, pod którym leżą moje ślady. Karty na serwerze liczą się od 1. */
 export const MOJA_KARTA = 0;
-
-// Od spodu. Szerokości w pikselach ekranu, więc ślad jest tak samo gruby przy każdym przybliżeniu. Bez `kolor`: barwa osoby.
-const WARSTWY: { szerokosc: number; krycie: number; kolor?: string }[] = [
-  { szerokosc: 18, krycie: 25 },
-  { szerokosc: 6, krycie: 100 },
-  { szerokosc: 2, krycie: 90, kolor: "#ffffff" },
-];
-const PROMIEN = Math.max(...WARSTWY.map(({ szerokosc }) => szerokosc)) / 2;
 
 interface PunktSladu extends Punkt {
   czas: number;
@@ -31,10 +21,13 @@ interface Slad {
   punkty: PunktSladu[];
 }
 
-/** Czy części można połączyć w jedną linię: `punkty` zaczynają się tam, gdzie kończy się `linia`. */
-export function ciagnieSieDalej(linia: Punkt[], [poczatek]: Punkt[]): boolean {
+/**
+ * Czy `czesc` jest dalszym ciągiem linii, czyli zaczyna się tam, gdzie ona się kończy. Jeden punkt to naciśnięcie, więc
+ * zaczyna nową linię także w tym samym miejscu.
+ */
+export function ciagnieSieDalej(linia: Punkt[], czesc: Punkt[]): boolean {
   const koniec = linia[linia.length - 1];
-  return poczatek.x === koniec.x && poczatek.y === koniec.y;
+  return czesc.length > 1 && czesc[0].x === koniec.x && czesc[0].y === koniec.y;
 }
 
 /**
@@ -43,19 +36,14 @@ export function ciagnieSieDalej(linia: Punkt[], [poczatek]: Punkt[]): boolean {
  */
 export function utworzSlady(odswiez: (obszar: Obrys) => void, dlugoscNaTablicy: (piksele: number) => number) {
   const slady = new Map<number, Slad[]>();
+  const pomaluj = utworzMalowanieSladow();
   let klatka: number | null = null;
-
-  /** Obszar, który zajmują ślady, z pikselem zapasu na wygładzanie brzegów. */
-  function obrys(punkty: Punkt[], margines: number): Obrys {
-    return punkty
-      .map(({ x, y }) => ({ x0: x - margines, y0: y - margines, x1: x + margines, y1: y + margines }))
-      .reduce(suma);
-  }
 
   function odswiezSlady(doOdswiezenia: Slad[]) {
     if (doOdswiezenia.length === 0) return;
+    const margines = dlugoscNaTablicy(ZASIEG_SLADU + 1); // z pikselem zapasu na wygładzanie brzegów
     const punkty = doOdswiezenia.flatMap((slad) => slad.punkty);
-    odswiez(obrys(punkty, dlugoscNaTablicy(PROMIEN + 1)));
+    odswiez(punkty.map((punkt) => otoczenie(punkt, margines)).reduce(suma));
   }
 
   /** Zostawia ostatni zgasły punkt przed żywymi, bo od jego zerowej grubości zaczyna się ogon. */
@@ -101,21 +89,17 @@ export function utworzSlady(odswiez: (obszar: Obrys) => void, dlugoscNaTablicy: 
       }
     },
     swieca: () => slady.size > 0,
-    narysuj(ctx: CanvasRenderingContext2D, obszar: Obrys) {
-      const piksel = dlugoscNaTablicy(1);
+    narysuj(ctx: CanvasRenderingContext2D) {
+      if (slady.size === 0) return;
       const teraz = performance.now();
-      for (const { kolor, punkty } of [...slady.values()].flat()) {
-        const widoczny = czescWspolna(obrys(punkty, (PROMIEN + 1) * piksel), obszar);
-        for (const warstwa of WARSTWY) {
-          const linia = punkty.map(({ x, y, czas }) => {
-            const zycie = Math.min(1, Math.max(0, (ZYJE - (teraz - czas)) / GASNIE));
-            return { x, y, promien: (warstwa.szerokosc / 2) * piksel * zycie };
-          });
-          narysujZKryciem(ctx, warstwa.krycie, widoczny, (ctx) =>
-            wypelnijLinie(ctx, linia, warstwa.kolor ?? kolor, obszar),
-          );
-        }
-      }
+      const linie = [...slady.values()].flat().map(({ kolor, punkty }) => ({
+        kolor,
+        punkty: punkty.map(({ x, y, czas }) => {
+          const zycie = Math.min(1, Math.max(0, (ZYJE - (teraz - czas)) / GASNIE));
+          return { x, y, promien: zycie / 2 };
+        }),
+      }));
+      pomaluj(ctx, linie, dlugoscNaTablicy(1));
     },
     usun() {
       if (klatka !== null) cancelAnimationFrame(klatka);

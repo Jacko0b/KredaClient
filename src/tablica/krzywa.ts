@@ -68,7 +68,8 @@ function odejscieOdOdcinka({ od, sterujacy, cel }: Luk): number {
   return Math.max(polozenie, promien) / 4;
 }
 
-function polowy({ od, sterujacy, cel }: Luk): [Luk, Luk] {
+/** Dwie połowy łuku. Razem biegną dokładnie tak samo jak cały. */
+export function polowy({ od, sterujacy, cel }: Luk): [Luk, Luk] {
   const przed = naOdcinku(od, sterujacy, 0.5);
   const po = naOdcinku(sterujacy, cel, 0.5);
   const srodek = naOdcinku(przed, po, 0.5);

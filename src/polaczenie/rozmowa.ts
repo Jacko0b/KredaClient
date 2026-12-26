@@ -143,9 +143,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     } else {
       widokiInnych.zastap([]);
       zmienStan({ etap, osoby: [] });
-      ruchInnych.zostawTylko([]);
-      sluchacze?.slady.zostawTylko([]);
-      cudzeKursory.zostawTylko([]);
+      zostawRuch([]);
       zamknijGdySkonczone();
     }
     sprawdzWczytywanie();
@@ -175,6 +173,14 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     posprzataj();
   }
 
+  /** Usuwa z ekranu cały ruch na żywo kart, których nie ma wśród obecnych. */
+  function zostawRuch(obecni: Obecny[]) {
+    const karty = obecni.map(({ karta }) => karta);
+    ruchInnych.zostawTylko(karty);
+    sluchacze?.slady.zostawTylko(karty);
+    cudzeKursory.zostawTylko(obecni);
+  }
+
   function poWiadomosci(wiadomosc: OdSerwera) {
     switch (wiadomosc.typ) {
       case "osoby":
@@ -184,9 +190,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
           osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)),
           mojKolor: koloryKart.get(wiadomosc.ty),
         });
-        ruchInnych.zostawTylko([...koloryKart.keys()]);
-        sluchacze?.slady.zostawTylko([...koloryKart.keys()]);
-        cudzeKursory.zostawTylko(wiadomosc.osoby);
+        zostawRuch(wiadomosc.osoby);
         break;
       case "nazwa":
         sluchacze?.poNazwie(wiadomosc.nazwa);
@@ -282,8 +286,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     window.removeEventListener("beforeunload", zapytajPrzedZamknieciem);
     usunNadawce(nadawca);
     clearTimeout(odliczanie);
-    ruchInnych.zostawTylko([]);
-    cudzeKursory.zostawTylko([]);
+    zostawRuch([]);
     lacze.zamknij();
   }
 

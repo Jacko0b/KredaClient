@@ -1,10 +1,11 @@
-/** Testy ołówka, zakreślacza i gumki na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
+/** Testy ołówka, zakreślacza, gumki i lasera na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
 import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
+import { laser } from "./laser";
 import { olowek } from "./olowek";
 import { NAJWIECEJ_PUNKTOW } from "./prowadzenieKreski";
 import { zakreslacz } from "./zakreslacz";
@@ -214,4 +215,20 @@ it("jedno przeciągnięcie gumką usuwa najwyżej tyle, ile mieści wiadomość,
   narzedzie.puszczono();
   expect(zmiany.map((lista) => lista.length)).toEqual([NAJWIECEJ_ELEMENTOW, 5]);
   expect(elementy.wObszarze(WSZYSTKO)).toEqual([]);
+});
+
+it("laser zaczyna każdą część w końcu poprzedniej, a ruch bez punktów pomija", () => {
+  const swiec = vi.fn();
+  const narzedzie = laser({ swiec });
+
+  narzedzie.nacisnieto({ x: 0, y: 0 });
+  narzedzie.przesunieto([{ x: 10, y: 0 }, { x: 20, y: 0 }]);
+  narzedzie.przesunieto([]);
+  narzedzie.przesunieto([{ x: 30, y: 0 }]);
+
+  expect(swiec.mock.calls).toEqual([
+    [[{ x: 0, y: 0 }]],
+    [[{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }]],
+    [[{ x: 20, y: 0 }, { x: 30, y: 0 }]],
+  ]);
 });

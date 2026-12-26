@@ -12,8 +12,10 @@ export function laser({ swiec }: Pick<Otoczenie, "swiec">): Narzedzie {
       swiec([punkt]);
     },
     przesunieto(punkty) {
+      const koniec = punkty.at(-1);
+      if (!koniec) return; // sam poprzedni punkt znaczyłby nowe naciśnięcie
       swiec([ostatni, ...punkty]);
-      ostatni = punkty.at(-1) ?? ostatni;
+      ostatni = koniec;
     },
     puszczono() {},
   };

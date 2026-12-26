@@ -10,7 +10,10 @@ const OPISY: Record<EtapLacza, { nazwa: string; dopisek?: string }> = {
     nazwa: "Łączę ponownie…",
     dopisek: "Rysuj dalej i nie zamykaj karty. Zmiany wyślą się po połączeniu.",
   },
-  rozlaczono: { nazwa: "Rozłączono", dopisek: "Serwer przerwał połączenie. Zmiany czekają w tej karcie." },
+  rozlaczono: {
+    nazwa: "Rozłączono",
+    dopisek: "Połącz ponownie, zanim zamkniesz kartę lub wyjdziesz z tablicy, bo niewysłane zmiany przepadną.",
+  },
 };
 
 interface ObecnoscProps {
@@ -28,7 +31,7 @@ export function Obecnosc({ stan: { etap, osoby, odrzucono }, polaczPonownie }: O
         {osoby.length > 0 && <span>&nbsp;· osoby: {osoby.length}</span>}
       </p>
       {dopisek && <p className="dopisek">{dopisek}</p>}
-      {etap === "rozlaczono" && <button className="przycisk" onClick={polaczPonownie}>Połącz ponownie</button>}
+      {etap === "rozlaczono" && <button className="przycisk glowny" onClick={polaczPonownie}>Połącz ponownie</button>}
       {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
       {osoby.length > 0 && (
         <ul>

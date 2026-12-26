@@ -1,9 +1,9 @@
 /** Testy pamięci elementów: moje niepotwierdzone zmiany nad stanem serwera, kolejność i to, co trzeba narysować od nowa. */
 import { beforeEach, expect, it, vi } from "vitest";
 import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmiana } from "./elementy";
+import { WSZYSTKO } from "./geometria";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
 
-const WSZEDZIE = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
 const kropka = (id: string, x = 0) =>
   kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
 const zSerwera = (id: string, kolejnosc: number, x = 0): ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
@@ -17,7 +17,7 @@ beforeEach(() => {
   elementy.poZmianie = rysuj;
   rysuj.mockClear();
 });
-const widoczne = () => elementy.wObszarze(WSZEDZIE).map(({ id }) => id);
+const widoczne = () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id);
 
 it("o tym, co leży wyżej, decyduje kolejność z serwera, a moje nowe elementy są nad wszystkim", () => {
   elementy.wykonaj(lista({ operacja: "dodaj", element: kropka("moja") }));

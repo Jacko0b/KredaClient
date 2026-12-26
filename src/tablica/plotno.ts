@@ -33,9 +33,14 @@ export interface Plotno {
   przyblizKrokiem(kierunek: 1 | -1): void;
   /**
    * Płynnie przechodzi do widoku, w którym obszar tablicy mieści się cały albo, gdy nie pozwala na to zakres przybliżenia,
-   * leży na środku. W trakcie ruchu wskaźnikiem nic nie robi.
+   * leży na środku. Zapamiętuje widok, z którego wyrusza, chyba że jeden już pamięta. W trakcie ruchu wskaźnikiem nic nie robi.
    */
   pokazObszar(obszar: Obrys): void;
+  /**
+   * Płynnie wraca do zapamiętanego widoku i go zapomina. Zwraca false, gdy nie ma dokąd wrócić albo trwa ruch
+   * wskaźnikiem.
+   */
+  wroc(): boolean;
   /** Czy trwa ruch narzędziem, które zmienia tablicę, np. rysowanie. Przesuwanie widoku się nie liczy. */
   trwaZmienianie(): boolean;
   /** Przerywa taki ruch bez śladu. Do puszczenia wskaźnika nic więcej się nie dzieje. */
@@ -54,6 +59,8 @@ export interface Sluchacze {
   poWidoku?(obszar: Obrys): void;
   /** Nowe przybliżenie w procentach. Na początku jest 100. */
   poProcencie?(procent: number): void;
+  /** Czy jest widok, do którego można wrócić. Na początku nie ma. */
+  poMoznaWrocic?(mozna: boolean): void;
 }
 
 export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacze: Sluchacze): Plotno {
@@ -64,6 +71,8 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
   let ukryte = new Map<string, ElementTablicy>();
   let narzedzie: Narzedzie | null = null;
+  /** Widok sprzed pierwszego skoku, od którego jeszcze nie wrócono. */
+  let przedSkokiem: Widok | null = null;
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
@@ -97,6 +106,16 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
 
   function zatrzymajPrzejscie() {
     if (przejscie.zatrzymaj()) oglosWidok();
+  }
+
+  function przejdzDo(cel: Widok) {
+    sluchacze.poWidoku?.(widocznyObszar(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
+    przejscie.zacznij(wyznaczDroge({ ...widok }, cel, srodekEkranu()));
+  }
+
+  function zapamietaj(miejsce: Widok | null) {
+    przedSkokiem = miejsce;
+    sluchacze.poMoznaWrocic?.(miejsce !== null);
   }
 
   function przesunWidok(dx: number, dy: number) {
@@ -193,9 +212,14 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     },
     pokazObszar(obszar) {
       if (wskaznik.trwaRuch()) return;
-      const cel = widokNaObszar(obszar, kontener.clientWidth, kontener.clientHeight);
-      sluchacze.poWidoku?.(widocznyObszar(cel)); // o kawałki celu prosimy od razu, a o te po drodze wcale
-      przejscie.zacznij(wyznaczDroge({ ...widok }, cel, srodekEkranu()));
+      if (!przedSkokiem) zapamietaj({ ...widok });
+      przejdzDo(widokNaObszar(obszar, kontener.clientWidth, kontener.clientHeight));
+    },
+    wroc() {
+      if (wskaznik.trwaRuch() || !przedSkokiem) return false;
+      przejdzDo(przedSkokiem);
+      zapamietaj(null);
+      return true;
     },
     trwaZmienianie: wskaznik.trwaZmienianie,
     przerwijZmienianie: wskaznik.przerwijZmienianie,

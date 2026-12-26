@@ -7,9 +7,9 @@ przygotujRozmowe();
 const wyslaneKursory = () => gniazdo().wyslane.filter(({ typ }) => typ === "kursor");
 
 /** Kuba w karcie 2 ma na tablicy Olę w kartach 1 i 3. Zwraca widoczne cudze kursory. */
-function wejdz(nick = "kuba") {
+function wejdz() {
   const { kursory } = zacznij();
-  gniazdo().wpusc(nick);
+  gniazdo().wpusc();
   return kursory;
 }
 
@@ -51,10 +51,21 @@ describe("cudze kursory", () => {
   });
 
   it("nie pokazuje kursora mojej drugiej karty", () => {
-    const kursory = wejdz("ola");
-    ruch(1);
+    const kursory = wejdz();
+    const kuba = { konto: 2, nick: "kuba", kolor: 1 };
+    gniazdo().odbierz({
+      typ: "osoby",
+      ty: 2,
+      osoby: [
+        { karta: 1, konto: 1, nick: "ola", kolor: 0 },
+        { karta: 2, ...kuba },
+        { karta: 3, ...kuba },
+      ],
+    });
     ruch(3);
-    expect(kursory.size).toBe(0);
+    ruch(1);
+    // Kursor Oli dowodzi, że rozmowa trwa, więc brak mojej karty 3 coś znaczy.
+    expect([...kursory.keys()]).toEqual([1]);
   });
 });
 

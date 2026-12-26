@@ -92,6 +92,7 @@
     display: flex;
     flex-direction: column;
     min-height: 48px; // nagłówek zostaje, choćby reszta zajęła całą wysokość
+    overflow: hidden; // wtedy pod nagłówkiem wystawałby dolny odstęp listy
 
     &.rozwinieta {
       width: min(240px, 100%);
@@ -157,6 +158,11 @@
           flex: 1;
           padding: 0 8px;
         }
+        // Całe pytanie z długim nickiem ma się zmieścić w niskiej liście.
+        @media #{$okno-niskie} {
+          row-gap: 4px;
+          padding: 0;
+        }
       }
     }
     > .przycisk {
@@ -189,7 +195,10 @@
     align-self: stretch;
     flex-shrink: 0;
   }
-  .osoby > .komunikat { background-color: $color-bg; }
+  .osoby > .komunikat {
+    background-color: $color-bg;
+    @media #{$okno-ciasne} { padding: 4px 12px; }
+  }
 
   .polaczenie {
     padding: 8px 12px;
@@ -228,15 +237,24 @@
       padding: 0 8px;
     }
 
-    // W niskim oknie przycisk stoi obok tekstu.
+    // Dopisek zaczyna się w tej samej linii co stan.
+    @media #{$okno-ciasne} {
+      padding: 4px 12px;
+      .stan, .stan + div, .dopisek { display: inline; }
+      .stan::before { display: inline-block; }
+      .stan + div > .dopisek { margin-left: 8px; }
+      .przycisk { margin-top: 4px; }
+    }
+    // Przycisk stoi obok tekstu i przylega do ramki karty, jak przyciski w nagłówku tablicy.
     @media #{$okno-niskie} {
       &.rozlaczono {
-        display: grid;
-        grid-template-columns: 1fr auto;
+        display: flex;
         align-items: center;
-        column-gap: 8px;
+        gap: 8px;
+        padding: 0 0 0 12px;
+        border-radius: 24px;
+        .tekst { flex: 1; }
         .przycisk {
-          grid-area: 1 / 2 / span 2;
           width: auto;
           margin-top: 0;
           padding: 0 18px;

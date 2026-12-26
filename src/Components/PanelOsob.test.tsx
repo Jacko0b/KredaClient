@@ -1,5 +1,5 @@
 /** Testy panelu „Osoby”: stan połączenia w każdym etapie oraz usuwanie osoby, które się nie udało. */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { STAN_POCZATKOWY, type StanRozmowy } from "../polaczenie/rozmowa";
@@ -68,5 +68,35 @@ it("po nieudanym usunięciu wraca pytanie z błędem, który znika po „Anuluj�
 
   expect((await screen.findByRole("alert")).textContent).toContain("Nie udało się usunąć osoby.");
   await userEvent.click(screen.getByRole("button", { name: "Anuluj: kuba" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("błąd usuwania znika razem z wierszem i nie wraca po ponownym połączeniu", async () => {
+  fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+  const { rerender } = render(panel(POLACZONO));
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+  await screen.findByRole("alert");
+
+  rerender(panel({ ...STAN_POCZATKOWY, etap: "ponawianie" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  rerender(panel(POLACZONO));
+
+  expect(screen.getByText("kuba")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("nieudana odpowiedź, która przyszła po zniknięciu wiersza, nie pokazuje błędu przy nowym", async () => {
+  let odmow: (powod: Error) => void = () => {};
+  fetchMock.mockReturnValue(new Promise((_, reject) => { odmow = reject; }));
+  const { rerender } = render(panel(POLACZONO));
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+  await userEvent.click(screen.getByRole("button", { name: "Usuń: kuba" }));
+
+  rerender(panel({ ...STAN_POCZATKOWY, etap: "ponawianie" }));
+  rerender(panel(POLACZONO));
+  await act(async () => odmow(new TypeError("Failed to fetch")));
+
+  expect(screen.getByText("kuba")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });

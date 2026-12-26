@@ -1,25 +1,25 @@
 /** Wiersz członka tablicy, którego właściciel może usunąć. Usunięcie wymaga potwierdzenia w tym samym wierszu. */
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 interface WierszCzlonkaProps {
   nick: string;
   /** Zwraca, czy się udało. Po sukcesie wiersz czeka zablokowany, aż zniknie z listy. */
   usun: () => Promise<boolean>;
-  poAnulowaniu?: () => void;
+  /** Pokazuje błąd poza wierszem i zwraca funkcję, która go chowa. Musi być stała między renderami. */
+  pokazBlad?: () => () => void;
   /** Wiersz przed pytaniem. Jego przycisk woła `zapytaj`. */
   children: (zapytaj: () => void) => ReactNode;
 }
 
-export function WierszCzlonka({ nick, usun, poAnulowaniu, children }: WierszCzlonkaProps) {
-  const [etap, setEtap] = useState<"spokoj" | "pytanie" | "usuwanie">("spokoj");
+export function WierszCzlonka({ nick, usun, pokazBlad, children }: WierszCzlonkaProps) {
+  const [etap, setEtap] = useState<"spokoj" | "pytanie" | "usuwanie" | "blad">("spokoj");
+
+  // Błąd znika przy następnej próbie, po „Anuluj” i razem z wierszem, na przykład gdy zerwie się połączenie.
+  useEffect(() => (etap === "blad" ? pokazBlad?.() : undefined), [etap, pokazBlad]);
 
   const potwierdzono = async () => {
     setEtap("usuwanie");
-    if (!(await usun())) setEtap("pytanie");
-  };
-  const anulowano = () => {
-    setEtap("spokoj");
-    poAnulowaniu?.();
+    if (!(await usun())) setEtap("blad");
   };
 
   if (etap === "spokoj") return <li>{children(() => setEtap("pytanie"))}</li>;
@@ -33,7 +33,7 @@ export function WierszCzlonka({ nick, usun, poAnulowaniu, children }: WierszCzlo
         aria-label={`Anuluj: ${nick}`}
         autoFocus
         disabled={trwa}
-        onClick={anulowano}
+        onClick={() => setEtap("spokoj")}
       >
         Anuluj
       </button>

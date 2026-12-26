@@ -26,10 +26,12 @@ export function StanPolaczenia({ stan: { etap, wczytuje }, polaczPonownie }: Sta
   return (
     // Elementy są w DOM zawsze, bo czytnik ekranu pomija obszar dodany razem z tekstem.
     <div className={polaczono && !wczytuje ? "tylko-dla-czytnika" : `panel polaczenie ${etap}`}>
-      <p className={polaczono ? "tylko-dla-czytnika" : `stan ${etap}`}>
-        <span role="status">{nazwa}</span>
-      </p>
-      <div aria-live="polite">{dopisek && <p className="dopisek">{dopisek}</p>}</div>
+      <div className="tekst">
+        <p className={polaczono ? "tylko-dla-czytnika" : `stan ${etap}`}>
+          <span role="status">{nazwa}</span>
+        </p>
+        <div aria-live="polite">{dopisek && <p className="dopisek">{dopisek}</p>}</div>
+      </div>
       {etap === "rozlaczono" && <button className="przycisk glowny" onClick={polaczPonownie}>Połącz ponownie</button>}
     </div>
   );

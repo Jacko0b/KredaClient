@@ -2,7 +2,7 @@
  * Prawa strona tablicy: zwijana lista obecnych osób, a pod nią stan połączenia i komunikaty o błędach, których
  * zwinięcie listy nie chowa. Właściciel zaprasza i usuwa z listy.
  */
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Osoba } from "../polaczenie/protokol";
 import type { StanRozmowy } from "../polaczenie/rozmowa";
 import { usunCzlonka } from "../polaczenie/zaproszenia";
@@ -26,17 +26,17 @@ interface PanelOsobProps {
 export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOsobProps) {
   const { osoby, odrzucono } = stan;
   const [rozwiniety, setRozwiniety] = useState(() => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches);
-  const [nieusuniete, setNieusuniete] = useState<number | null>(null);
+  const [bledyUsuwania, setBledyUsuwania] = useState(0); // liczba, bo pytania mogą być otwarte w kilku wierszach
   const naglowek = useRef<HTMLButtonElement>(null);
-  // Błąd znika razem z wierszem: ktoś mógł wyjść albo stracić dostęp mimo nieudanej odpowiedzi.
-  const bladUsuwania = osoby.some(({ konto }) => konto === nieusuniete);
+  const pokazBladUsuwania = useCallback(() => {
+    setBledyUsuwania((ile) => ile + 1);
+    return () => setBledyUsuwania((ile) => ile - 1);
+  }, []);
 
   const usun = async (konto: number) => {
-    setNieusuniete(null);
     try {
       await usunCzlonka(tablica, konto);
     } catch {
-      setNieusuniete(konto);
       return false;
     }
     naglowek.current?.focus(); // wiersz z fokusem zaraz zniknie
@@ -60,7 +60,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
                   key={osoba.konto}
                   nick={osoba.nick}
                   usun={() => usun(osoba.konto)}
-                  poAnulowaniu={() => setNieusuniete(null)}
+                  pokazBlad={pokazBladUsuwania}
                 >
                   {(zapytaj) => (
                     <>
@@ -77,7 +77,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
       </div>
       <StanPolaczenia stan={stan} polaczPonownie={polaczPonownie} />
       {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
-      {bladUsuwania && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
+      {bledyUsuwania > 0 && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
     </section>
   );
 }

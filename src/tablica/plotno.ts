@@ -5,6 +5,7 @@
 import type { DoNarysowania, Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
+import { kolorOsoby } from "./koloryOsob";
 import { utworzKursory, type CudzyKursor } from "./kursory";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
@@ -13,6 +14,7 @@ import { PODAZANIE, SKOK, utworzPrzejscie, wyznaczDroge, type Tempo } from "./pr
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Styl } from "./rodzaje/kreska";
 import { pilnujRozmiaru } from "./rozmiar";
+import { MOJA_KARTA, utworzSlady } from "./slady";
 import { narysujKropki } from "./tlo";
 import { utworzWarstwe } from "./warstwa";
 import {
@@ -32,6 +34,12 @@ export interface Plotno {
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  /** Numer koloru, którym świeci mój laser. Do pierwszego wywołania 0. */
+  ustawMojKolor(numer: number): void;
+  /** Dopisuje część śladu lasera innej karty. `kolor` to numer koloru jej osoby. */
+  pokazCudzySlad(karta: number, punkty: Punkt[], kolor: number): void;
+  /** Gasi od razu ślady kart, których nie ma na liście. */
+  zostawSlady(karty: number[]): void;
   pokazCudzyKursor(kursor: CudzyKursor): void;
   schowajCudzyKursor(karta: number): void;
   /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
@@ -68,6 +76,8 @@ export interface Sluchacze {
   poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. Przejście podaje go na starcie, od razu ten docelowy, i na końcu. */
   poWidoku?(obszar: Obrys): void;
+  /** Na tym płótnie przybyła część śladu lasera. */
+  poSwieceniu?(punkty: Punkt[]): void;
   /** Osoba sama rusza widok: przesuwa, przybliża, skacze albo wraca. Przychodzi przed `poWidoku` z nowym obszarem. */
   poRuszeniuWidoku?(): void;
   /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
@@ -86,6 +96,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
   let ukryte = new Map<string, ElementTablicy>();
   let narzedzie: Narzedzie | null = null;
+  let mojKolor = 0;
   /** Widok sprzed pierwszego skoku, od którego jeszcze nie wrócono. */
   let przedSkokiem: Widok | null = null;
   /** Obszar, do którego widok jest prowadzony. */
@@ -95,9 +106,11 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
     narysuj(ctx, nieukryte(obszar), obszar),
   );
-  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) =>
-    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar),
-  );
+  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) => {
+    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar);
+    slady.narysuj(ctx);
+  });
+  const slady = utworzSlady(warstwaNaZywo.odswiez, (piksele) => dlugoscNaTablicy(widok, piksele));
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
@@ -198,7 +211,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     warstwaTla.nadaz();
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
-    if (mojRuch.length > 0 || ruchInnych.length > 0) warstwaNaZywo.nadaz();
+    if (mojRuch.length > 0 || ruchInnych.length > 0 || slady.swieca()) warstwaNaZywo.nadaz();
     kursory.nadaz();
   }
 
@@ -241,6 +254,10 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
         pokazNaZywo: pokazMojRuch,
         ukryj,
+        swiec(punkty) {
+          slady.dodaj(MOJA_KARTA, punkty, kolorOsoby(mojKolor));
+          sluchacze.poSwieceniu?.(punkty);
+        },
         przesunWidok,
         wykonaj: (listy) => sluchacze.wykonaj(listy),
       });
@@ -250,6 +267,11 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       ruchInnych = ruch;
       warstwaNaZywo.odswiez(zmieniony);
     },
+    ustawMojKolor(numer) {
+      mojKolor = numer;
+    },
+    pokazCudzySlad: (karta, punkty, kolor) => slady.dodaj(karta, punkty, kolorOsoby(kolor)),
+    zostawSlady: slady.zostawTylko,
     pokazCudzyKursor: kursory.pokaz,
     schowajCudzyKursor: kursory.schowaj,
     przyblizKrokiem(kierunek) {
@@ -280,6 +302,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     usun() {
       elementy.poZmianie = undefined;
       przejscie.zatrzymaj();
+      slady.usun();
       wskaznik.usun();
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());

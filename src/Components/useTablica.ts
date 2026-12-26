@@ -37,12 +37,19 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
   useEffect(() => {
     const elementy = new Elementy();
     const rozmowa = utworzRozmowe(id, nick, elementy, {
-      poStanie: setStan,
+      poStanie: (nowy) => {
+        setStan(nowy);
+        plotno.ustawMojKolor(nowy.mojKolor ?? 0);
+      },
       poKoncu,
       poNazwie,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
       poCeluPodazania: (obszar) => plotno.prowadz(obszar),
       poOdrzuceniu: (idListy) => historia.odrzucono(idListy),
+      slady: {
+        pokaz: (karta, punkty, kolor) => plotno.pokazCudzySlad(karta, punkty, kolor),
+        zostawTylko: (karty) => plotno.zostawSlady(karty),
+      },
       kursory: {
         pokaz: (kursor) => plotno.pokazCudzyKursor(kursor),
         schowaj: (karta) => plotno.schowajCudzyKursor(karta),
@@ -59,6 +66,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,
+      poSwieceniu: rozmowa.swiec,
       poWidoku: rozmowa.patrzNa,
       poRuszeniuWidoku: () => rozmowa.podazajZa(null),
       poWskazaniu: rozmowa.wskaz,

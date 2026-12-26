@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
+import { kolorOsoby } from "../tablica/koloryOsob";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { CofnijPonow } from "./CofnijPonow";
 import { NazwaTablicy } from "./NazwaTablicy";
@@ -36,6 +37,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
   const wlasciciel = rola === "wlasciciel";
 
   const tablica = useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl });
+  const { mojKolor } = tablica.stan;
 
   const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };
@@ -84,6 +86,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
         }}
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}
+        kolorLasera={mojKolor === undefined ? undefined : kolorOsoby(mojKolor)}
       />
       <Nawigacja
         procent={tablica.procent}

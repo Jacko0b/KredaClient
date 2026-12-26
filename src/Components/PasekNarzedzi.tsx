@@ -17,6 +17,7 @@ const przyciski = (ikonaRysowania: string): { nazwa: string; ikona: string; wybo
   { nazwa: "Łapka", ikona: "/Hand.svg", wybor: "lapka" },
   { nazwa: "Rysowanie", ikona: ikonaRysowania, wybor: "rysowanie" },
   { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },
+  { nazwa: "Laser", ikona: "/laser.svg", wybor: "laser" },
   { nazwa: "Obraz", ikona: "/image.svg" },
   { nazwa: "Tekst", ikona: "/Text.svg" },
 ];
@@ -27,9 +28,11 @@ type Props = {
   rysowanie: Rysowanie;
   panelOtwarty: boolean;
   pokazPanel: (otwarty: boolean) => void;
+  /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
+  kolorLasera?: string;
 };
 
-export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel }: Props) {
+export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel, kolorLasera }: Props) {
   const rysowanieRef = useRef<HTMLButtonElement>(null);
 
   // Na oknie, bo po kliknięciu tła panelu fokus nie jest na żadnym przycisku.
@@ -49,13 +52,16 @@ export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokaz
     <div className="panel pasek-narzedzi" role="group" aria-label="Narzędzia">
       {przyciski(IKONY_RYSOWANIA[rysowanie.wybrane]).map(({ nazwa, ikona, wybor }) => {
         const otwieraPanel = wybor === "rysowanie";
+        const kolor = otwieraPanel
+          ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie)
+          : wybor === "laser" ? kolorLasera : undefined;
         return (
           <Fragment key={nazwa}>
             <PrzyciskNarzedzia
               ref={otwieraPanel ? rysowanieRef : undefined}
               nazwa={nazwa}
               ikona={ikona}
-              kolor={otwieraPanel ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie) : undefined}
+              kolor={kolor}
               wybrany={wybor === wybrane}
               rozwiniety={otwieraPanel ? panelOtwarty : undefined}
               disabled={!wybor}

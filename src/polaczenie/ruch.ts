@@ -1,5 +1,6 @@
 /** Kreski, które ktoś jeszcze rysuje: wysyłanie mojej po kawałku i składanie cudzych z takich kawałków. */
 import { suma, type Obrys } from "../tablica/geometria";
+import { NAJWIECEJ_PUNKTOW_KARTY } from "../tablica/limity";
 import { NAJWIECEJ_PUNKTOW } from "../tablica/narzedzia/prowadzenieKreski";
 import type { ElementTablicy } from "../tablica/rodzaje";
 import {
@@ -16,9 +17,8 @@ import type { CzescKreski } from "./protokol";
 const ODSTEP = 50;
 /** Zabezpieczenie: wiadomość `porzuc` mogła przepaść razem z ruchem na żywo, a gotowa kreska może nie powstać. */
 const PORZUCONA_PO = 10_000;
-/** Tyle najwyżej pokazujemy na żywo z jednej karty: kresek i punktów we wszystkich razem. Gotowa i tak przychodzi w całości. */
+/** Tyle najwyżej kresek jednej karty pokazujemy na żywo. Gotowa i tak przychodzi w całości. */
 export const NAJWIECEJ_KRESEK_KARTY = 10;
-export const NAJWIECEJ_PUNKTOW_KARTY = 5000;
 
 interface CudzaKreska {
   karta: number;

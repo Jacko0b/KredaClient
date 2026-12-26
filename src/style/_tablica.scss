@@ -1,4 +1,4 @@
-// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania, „Wróć” i przybliżanie.
 @use "sass:color";
 @use "zmienne" as *;
 
@@ -499,16 +499,38 @@
     button[aria-pressed="true"] > span, label[aria-current="true"] > span { @include pierscien($color-text); }
   }
 
-  // —— przybliżanie ——————————————————————————————————————————————————
-  .przyblizanie {
+  // —— „Wróć” i przybliżanie ————————————————————————————————————————
+  // Obok „Wróć” i pod nim da się rysować, bo sam kontener przepuszcza mysz.
+  .nawigacja {
     position: fixed;
     right: 16px;
     bottom: 84px;
     z-index: 69;
     display: flex;
-    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    > * { pointer-events: auto; }
 
     @media #{$przyblizanie-obok}, #{$pasek-pionowy} { bottom: 16px; }
+    @media #{$wroc-nad-przyblizaniem} {
+      flex-direction: column;
+      align-items: flex-end;
+    }
+  }
+  .wroc {
+    height: 48px; // jak panel przybliżania obok
+    gap: 8px;
+    padding: 0 18px 0 12px;
+
+    img {
+      width: 20px;
+      height: 20px;
+      transform: scaleX(-1); // odwrotność strzałki „do widoku” przy osobie
+    }
+  }
+  .przyblizanie {
+    display: flex;
+    align-items: center;
 
     .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki panelu
     span {

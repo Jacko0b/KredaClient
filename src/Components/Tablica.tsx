@@ -7,7 +7,7 @@ import { usePobrane } from "../polaczenie/usePobrane";
 import { kodOdmowy } from "../polaczenie/zapytanie";
 import { NieZnaleziono } from "./NieZnaleziono";
 import { Okienko } from "./Okienko";
-import Whiteboard from "./Whiteboard";
+import { Whiteboard } from "./Whiteboard";
 
 export function Tablica() {
   const { id = "" } = useParams();

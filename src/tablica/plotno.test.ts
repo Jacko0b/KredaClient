@@ -14,6 +14,8 @@ function atrapaPlotna() {
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
 }
 let ctx: ReturnType<typeof atrapaPlotna>;
+/** Zgłasza płótnu nowy rozmiar okna, jak przeglądarka. */
+let zmienRozmiar: () => void;
 
 // jsdom nie rysuje, nie mierzy elementów i nie przechwytuje wskaźnika.
 beforeEach(() => {
@@ -21,7 +23,11 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
   vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(poZmianie: () => void) { zmienRozmiar = poZmianie; }
+    observe() {}
+    disconnect() {}
+  });
   vi.stubGlobal("matchMedia", () => new EventTarget());
 });
 
@@ -279,9 +285,14 @@ function przygotujPrzejscie() {
   vi.useFakeTimers();
   onTestFinished(() => void vi.useRealTimers());
   const przygotowane = przygotuj();
-  for (const bok of ["clientWidth", "clientHeight"]) Object.defineProperty(przygotowane.kontener, bok, { value: 100 });
+  const ustawBok = (piksele: number) => {
+    for (const bok of ["clientWidth", "clientHeight"]) {
+      Object.defineProperty(przygotowane.kontener, bok, { value: piksele, configurable: true });
+    }
+  };
+  ustawBok(100);
   const obszar = (x: number) => ({ x0: x, y0: 0, x1: x + 500, y1: 500 }); // przy 200%
-  return { ...przygotowane, obszar };
+  return { ...przygotowane, obszar, ustawBok };
 }
 
 it("o obszar celu prosi od razu, o miejsca po drodze wcale, a procent podaje raz, na końcu", () => {
@@ -414,6 +425,19 @@ it("ten sam obszar nie zaczyna przejścia od nowa, ani w drodze, ani u celu", ()
   plotno.prowadz(obszar(2000));
 
   expect(poWidoku.mock.calls, "początek i koniec jednego przejścia").toEqual([[obszar(2000)], [obszar(2000)]]);
+});
+
+it("po zmianie rozmiaru okna prowadzony widok znów mieści cały obszar", () => {
+  const { plotno, poWidoku, poProcencie, obszar, ustawBok } = przygotujPrzejscie();
+  plotno.prowadz(obszar(2000));
+  vi.advanceTimersByTime(400);
+
+  ustawBok(150);
+  zmienRozmiar();
+  vi.advanceTimersByTime(400);
+
+  expect(poWidoku.mock.lastCall).toEqual([obszar(2000)]);
+  expect(poProcencie.mock.calls).toEqual([[200], [300]]);
 });
 
 it("w trakcie kreski prowadzony widok stoi, a po jej puszczeniu dogania ostatni obszar", () => {

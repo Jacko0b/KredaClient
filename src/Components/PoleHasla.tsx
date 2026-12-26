@@ -5,6 +5,7 @@ import { Pole } from "./Pole";
 interface PoleHaslaProps extends Pick<ComponentProps<"input">, "ref" | "autoFocus" | "readOnly"> {
   autoComplete: "current-password" | "new-password";
   podpowiedz?: string;
+  blad?: string;
 }
 
 export function PoleHasla(pole: PoleHaslaProps) {

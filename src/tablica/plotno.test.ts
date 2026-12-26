@@ -40,8 +40,9 @@ function przygotuj() {
   const poPorzuceniu = vi.fn();
   const poWidoku = vi.fn();
   const poProcencie = vi.fn();
+  const poMoznaWrocic = vi.fn();
   const elementy = new Elementy();
-  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie });
+  const plotno = utworzPlotno(kontener, elementy, { wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie, poMoznaWrocic });
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };
     kontener.dispatchEvent(new PointerEvent(typ, { ...opis, coalescedEvents: [new PointerEvent(typ, opis)] }));
@@ -50,7 +51,7 @@ function przygotuj() {
     elementy.przyjmij([
       { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
     ]);
-  return { kontener, wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie, plotno, wskaznik, dodajKropke };
+  return { kontener, wykonaj, poRuchu, poPorzuceniu, poWidoku, poProcencie, poMoznaWrocic, plotno, wskaznik, dodajKropke };
 }
 
 it("kreska wychodzi po puszczeniu we współrzędnych tablicy, a drugi palec jej nie przerywa", () => {
@@ -342,4 +343,39 @@ it("w trakcie kreski nie przechodzi, także po jej puszczeniu", () => {
 
   expect(poWidoku).not.toHaveBeenCalled();
   expect(wykonaj.mock.lastCall![0][0][0].element).toMatchObject({ x: 0, y: 0, przesuniecia: [[200, 0]] });
+});
+
+it("po dwóch skokach „wroc” oddaje dokładnie widok sprzed pierwszego i nie ma już dokąd wracać", () => {
+  const { plotno, poWidoku, poProcencie, poMoznaWrocic, kontener, obszar } = przygotujPrzejscie();
+  kontener.dispatchEvent(new WheelEvent("wheel", { deltaX: 37, deltaY: 11 }));
+  const przedSkokiem = poWidoku.mock.lastCall![0];
+
+  plotno.pokazObszar(obszar(2000));
+  vi.advanceTimersByTime(100); // drugi skok w trakcie pierwszego
+  plotno.pokazObszar(obszar(5000));
+  vi.advanceTimersByTime(1000);
+  expect(plotno.wroc()).toBe(true);
+  vi.advanceTimersByTime(1000);
+
+  expect(poWidoku.mock.lastCall![0]).toEqual(przedSkokiem);
+  expect(poProcencie.mock.lastCall).toEqual([100]);
+  expect(poMoznaWrocic.mock.calls).toEqual([[true], [false]]);
+  expect(plotno.wroc()).toBe(false);
+});
+
+it("skok i powrót w trakcie kreski nic nie robią i nie zmieniają tego, dokąd da się wrócić", () => {
+  const { plotno, poMoznaWrocic, wskaznik, obszar } = przygotujPrzejscie();
+  plotno.wybierz("olowek", STYL);
+
+  wskaznik("pointerdown", 0, 0);
+  plotno.pokazObszar(obszar(2000));
+  expect(poMoznaWrocic).not.toHaveBeenCalled();
+  wskaznik("pointerup", 0, 0);
+
+  plotno.pokazObszar(obszar(2000));
+  wskaznik("pointerdown", 0, 0);
+  expect(plotno.wroc()).toBe(false);
+  wskaznik("pointerup", 0, 0);
+
+  expect(poMoznaWrocic.mock.calls).toEqual([[true]]);
 });

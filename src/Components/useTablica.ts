@@ -32,6 +32,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
   const [stan, setStan] = useState(STAN_POCZATKOWY);
   const [moznaCofnac, setMoznaCofnac] = useState(false);
   const [moznaPonowic, setMoznaPonowic] = useState(false);
+  const [moznaWrocic, setMoznaWrocic] = useState(false);
 
   useEffect(() => {
     const elementy = new Elementy();
@@ -60,6 +61,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poWidoku: rozmowa.patrzNa,
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
+      poMoznaWrocic: setMoznaWrocic,
     });
     plotnoRef.current = plotno;
     rozmowaRef.current = rozmowa;
@@ -111,10 +113,12 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
     procent,
     moznaCofnac,
     moznaPonowic,
+    moznaWrocic,
     cofnij,
     ponow,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
+    wroc: () => plotnoRef.current!.wroc(),
     polaczPonownie: () => rozmowaRef.current?.polaczPonownie(),
   };
 }

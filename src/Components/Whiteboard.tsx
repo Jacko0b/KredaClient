@@ -9,9 +9,9 @@ import type { OpisTablicy } from "../polaczenie/tablice";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { CofnijPonow } from "./CofnijPonow";
 import { NazwaTablicy } from "./NazwaTablicy";
+import { Nawigacja } from "./Nawigacja";
 import { PanelOsob } from "./PanelOsob";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
-import { Przyblizanie } from "./Przyblizanie";
 import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
 import { useTablica } from "./useTablica";
 import { Zapros } from "./Zapros";
@@ -84,7 +84,12 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu, poNazwie, zapiszNaz
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}
       />
-      <Przyblizanie procent={tablica.procent} przybliz={tablica.przybliz} />
+      <Nawigacja
+        procent={tablica.procent}
+        przybliz={tablica.przybliz}
+        moznaWrocic={tablica.moznaWrocic}
+        wroc={tablica.wroc}
+      />
     </div>
   );
 }

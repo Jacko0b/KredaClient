@@ -14,6 +14,9 @@ $color-error:       #b3261e;
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
 // Okno dość szerokie, żeby obok poziomego paska zmieścił się panel przybliżania. W węższym stoi nad paskiem.
 $przyblizanie-obok: "(min-width: 640px)";
+// W niskim oknie tej szerokości pasek narzędzi stoi obok przybliżania, więc „Wróć” staje nad nim, a nie z lewej.
+// $okno-niskie zaczyna się węziej, gdzie przybliżanie jest jeszcze nad paskiem.
+$wroc-nad-przyblizaniem: "#{$przyblizanie-obok} and (max-height: 479px)";
 // Okno z pionowym paskiem dość szerokie, żeby panel rysowania stał w jednym rzędzie z nagłówkiem.
 $panel-obok:        "#{$pasek-pionowy} and (min-width: 1024px)";
 

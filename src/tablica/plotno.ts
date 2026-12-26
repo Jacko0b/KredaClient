@@ -34,6 +34,8 @@ export interface Sluchacze {
   wykonaj(dzialanie: Dzialanie): void;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
   poRuchu?(elementy: ElementTablicy[]): void;
+  /** Ruch przerwano, więc to, co w nim powstawało, nie trafi na tablicę. */
+  poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Widoczny obszar tablicy: na początku i po każdej zmianie. */
   poWidoku?(obszar: Obrys): void;
   /** Nowe przybliżenie w procentach. Na początku jest 100. */
@@ -65,6 +67,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     wybraneNarzedzie: () => narzedzie,
     reka: lapka({ przesunWidok }),
     przerwij: () => {
+      sluchacze.poPorzuceniu?.(mojRuch);
       pokazMojRuch([]);
       ukryj([]);
     },

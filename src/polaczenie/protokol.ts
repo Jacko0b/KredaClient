@@ -15,6 +15,7 @@ export type CzescKreski = Omit<Kreska, "rodzaj">;
 export type DoSerwera =
   | { typ: "kawalki"; kawalki: (NumerKawalka & { wersja: number })[] }
   | ({ typ: "punkty" } & CzescKreski)
+  | { typ: "porzuc"; id: string }
   | ({ typ: "zmiana" } & Lista);
 
 export interface Obecny {
@@ -47,5 +48,6 @@ export type OdSerwera =
   | { typ: "potwierdzenie"; id: string; wersja: number; kolejnosc?: Record<string, number> }
   | { typ: "blad"; id?: string; powod: string }
   | ({ typ: "punkty"; karta: number } & CzescKreski)
+  | { typ: "porzuc"; karta: number; id: string }
   | { typ: "puls" } // świadczy tylko o tym, że łącze działa
   | { typ: "kursor" | "widok" }; // jeszcze ich nie pokazujemy

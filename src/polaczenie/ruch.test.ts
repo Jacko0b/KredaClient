@@ -112,6 +112,18 @@ it("do cudzej kreski nie dopisuje punktów z innej karty", () => {
   expect(punktyKreski(widoczne()[0])).toHaveLength(2);
 });
 
+it("porzuconą kreskę usuwa tylko na wiadomość z karty, która ją rysuje", () => {
+  const { ruch, widoczne } = odbiorca();
+  ruch.dopisz(1, { id: "a", x: 0, y: 0, przesuniecia: [], ...STYL });
+
+  ruch.porzuc(2, "a");
+  ruch.porzuc(1, "nieznana");
+  expect(widoczne()).toHaveLength(1);
+
+  ruch.porzuc(1, "a");
+  expect(widoczne()).toEqual([]);
+});
+
 it("kreska znika, gdy jest gotowa, gdy autor wyszedł i po 10 sekundach bez nowych punktów", () => {
   const { ruch, widoczne } = odbiorca();
   const dopisz = (karta: number, id: string) => ruch.dopisz(karta, { id, x: 0, y: 0, przesuniecia: [], ...STYL });

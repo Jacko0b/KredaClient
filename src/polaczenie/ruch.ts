@@ -14,7 +14,7 @@ import { najwyzejCo } from "./odstep";
 import type { CzescKreski } from "./protokol";
 
 const ODSTEP = 50;
-/** Autor mógł przerwać kreskę, a protokół nie ma na to wiadomości. */
+/** Zabezpieczenie: wiadomość `porzuc` mogła przepaść razem z ruchem na żywo, a gotowa kreska może nie powstać. */
 const PORZUCONA_PO = 10_000;
 /** Tyle najwyżej pokazujemy na żywo z jednej karty: kresek i punktów we wszystkich razem. Gotowa i tak przychodzi w całości. */
 export const NAJWIECEJ_KRESEK_KARTY = 10;
@@ -85,6 +85,11 @@ export class RuchInnych {
       this.kreski.set(id, { karta, rysowana, koncowka, obrys, koniec: this.odliczPorzucenie(id) });
     }
     this.odswiez(obrys);
+  }
+
+  /** Autor zrezygnował z kreski. Cudzej nie może tak usunąć. */
+  porzuc(karta: number, id: string) {
+    if (this.kreski.get(id)?.karta === karta) this.usun([id]);
   }
 
   /** Usuwa kreski, które są już gotowe albo porzucone. Pozostałych identyfikatorów może nie znać. */

@@ -51,6 +51,8 @@ export interface Rozmowa {
   wykonaj(lista: Lista): void;
   /** Co właśnie rysuję. Pusta lista, gdy nic. */
   pokazRuch(elementy: ElementTablicy[]): void;
+  /** Zrezygnowałem z tego, co rysowałem, więc inni mają to usunąć. */
+  porzucRuch(elementy: ElementTablicy[]): void;
   patrzNa(obszar: Obrys): void;
   polaczPonownie(): void;
   /** Ekran już nie słucha. Rozmowa kończy się sama, gdy serwer odpowie na wszystkie moje zmiany albo nie da się ich wysłać. */
@@ -159,6 +161,9 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "punkty":
         ruchInnych.dopisz(wiadomosc.karta, wiadomosc);
         break;
+      case "porzuc":
+        ruchInnych.porzuc(wiadomosc.karta, wiadomosc.id);
+        break;
     }
   }
 
@@ -227,6 +232,9 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     },
     pokazRuch([kreska]) {
       wyslijRuch(kreska);
+    },
+    porzucRuch(elementy) {
+      elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
     patrzNa(obszar) {
       if (!kawalki.ogladaj(kawalkiZZapasem(obszar))) return;

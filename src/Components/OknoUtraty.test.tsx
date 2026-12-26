@@ -1,19 +1,11 @@
 /** Testy okna o przepadłych zmianach: treść zależna od powodu i zamknięcie, po którym nie wraca. */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { zapomnijUtrate, zglosUtrate } from "../polaczenie/niewyslane";
 import { OknoUtraty } from "./OknoUtraty";
+import "./okno.atrapa";
 
-beforeEach(() => {
-  // jsdom nie umie otwierać i zamykać okien.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.dispatchEvent(new Event("close"));
-  };
-});
 afterEach(() => act(zapomnijUtrate));
 
 it.each([
@@ -31,6 +23,15 @@ it.each([
 
   screen.getByRole("alertdialog", { name: "Ostatnie zmiany nie zostały zapisane" });
   expect(screen.getByRole("alertdialog").querySelector("p")!.textContent).toBe(tresc);
+});
+
+it("naciśnięcie tła nie zamyka okna", async () => {
+  render(<OknoUtraty />);
+  act(() => zglosUtrate({ nick: "ola", powod: "serwer" }));
+
+  await userEvent.click(screen.getByRole("alertdialog"));
+
+  screen.getByRole("alertdialog");
 });
 
 it("druga utrata nie zmienia otwartego okna, a „Rozumiem” zamyka je na dobre", async () => {

@@ -7,6 +7,7 @@ import { usePobrane } from "../polaczenie/usePobrane";
 import { kodOdmowy } from "../polaczenie/zapytanie";
 import { NieZnaleziono } from "./NieZnaleziono";
 import { Okienko } from "./Okienko";
+import { useNazwaTablicy } from "./useNazwaTablicy";
 import { Whiteboard } from "./Whiteboard";
 
 export function Tablica() {
@@ -25,11 +26,12 @@ export function Tablica() {
 
 function OtwartaTablica({ id, opis }: { id: string; opis: OpisTablicy }) {
   const [koniec, setKoniec] = useState<KoniecRozmowy | null>(null);
+  const { nazwa, poNazwie, zapiszNazwe } = useNazwaTablicy(id, opis.nazwa);
   if (koniec) return <ZamknietaTablica {...koniec} />;
   return (
     <>
-      <TytulKarty nazwa={opis.nazwa} />
-      <Whiteboard id={id} {...opis} poKoncu={setKoniec} />
+      <TytulKarty nazwa={nazwa} />
+      <Whiteboard id={id} {...opis} nazwa={nazwa} poKoncu={setKoniec} poNazwie={poNazwie} zapiszNazwe={zapiszNazwe} />
     </>
   );
 }

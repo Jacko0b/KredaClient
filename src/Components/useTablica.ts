@@ -16,11 +16,13 @@ interface OpcjeTablicy {
   nick: string;
   /** Musi być stała między odświeżeniami. */
   poKoncu: (koniec: KoniecRozmowy) => void;
+  /** Musi być stała między odświeżeniami. */
+  poNazwie: (nazwa: string) => void;
   narzedzie: NazwaNarzedzia;
   styl: Styl;
 }
 
-export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy) {
+export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: OpcjeTablicy) {
   const ekranRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
@@ -36,6 +38,7 @@ export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy)
     const rozmowa = utworzRozmowe(id, nick, elementy, {
       poStanie: setStan,
       poKoncu,
+      poNazwie,
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
       poOdrzuceniu: (idListy) => historia.odrzucono(idListy),
     });
@@ -60,7 +63,7 @@ export function useTablica({ id, nick, poKoncu, narzedzie, styl }: OpcjeTablicy)
       plotno.usun();
       rozmowa.zakoncz();
     };
-  }, [id, nick, poKoncu]);
+  }, [id, nick, poKoncu, poNazwie]);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);

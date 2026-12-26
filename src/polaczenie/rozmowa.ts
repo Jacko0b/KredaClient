@@ -39,6 +39,8 @@ export interface KoniecRozmowy {
 
 export interface SluchaczeRozmowy {
   poStanie(stan: StanRozmowy): void;
+  /** Tak teraz nazywa się tablica. */
+  poNazwie(nazwa: string): void;
   /** Rozmowa skończyła się na stałe, choć ekran jest otwarty. */
   poKoncu(koniec: KoniecRozmowy): void;
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
@@ -139,6 +141,9 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       case "osoby":
         zmienStan({ osoby: osobyZKart(nick, wiadomosc.osoby) });
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
+        break;
+      case "nazwa":
+        sluchacze?.poNazwie(wiadomosc.nazwa);
         break;
       case "kawalek":
         kawalki.przyjmij(wiadomosc);

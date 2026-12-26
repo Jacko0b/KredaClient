@@ -57,5 +57,6 @@ export type OdSerwera =
   | { typ: "blad"; id?: string; powod: string }
   | ({ typ: "punkty"; karta: number } & CzescKreski)
   | { typ: "porzuc"; karta: number; id: string }
+  | { typ: "nazwa"; nazwa: string }
   | { typ: "puls" } // świadczy tylko o tym, że łącze działa
   | { typ: "kursor" | "widok" }; // jeszcze ich nie pokazujemy

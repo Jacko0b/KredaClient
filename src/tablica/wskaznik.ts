@@ -103,7 +103,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     trwajacy.narzedzie.przesunieto([miejsceSrodka(trwajacy)]);
   }
 
-  /** O tym, co widać pod kursorem, decyduje App.scss. */
+  /** O tym, co widać pod kursorem, decyduje style/_tablica.scss. */
   function pokazKursor() {
     if (ruch?.narzedzie.przesuwaWidok) kontener.dataset.przesuwanie = "trwa";
     else if (!ruch && (spacja || wybraneNarzedzie()?.przesuwaWidok)) kontener.dataset.przesuwanie = "mozna";

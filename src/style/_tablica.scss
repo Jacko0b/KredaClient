@@ -1,0 +1,314 @@
+// Ekran tablicy (#Board): górny pasek, obecność, płótno, pasek narzędzi, panel rysowania i przybliżanie.
+@use "zmienne" as *;
+
+#Board{
+  position: relative;
+  height: 100%;
+  touch-action: pan-x pan-y; // palce i szybkie stukanie w panele nie powiększają strony
+
+  // —— górny pasek ——————————————————————————————————————————————————————
+  // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
+  .gorny-pasek {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 69;
+    pointer-events: none;
+    > * { pointer-events: auto; }
+  }
+  .zapros {
+    flex-shrink: 0;
+    height: 48px;
+  }
+
+  #Header {
+    min-width: 0; // bez tego długa nazwa wypycha „Zaproś” poza ekran, zamiast się skrócić
+    max-width: 320px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    border: 2px solid $color-border;
+    border-radius: 24px;
+    background-color: $color-bg;
+
+    a {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 22px;
+    }
+    img { width: 28px; }
+    h1 {
+      @include jedna-linia;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 24px;
+    }
+  }
+  .cofnij-ponow {
+    flex-shrink: 0;
+    display: flex;
+    margin-left: 8px;
+    .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki nagłówka
+  }
+
+  // —— obecność ————————————————————————————————————————————————————————
+  .obecnosc {
+    position: fixed;
+    top: 72px;
+    left: 16px;
+    z-index: 68; // pod paskami narzędzi
+    max-width: calc(100vw - 32px);
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 20px;
+
+    @media #{$pasek-pionowy} {
+      left: auto;
+      right: 16px;
+      width: 200px;
+      max-height: calc(100dvh - 152px);
+      padding: 8px 12px;
+      overflow-y: auto;
+    }
+
+    .stan {
+      display: flex;
+      align-items: center;
+      font-weight: 600;
+      &::before {
+        content: "";
+        box-sizing: border-box; // ogólna reguła nie obejmuje pseudoelementów
+        flex-shrink: 0;
+        width: 10px;
+        height: 10px;
+        margin-right: 8px;
+        border: 2px solid $color-text;
+        border-radius: 50%;
+      }
+      &.polaczono {
+        color: $color-text-soft;
+        font-weight: 400;
+        &::before {
+          border-color: $color-text-soft;
+          background-color: $color-text-soft;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        &.ponawianie::before { animation: pulsowanie 1.5s infinite; }
+      }
+    }
+    .dopisek {
+      margin-top: 4px;
+      color: $color-text-soft;
+    }
+    .przycisk {
+      width: 100%;
+      margin-top: 8px;
+    }
+    .komunikat { margin-top: 8px; }
+
+    // W małym oknie nicki idą po przecinku, najwyżej w dwóch liniach.
+    ul {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    li {
+      display: inline;
+      &:not(:last-child)::after { content: ", "; }
+    }
+    @media #{$pasek-pionowy} {
+      ul {
+        display: block;
+        margin-top: 4px;
+        padding-top: 4px;
+        border-top: 2px solid $color-border;
+      }
+      li {
+        @include jedna-linia;
+        display: block;
+        line-height: 28px;
+        &:not(:last-child)::after { content: none; }
+      }
+    }
+  }
+
+  // —— Canvas ————————————————————————————————————————————————————————
+  .plotno {
+    position: absolute;
+    inset: 0;
+    touch-action: none; // palec rysuje, zamiast przewijać stronę
+    user-select: none;
+
+    &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
+    &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
+    &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
+    // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
+    &[data-przesuwanie="mozna"] { cursor: grab; }
+    &[data-przesuwanie="trwa"] { cursor: grabbing; }
+
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  // —— pasek narzędzi ————————————————————————————————————————————————
+  .pasek-narzedzi {
+    @include na-srodku-w-poziomie;
+    bottom: 16px;
+    z-index: 69;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+
+    @media #{$pasek-pionowy} {
+      flex-direction: column;
+      top: 0;
+      bottom: 0;
+      left: 16px;
+      right: auto;
+      height: fit-content;
+      margin-block: auto;
+    }
+  }
+
+  // —— panel rysowania ——————————————————————————————————————————————
+  // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
+  .panel-rysowania {
+    @include na-srodku-w-poziomie;
+    bottom: 140px; // nad przybliżaniem, które stoi nad paskiem
+    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+
+    @media #{$przyblizanie-obok} { bottom: 84px; }
+    // Z prawej strony pionowego paska, pod nagłówkiem.
+    @media #{$pasek-pionowy} {
+      top: 72px;
+      right: auto;
+      bottom: auto;
+      left: 84px;
+    }
+    @media #{$panel-obok} {
+      top: 16px;
+      right: 0;
+      left: 0;
+    }
+  }
+  .rzad, .kolory {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  // Kreska oddziela narzędzia od ich grubości.
+  .rozdzielnik {
+    width: 2px;
+    height: 28px;
+    margin: 0 4px;
+    background-color: $color-border;
+  }
+  .podglad-kreski {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    span {
+      width: 40px;
+      border-radius: 20px;
+    }
+  }
+  .kolory {
+    button, label {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: 16px;
+      background: none;
+      cursor: pointer;
+    }
+    button > span, label > span {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+    }
+    button > span { border: 1px solid $color-field; } // bez niej blade kolory giną na białym
+
+    // „Własny kolor”: tęczowy pierścień, a w środku wybrany kolor spoza palety.
+    label {
+      position: relative;
+      &:has(:focus-visible) {
+        outline: 3px solid $color-text;
+        outline-offset: 2px;
+      }
+      > span {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+      }
+      span span {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background-color: $color-bg;
+      }
+    }
+    // Niewidoczne, ale na całym polu: to ono przyjmuje dotyk i fokus i otwiera okno wyboru.
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    button:hover > span, label:hover > span { @include pierscien($color-border); }
+    button[aria-pressed="true"] > span, label[aria-current="true"] > span { @include pierscien($color-text); }
+  }
+
+  // —— przybliżanie ——————————————————————————————————————————————————
+  .przyblizanie {
+    position: fixed;
+    right: 16px;
+    bottom: 84px;
+    z-index: 69;
+    display: flex;
+    align-items: center;
+
+    @media #{$przyblizanie-obok}, #{$pasek-pionowy} { bottom: 16px; }
+
+    .przycisk-narzedzia { border-radius: 22px; } // przylega do zaokrąglonej ramki panelu
+    span {
+      width: 52px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+@keyframes pulsowanie {
+  50% { opacity: 0.3; }
+}

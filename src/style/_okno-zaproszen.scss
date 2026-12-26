@@ -1,0 +1,102 @@
+// Okno „Zaproś”: nowy link, zaproszenia i członkowie tablicy.
+@use "zmienne" as *;
+
+.okno-zaproszen {
+  position: fixed;
+  inset: 72px 16px auto auto;
+  overflow: hidden; // pasek przewijania .tresc nie wystaje poza zaokrąglone rogi
+
+  // Przewija się treść, a nie samo okno: naciśnięcie paska przewijania okna wyglądałoby jak kliknięcie tła.
+  .tresc {
+    max-height: calc(100dvh - 92px); // 72 px nad oknem, 16 px pod nim i jego ramka
+    padding: 16px;
+    overflow-y: auto;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .zamknij {
+    width: 44px;
+    padding: 0;
+    border-radius: 22px;
+    font-size: 24px;
+  }
+  .komunikat { margin-bottom: 16px; }
+
+  label { @include etykieta; }
+  .nowy-link {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 4px;
+    select {
+      @include pole;
+      width: 88px;
+    }
+    .przycisk {
+      flex: 1;
+      min-height: 48px;
+    }
+  }
+  .gotowy-link {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 2px solid $color-border;
+    border-radius: 16px;
+    input {
+      @include pole;
+      width: 100%;
+    }
+  }
+
+  .stan-list { margin-top: 24px; }
+  h3 {
+    margin: 24px 0 4px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 4px 0;
+    list-style: none;
+    &:not(:last-child) { border-bottom: 2px solid $color-border; }
+    .przycisk {
+      flex-shrink: 0;
+      padding: 0 12px;
+    }
+    // Przed usunięciem trzeba widzieć cały nick, więc tekst dostaje całą szerokość, a przyciski schodzą pod niego.
+    &.pytanie {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      padding: 8px 0;
+      .opis {
+        flex-basis: 100%;
+        > * {
+          white-space: normal;
+          overflow-wrap: anywhere; // nick nie ma spacji
+        }
+      }
+    }
+  }
+  .opis {
+    flex: 1;
+    min-width: 0; // bez tego długi nick rozpycha wiersz, zamiast się skrócić
+    line-height: 20px;
+    > * {
+      @include jedna-linia;
+      display: block;
+    }
+    > :last-child {
+      color: $color-text-soft;
+      font-size: 14px;
+    }
+  }
+}

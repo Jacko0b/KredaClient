@@ -8,7 +8,7 @@ const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
 function atrapaPlotna() {
   const funkcje = [
-    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect",
+    "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect", "drawImage", "resetTransform",
   ] as const;
   const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
@@ -107,6 +107,28 @@ it("przyjęty element nie wraca wyjściem, a gumka może go usunąć", () => {
   expect(wykonaj).toHaveBeenCalledWith([[{ operacja: "usun", id: "a" }]]);
 });
 
+it("zmiany po dwóch stronach ekranu nie odświeżają tego, co między nimi", () => {
+  const { kontener, dodajKropke } = przygotuj();
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+  const naEkranie = (id: string) => dodajKropke(id, 500, 500);
+  const odswiezonoPoKlatce = () => {
+    ctx.clearRect.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    return ctx.clearRect.mock.calls.length;
+  };
+  dodajKropke("z lewej", -5000, 500);
+  dodajKropke("z prawej", 5000, 500);
+  naEkranie("widoczna");
+  odswiezonoPoKlatce();
+
+  dodajKropke("z lewej", -5000, 500); // ten sam element jeszcze raz prosi o odświeżenie swojego miejsca
+  dodajKropke("z prawej", 5000, 500);
+  expect(odswiezonoPoKlatce()).toBe(0);
+
+  naEkranie("widoczna");
+  expect(odswiezonoPoKlatce()).toBe(1);
+});
+
 it("element dotknięty gumką znika w trakcie ruchu, a po drugim palcu wraca i nic nie wychodzi", () => {
   const { kontener, plotno, wykonaj, wskaznik, dodajKropke } = przygotuj();
   for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
@@ -138,6 +160,22 @@ it("nowy element dorysowuje się raz, bez czyszczenia i rysowania pozostałych, 
 
   expect(ctx.fill).toHaveBeenCalledTimes(2);
   expect(ctx.clearRect).not.toHaveBeenCalled();
+});
+
+it("przesunięty obraz trafia na drugie płótno, a ono na miejsce pierwszego", () => {
+  const { kontener } = przygotuj();
+  const plotna = () => [...kontener.querySelectorAll("canvas")];
+  for (const canvas of plotna()) canvas.width = canvas.height = 100;
+  const [tlo, gotowe, naZywo] = plotna();
+
+  kontener.dispatchEvent(new WheelEvent("wheel", { deltaX: 30 }));
+  vi.mocked(requestAnimationFrame).mock.calls.forEach(([klatka]) => klatka(0));
+
+  expect(ctx.drawImage.mock.calls.map(([zrodlo]) => zrodlo === tlo || zrodlo === gotowe)).toEqual([true, true]);
+  expect(plotna()).toHaveLength(3);
+  expect(plotna()).not.toContain(tlo);
+  expect(plotna()).not.toContain(gotowe);
+  expect(plotna()[2]).toBe(naZywo); // pusta warstwa zostaje w spokoju
 });
 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {

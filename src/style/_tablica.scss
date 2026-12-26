@@ -344,6 +344,8 @@
       position: absolute;
       width: 100%;
       height: 100%;
+      // Warstwa podmienia płótno w trakcie przesuwania, a gest palcami urywa się, gdy znika element, na którym się zaczął.
+      pointer-events: none;
     }
   }
 

@@ -163,6 +163,26 @@ it("trzyma najwyżej 200 kawałków, a treść najdawniej oglądanych zapomina",
   expect(popros({ x: 0, y: 0 }, { x: 99, y: 0 })).toMatchObject({ kawalki: [{ wersja: 0 }, { wersja: 1 }] });
 });
 
+it("moja zmiana przeżywa zapomnienie kawałka, a potwierdzona później znika z pamięci razem z następnym nadmiarem", () => {
+  const rzad = (y: number, od = 0) => Array.from({ length: 100 }, (_, x) => ({ x: od + x, y }));
+  const wczytaj = (numery: (typeof A)[]) => {
+    popros(...numery);
+    numery.forEach((numer) => kawalki.przyjmij(calosc(numer, 1)));
+  };
+  const moja: Lista = { id: "lista", zmiany: [{ operacja: "dodaj", element: element("moja", 100) }] };
+  wczytaj(rzad(0));
+  elementy.wykonaj(moja);
+
+  wczytaj(rzad(1));
+  wczytaj(rzad(2));
+  expect(widoczne()).toEqual(["moja"]);
+  elementy.zatwierdz(moja, { moja: 2 });
+  expect(widoczne()).toEqual(["moja"]);
+
+  wczytaj(rzad(3));
+  expect(widoczne()).toEqual([]);
+});
+
 it("nie prosi drugi raz o te same kawałki, także w innej kolejności", () => {
   expect(kawalki.ogladaj(naEkranie(A, B))).toBe(true);
   expect(kawalki.ogladaj(naEkranie(B, A))).toBe(false);

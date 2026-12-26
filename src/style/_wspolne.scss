@@ -120,7 +120,7 @@ html:has(#Board) {
     border: 1px solid $color-field;
     border-radius: 3px;
   }
-  &:enabled:not([aria-pressed="true"]) {
+  &:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
     @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
   }
   // Obwódka, bo żółty na białym ma mały kontrast i sam kolor nie wystarcza.
@@ -128,9 +128,11 @@ html:has(#Board) {
     background-color: $color-active;
     box-shadow: inset 0 0 0 2px $color-text;
   }
-  &:disabled {
-    opacity: 0.25;
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: default;
+    // Blednie sama ikona: krycie całego przycisku osłabiłoby też obrys fokusu.
+    img { opacity: 0.25; }
   }
 }
 

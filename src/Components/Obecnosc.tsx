@@ -2,6 +2,7 @@
 import type { EtapLacza } from "../polaczenie/lacze";
 import type { StanRozmowy } from "../polaczenie/rozmowa";
 import { Komunikat } from "./Komunikat";
+import { MojNick } from "./MojNick";
 
 const OPISY: Record<EtapLacza, { nazwa: string; dopisek?: string }> = {
   laczenie: { nazwa: "Łączę…" },
@@ -36,7 +37,7 @@ export function Obecnosc({ stan: { etap, osoby, odrzucono, wczytuje }, polaczPon
       {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
       {osoby.length > 0 && (
         <ul>
-          {osoby.map((nick, i) => <li key={nick}>{i === 0 ? `${nick} (Ty)` : nick}</li>)}
+          {osoby.map((nick, i) => <li key={nick}>{i === 0 ? <MojNick nick={nick} /> : nick}</li>)}
         </ul>
       )}
     </section>

@@ -129,6 +129,7 @@
       display: inline;
       &:not(:last-child)::after { content: ", "; }
     }
+    .moj-nick { display: inline; } // łamie się razem z resztą listy
     @media #{$pasek-pionowy} {
       ul {
         display: block;
@@ -142,6 +143,7 @@
         line-height: 28px;
         &:not(:last-child)::after { content: none; }
       }
+      .moj-nick { display: flex; }
     }
   }
 

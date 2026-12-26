@@ -180,6 +180,17 @@ html:has(#Board) {
   clip-path: inset(50%);
 }
 
+// Nick patrzącej osoby z „(Ty)”. Zakaz łamania daje wiersz, w którym stoi; wtedy skraca się sam nick.
+.moj-nick {
+  display: flex;
+  gap: 4px;
+  > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  > :last-child { flex-shrink: 0; }
+}
+
 // Wąski panel na środku ekranu: logowanie, zaproszenie, odmowa wejścia na tablicę i nieznany adres.
 .okienko {
   display: flex;

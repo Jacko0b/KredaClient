@@ -1,9 +1,10 @@
 /** Górna część okna „Zaproś”: wybór liczby osób i ramka z gotowym linkiem do skopiowania. */
 import { useEffect, useRef, useState } from "react";
 import type { NowyLink } from "../polaczenie/zaproszenia";
+import { useKopiowanie } from "./useKopiowanie";
+import { ZdaniaKopiowania } from "./ZdaniaKopiowania";
 
 const NAJWIECEJ_OSOB = 10;
-const CZAS_POTWIERDZENIA = 2000; // ms
 
 interface TworzenieLinkuProps {
   nowyLink: NowyLink | null;
@@ -41,39 +42,20 @@ export function TworzenieLinku({ nowyLink, utworz }: TworzenieLinkuProps) {
 }
 
 function GotowyLink({ link }: { link: string }) {
-  const pole = useRef<HTMLInputElement>(null);
-  const kopiuj = useRef<HTMLButtonElement>(null);
-  const [wynik, setWynik] = useState<"skopiowano" | "odmowa" | null>(null);
+  const przycisk = useRef<HTMLButtonElement>(null);
+  const kopiowanie = useKopiowanie(link, "Kopiuj zaproszenie");
 
-  useEffect(() => kopiuj.current!.focus(), []);
-  useEffect(() => {
-    if (wynik !== "skopiowano") return;
-    const zegar = setTimeout(() => setWynik(null), CZAS_POTWIERDZENIA);
-    return () => clearTimeout(zegar);
-  }, [wynik]);
-
-  const skopiuj = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setWynik("skopiowano");
-    } catch {
-      pole.current!.select();
-      setWynik("odmowa");
-    }
-  };
+  useEffect(() => przycisk.current!.focus(), []);
 
   return (
     <div className="gotowy-link">
-      <input ref={pole} readOnly value={link} aria-label="Link z zaproszeniem" />
-      <button ref={kopiuj} className="przycisk glowny" onClick={skopiuj}>
-        {wynik === "skopiowano" ? "Skopiowano ✓" : "Kopiuj"}
-      </button>
-      <p className="tylko-dla-czytnika" role="status">{wynik === "skopiowano" && "Skopiowano link"}</p>
-      <p className="podpowiedz" role="status">
-        {wynik === "odmowa"
-          ? "Nie udało się skopiować. Link jest zaznaczony, skopiuj go ręcznie."
-          : "Skopiuj link teraz. Później nie da się go pokazać."}
-      </p>
+      <input ref={kopiowanie.pole} readOnly value={link} aria-label="Link z zaproszeniem" />
+      <button ref={przycisk} className="przycisk glowny" onClick={kopiowanie.skopiuj}>{kopiowanie.napis}</button>
+      <ZdaniaKopiowania
+        kopiowanie={kopiowanie}
+        potwierdzenie="Skopiowano link z zaproszeniem"
+        podpowiedz="Skopiuj link teraz. Później nie da się go pokazać."
+      />
     </div>
   );
 }

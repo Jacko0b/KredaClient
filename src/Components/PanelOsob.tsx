@@ -1,6 +1,6 @@
 /**
  * Prawa strona tablicy: zwijana lista obecnych osób, a pod nią stan połączenia i komunikaty o błędach, których
- * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby albo za nim podąża, a właściciel też zaprasza i usuwa.
+ * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby albo za nim podąża, każdy członek kopiuje link do tablicy, a właściciel też zaprasza i usuwa.
  */
 import { useCallback, useRef, useState } from "react";
 import type { Osoba, StanRozmowy } from "../polaczenie/rozmowa";
@@ -8,6 +8,7 @@ import { usunCzlonka } from "../polaczenie/zaproszenia";
 import { kolorOsoby } from "../tablica/koloryOsob";
 import { KartaPodazania } from "./KartaPodazania";
 import { Komunikat } from "./Komunikat";
+import { KopiujLinkTablicy } from "./KopiujLinkTablicy";
 import { MojNick } from "./MojNick";
 import { OglaszaniePodazania } from "./OglaszaniePodazania";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
@@ -101,6 +102,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa
             })}
           </ul>
           {wlasciciel && <Zapros tablica={tablica} className="przycisk">Zaproś osobę</Zapros>}
+          <KopiujLinkTablicy tablica={tablica} />
         </div>
       </div>
       {prowadzacy && !rozwiniety && <KartaPodazania nick={prowadzacy.nick} zakoncz={zakonczPodazanie} />}

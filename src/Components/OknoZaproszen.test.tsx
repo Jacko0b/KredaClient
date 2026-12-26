@@ -59,10 +59,10 @@ it("nowy link da się skopiować, a po cofnięciu znika razem z wierszem", async
   await osoba.selectOptions(screen.getByLabelText("Ile osób może wejść"), "3");
   await osoba.click(przycisk("Utwórz link"));
   expect(await screen.findByText("Wolne miejsca: 3 z 3")).toBeDefined();
-  expect(document.activeElement).toBe(przycisk("Kopiuj"));
+  expect(document.activeElement).toBe(przycisk("Kopiuj zaproszenie"));
   expect(przycisk("Utwórz link").className).not.toContain("glowny");
 
-  await osoba.click(przycisk("Kopiuj"));
+  await osoba.click(przycisk("Kopiuj zaproszenie"));
   expect(await screen.findByRole("button", { name: "Skopiowano ✓" })).toBeDefined();
   expect(await navigator.clipboard.readText()).toBe(`${location.origin}/zaproszenie#tajny`);
 
@@ -77,7 +77,7 @@ it("gdy schowek odmówi, zaznacza link", async () => {
   const pole = await screen.findByLabelText<HTMLInputElement>("Link z zaproszeniem");
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("odmowa"));
 
-  await osoba.click(przycisk("Kopiuj"));
+  await osoba.click(przycisk("Kopiuj zaproszenie"));
 
   expect(await screen.findByText(/Nie udało się skopiować/)).toBeDefined();
   expect(pole.selectionEnd! - pole.selectionStart!).toBe(pole.value.length);

@@ -123,8 +123,8 @@ it.each([
 });
 
 it("o wczytywaniu mówi w obszarze, który czytnik ekranu ma od początku, a stan zostaje bez zmian", () => {
-  const { container, rerender } = render(panel(POLACZONO));
-  const obszar = container.querySelector('[aria-live="polite"]')!;
+  const { rerender } = render(panel(POLACZONO));
+  const obszar = screen.getByRole("status").closest(".tekst")!.querySelector('[aria-live="polite"]')!;
   expect(obszar.textContent).toBe("");
 
   rerender(panel({ ...POLACZONO, wczytuje: true }));

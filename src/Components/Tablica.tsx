@@ -19,7 +19,7 @@ export function Tablica() {
   if (!nieMaTablicy(pobrane.blad)) return <NieudaneOtwarcie sprobujPonownie={sprobujPonownie} />;
   return (
     <NieZnaleziono naglowek="Nie ma takiej tablicy">
-      Mogła zostać usunięta albo nie masz do niej dostępu.
+      Mogła zostać usunięta albo nie masz do niej dostępu. Żeby dołączyć, poproś właściciela o zaproszenie.
     </NieZnaleziono>
   );
 }

@@ -234,6 +234,18 @@
       display: flex;
       width: 100%;
     }
+    > .link-tablicy {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+      > input {
+        @include pole;
+        width: 100%;
+        padding: 0 12px;
+        outline-offset: -3px; // na obrys na zewnątrz nie ma miejsca w przewijanej liście
+      }
+    }
   }
   // Kółko, nick i strzałka: ta część wiersza przenosi do widoku osoby.
   .do-osoby {

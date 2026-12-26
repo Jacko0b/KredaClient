@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2">
+  <!-- Kursor gumki. Zewnętrzny brzeg ciemnego okręgu ma promień 10 px, tyle co PROMIEN
+       w src/tablica/narzedzia/gumka.ts: obie wielkości muszą być równe. Biała obwódka na zewnątrz tylko odcina kółko
+       od ciemnych kresek i nie usuwa. -->
   <circle cx="12" cy="12" r="11" stroke="#ffffff"/>
   <circle cx="12" cy="12" r="9" stroke="#222222"/>
 </svg>

@@ -17,7 +17,7 @@ it("po połączeniu pokazuje osoby, a ich liczby czytnik ekranu nie ogłasza", (
 it.each([
   ["laczenie", "Łączę…", null],
   ["ponawianie", "Łączę ponownie…", "Rysuj dalej i nie zamykaj karty. Zmiany wyślą się po połączeniu."],
-] as const)("w stanie %s mówi to co dotąd i nie daje przycisku", (etap, nazwa, dopisek) => {
+] as const)("w stanie %s mówi, co się dzieje, i nie daje przycisku", (etap, nazwa, dopisek) => {
   const { container } = render(<Obecnosc stan={{ ...STAN_POCZATKOWY, etap }} polaczPonownie={vi.fn()} />);
 
   expect(screen.getByRole("status").textContent).toBe(nazwa);

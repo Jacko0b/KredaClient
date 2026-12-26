@@ -43,7 +43,7 @@ export function NoweKonto({ klucz, naTablice, nieDziala, mamKonto }: NoweKontoPr
   };
 
   return (
-    <Okienko logo naglowek="Zaproszenie na tablicę">
+    <Okienko naglowek="Zaproszenie na tablicę">
       <p>Załóż konto, aby dołączyć.</p>
       {awaria && <Komunikat ref={komunikatAwarii} rodzaj="blad">{awaria}</Komunikat>}
       <form onSubmit={wyslij}>

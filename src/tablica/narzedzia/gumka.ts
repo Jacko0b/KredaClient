@@ -3,8 +3,8 @@ import { odleglosc, punktPomiedzy, type Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie } from "./narzedzie";
 
-// W pikselach ekranu, więc gumka jest tak samo duża przy każdym przybliżeniu. Tej samej wielkości jest kursor
-// w public/gumka-kursor.svg.
+// W pikselach ekranu, więc gumka jest tak samo duża przy każdym przybliżeniu. Promień kółka kursora w
+// public/gumka-kursor.svg musi być równy PROMIEN.
 const PROMIEN = 10;
 
 /**

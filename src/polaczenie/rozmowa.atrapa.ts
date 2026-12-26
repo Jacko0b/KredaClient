@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, vi } from "vitest";
 import { Elementy, type MojaZmiana } from "../tablica/elementy";
 import { WSZYSTKO } from "../tablica/geometria";
+import type { CudzyKursor } from "../tablica/kursory";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
 import { zapomnijUtrate } from "./niewyslane";
 import { utworzRozmowe, type StanRozmowy } from "./rozmowa";
@@ -88,12 +89,18 @@ export function zacznij() {
   const poKoncu = vi.fn();
   const poOdrzuceniu = vi.fn();
   const poCeluPodazania = vi.fn();
+  /** Widoczne cudze kursory, według numeru karty. */
+  const kursory = new Map<number, CudzyKursor>();
   rozmowa = utworzRozmowe("abc", "kuba", elementy, {
     poStanie: (stan) => stany.push(stan),
     poNazwie: () => {},
     poKoncu,
     poRuchuInnych: () => {},
     poCeluPodazania,
+    kursory: {
+      pokaz: (kursor) => kursory.set(kursor.karta, kursor),
+      schowaj: (karta) => kursory.delete(karta),
+    },
     poOdrzuceniu,
   });
   rozmowa.patrzNa(EKRAN);
@@ -103,6 +110,7 @@ export function zacznij() {
     poKoncu,
     poOdrzuceniu,
     poCeluPodazania,
+    kursory,
     widoczne: () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id),
     dodaj: (id: string) => wykonaj({ operacja: "dodaj", element: kreska(id) }),
     usun: (id: string) => wykonaj({ operacja: "usun", id }),

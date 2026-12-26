@@ -1,5 +1,6 @@
 /** Kształt wiadomości rozmowy na żywo, których używa klient. Znaczenie pól opisuje PROTOKOL.md w KredaServer. */
 import type { ElementZSerwera, Lista, Zmiana } from "../tablica/elementy";
+import type { Punkt } from "../tablica/geometria";
 import type { NumerKawalka } from "../tablica/kawalki";
 import type { Kreska } from "../tablica/rodzaje/kreska";
 
@@ -28,6 +29,7 @@ export type DoSerwera =
   | { typ: "kawalki"; kawalki: (NumerKawalka & { wersja: number })[] }
   | ({ typ: "punkty" } & CzescKreski)
   | { typ: "porzuc"; id: string }
+  | ({ typ: "kursor" } & Punkt)
   | ({ typ: "widok" } & WidokKarty)
   | ({ typ: "zmiana" } & Lista);
 
@@ -71,4 +73,4 @@ export type OdSerwera =
   | { typ: "nazwa"; nazwa: string }
   | { typ: "puls" } // świadczy tylko o tym, że łącze działa
   | ({ typ: "widok"; karta: number } & WidokKarty)
-  | { typ: "kursor" }; // jeszcze ich nie pokazujemy
+  | ({ typ: "kursor"; karta: number } & Punkt);

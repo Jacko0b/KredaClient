@@ -1,9 +1,11 @@
 /**
- * Płótno tablicy: składa trzy warstwy, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta ani serwera.
+ * Płótno tablicy: składa trzy warstwy, cudze kursory, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta
+ * ani serwera.
  */
 import type { DoNarysowania, Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
+import { utworzKursory, type CudzyKursor } from "./kursory";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
@@ -30,6 +32,8 @@ export interface Plotno {
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
+  pokazCudzyKursor(kursor: CudzyKursor): void;
+  schowajCudzyKursor(karta: number): void;
   /** Przybliża (1) albo oddala (-1) do następnego progu, względem środka. W trakcie ruchu wskaźnikiem nic nie robi. */
   przyblizKrokiem(kierunek: 1 | -1): void;
   /**
@@ -65,6 +69,8 @@ export interface Sluchacze {
   poWidoku?(obszar: Obrys): void;
   /** Osoba sama rusza widok: przesuwa, przybliża, skacze albo wraca. Przychodzi przed `poWidoku` z nowym obszarem. */
   poRuszeniuWidoku?(): void;
+  /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
+  poWskazaniu?(miejsce: Punkt): void;
   /** Nowe przybliżenie w procentach. Na początku jest 100. Prowadzony widok podaje od razu docelowe. */
   poProcencie?(procent: number): void;
   /** Czy jest widok, do którego można wrócić. Na początku nie ma. */
@@ -92,6 +98,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     narysuj(ctx, [...ruchInnych, ...mojRuch], obszar),
   );
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
+  const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => {
     warstwy.forEach((warstwa) => warstwa.dopasuj());
@@ -110,6 +117,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     poGescie: () => dogon(SKOK),
     przesunWidok,
     przyblizDo,
+    wskazano: (miejsce) => sluchacze.poWskazaniu?.(miejsce),
   });
   const przejscie = utworzPrzejscie((posredni) => {
     Object.assign(widok, posredni);
@@ -190,6 +198,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
     if (mojRuch.length > 0 || ruchInnych.length > 0) warstwaNaZywo.nadaz();
+    kursory.nadaz();
   }
 
   function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
@@ -240,6 +249,8 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       ruchInnych = ruch;
       warstwaNaZywo.odswiez(zmieniony);
     },
+    pokazCudzyKursor: kursory.pokaz,
+    schowajCudzyKursor: kursory.schowaj,
     przyblizKrokiem(kierunek) {
       const prog = nastepnyProg(procent(widok), kierunek);
       if (wskaznik.trwaRuch() || prog === undefined) return;
@@ -270,6 +281,7 @@ export function utworzPlotno(kontener: HTMLElement, elementy: Elementy, sluchacz
       wskaznik.usun();
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());
+      kursory.usun();
     },
   };
 }

@@ -3,11 +3,12 @@
  * na które patrzę, i mówi ekranowi, w jakim stanie jest połączenie.
  */
 import type { Elementy, Lista } from "../tablica/elementy";
-import type { Obrys } from "../tablica/geometria";
+import type { Obrys, Punkt } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
+import { CudzeKursory, wysylanieKursora, type EkranKursorow } from "./kursory";
 import { utworzLacze, type EtapLacza, type PowodOdmowy } from "./lacze";
 import { dodajNadawce, usunNadawce, zglosUtrate } from "./niewyslane";
 import { najwyzejCo } from "./odstep";
@@ -55,6 +56,8 @@ export interface SluchaczeRozmowy {
   poRuchuInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
   /** Mój widok ma iść do tego obszaru, bo za kimś podążam. Null: ma zostać w miejscu. Ten sam obszar może przyjść wiele razy. */
   poCeluPodazania(obszar: Obrys | null): void;
+  /** Pokazuje i chowa cudze kursory. */
+  kursory: EkranKursorow;
   /** Moja lista się nie zapisze, a jej zmiany zniknęły już z `Elementy`. */
   poOdrzuceniu(idListy: string): void;
 }
@@ -69,6 +72,8 @@ export interface Rozmowa {
   patrzNa(obszar: Obrys): void;
   /** Osoba włącza podążanie, przełącza je na kogoś innego albo kończy (null), także tym, że sama rusza widok. */
   podazajZa(konto: number | null): void;
+  /** Mój wskaźnik ruszył się i wskazuje to miejsce tablicy. */
+  wskaz(miejsce: Punkt): void;
   /** Na co patrzy osoba w karcie, w której ostatnio coś zrobiła. */
   widokOsoby(konto: number): Obrys | undefined;
   polaczPonownie(): void;
@@ -86,6 +91,10 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
 
   const kawalki = new Kawalki(elementy);
   const ruchInnych = new RuchInnych((kreski, zmieniony) => sluchacze?.poRuchuInnych(kreski, zmieniony));
+  const cudzeKursory = new CudzeKursory(nick, {
+    pokaz: (kursor) => sluchacze?.kursory.pokaz(kursor),
+    schowaj: (karta) => sluchacze?.kursory.schowaj(karta),
+  });
   const widokiInnych = new WidokiInnych();
   let lacze = polacz();
   const kolejka = new Kolejka({
@@ -97,6 +106,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
   const wyslijRuch = wysylanieKreski((czesc) => wyslij({ typ: "punkty", ...czesc }));
   const mojWidok = wysylanieWidoku((widok) => wyslij({ typ: "widok", ...widok, za: stan.podazaZa ?? undefined }));
+  const wyslijKursor = wysylanieKursora((miejsce) => wyslij({ typ: "kursor", ...miejsce }));
   const popros = najwyzejCo(ODSTEP_KAWALKOW, () => {
     if (jestPolaczenie()) wyslij(kawalki.popros());
   });
@@ -127,6 +137,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       zmienStan({ etap, osoby: [] });
       nadazajZaOsoba();
       ruchInnych.zostawTylko([]);
+      cudzeKursory.zostawTylko([]);
       zamknijGdySkonczone();
     }
     sprawdzWczytywanie();
@@ -163,6 +174,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
         zmienStan({ osoby: zeZnanymiWidokami(osobyZKart(nick, wiadomosc.osoby)) });
         nadazajZaOsoba();
         ruchInnych.zostawTylko(wiadomosc.osoby.map(({ karta }) => karta));
+        cudzeKursory.zostawTylko(wiadomosc.osoby);
         break;
       case "nazwa":
         sluchacze?.poNazwie(wiadomosc.nazwa);
@@ -184,6 +196,9 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
         break;
       case "blad":
         if (wiadomosc.id) odrzuc(wiadomosc.id);
+        break;
+      case "kursor":
+        cudzeKursory.przesun(wiadomosc.karta, wiadomosc);
         break;
       case "punkty":
         ruchInnych.dopisz(wiadomosc.karta, wiadomosc);
@@ -271,6 +286,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     usunNadawce(nadawca);
     clearTimeout(odliczanie);
     ruchInnych.zostawTylko([]);
+    cudzeKursory.zostawTylko([]);
     lacze.zamknij();
   }
 
@@ -305,6 +321,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       mojWidok.poDzialaniu();
       nadazajZaOsoba();
     },
+    wskaz: wyslijKursor,
     widokOsoby: (konto) => widokiInnych.obszarOsoby(konto),
     polaczPonownie: () => lacze.polaczPonownie(),
     zakoncz() {

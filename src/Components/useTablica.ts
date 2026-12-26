@@ -43,6 +43,10 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poRuchuInnych: (kreski, zmieniony) => plotno.pokazRuchInnych(kreski, zmieniony),
       poCeluPodazania: (obszar) => plotno.prowadz(obszar),
       poOdrzuceniu: (idListy) => historia.odrzucono(idListy),
+      kursory: {
+        pokaz: (kursor) => plotno.pokazCudzyKursor(kursor),
+        schowaj: (karta) => plotno.schowajCudzyKursor(karta),
+      },
     });
     const historia = new Historia(elementy, {
       wykonaj: rozmowa.wykonaj,
@@ -57,6 +61,7 @@ export function useTablica({ id, nick, poKoncu, poNazwie, narzedzie, styl }: Opc
       poPorzuceniu: rozmowa.porzucRuch,
       poWidoku: rozmowa.patrzNa,
       poRuszeniuWidoku: () => rozmowa.podazajZa(null),
+      poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poMoznaWrocic: setMoznaWrocic,
     });

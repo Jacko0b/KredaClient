@@ -12,23 +12,32 @@ export const KOD_ODMOWY = 1008;
 /** Część kreski, która jest jeszcze rysowana. */
 export type CzescKreski = Omit<Kreska, "rodzaj">;
 
+/** Fragment tablicy na ekranie jednej karty. */
+export interface WidokKarty {
+  x: number;
+  y: number;
+  szerokosc: number;
+  wysokosc: number;
+  /** Ile milisekund temu osoba ostatnio coś zrobiła w tej karcie. */
+  temu: number;
+}
+
 export type DoSerwera =
   | { typ: "kawalki"; kawalki: (NumerKawalka & { wersja: number })[] }
   | ({ typ: "punkty" } & CzescKreski)
   | { typ: "porzuc"; id: string }
+  | ({ typ: "widok" } & WidokKarty)
   | ({ typ: "zmiana" } & Lista);
 
-/** Osoba obecna na tablicy. */
-export interface Osoba {
+/** Jedna otwarta karta przeglądarki. */
+export interface Obecny {
+  karta: number;
   konto: number;
   nick: string;
-  /** Numer koloru, ten sam we wszystkich jej kartach i u wszystkich. */
+  /** Numer koloru, ten sam we wszystkich kartach osoby i u wszystkich. */
   kolor: number;
-}
-
-/** Jedna otwarta karta przeglądarki. */
-export interface Obecny extends Osoba {
-  karta: number;
+  /** Nie ma go, dopóki karta go nie poda. */
+  widok?: WidokKarty;
 }
 
 /** Porcja kawałka: całego albo różnic od wersji, którą karta już zna. */
@@ -59,4 +68,5 @@ export type OdSerwera =
   | { typ: "porzuc"; karta: number; id: string }
   | { typ: "nazwa"; nazwa: string }
   | { typ: "puls" } // świadczy tylko o tym, że łącze działa
-  | { typ: "kursor" | "widok" }; // jeszcze ich nie pokazujemy
+  | ({ typ: "widok"; karta: number } & WidokKarty)
+  | { typ: "kursor" }; // jeszcze ich nie pokazujemy

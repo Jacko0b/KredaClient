@@ -1,10 +1,9 @@
 /**
  * Prawa strona tablicy: zwijana lista obecnych osób, a pod nią stan połączenia i komunikaty o błędach, których
- * zwinięcie listy nie chowa. Właściciel zaprasza i usuwa z listy.
+ * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby, a właściciel też zaprasza i usuwa.
  */
 import { useCallback, useRef, useState } from "react";
-import type { Osoba } from "../polaczenie/protokol";
-import type { StanRozmowy } from "../polaczenie/rozmowa";
+import type { Osoba, StanRozmowy } from "../polaczenie/rozmowa";
 import { usunCzlonka } from "../polaczenie/zaproszenia";
 import { kolorOsoby } from "../tablica/koloryOsob";
 import { Komunikat } from "./Komunikat";
@@ -20,10 +19,11 @@ interface PanelOsobProps {
   tablica: string;
   wlasciciel: boolean;
   stan: StanRozmowy;
+  przejdzDoOsoby: (konto: number) => void;
   polaczPonownie: () => void;
 }
 
-export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOsobProps) {
+export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, polaczPonownie }: PanelOsobProps) {
   const { osoby, odrzucono } = stan;
   const [rozwiniety, setRozwiniety] = useState(() => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches);
   const [bledyUsuwania, setBledyUsuwania] = useState(0); // liczba, bo pytania mogą być otwarte w kilku wierszach
@@ -54,7 +54,8 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
           <ul>
             {osoby.map((osoba, i) => {
               if (i === 0) return <li key={osoba.konto}><Wizytowka osoba={osoba} ja /></li>;
-              if (!wlasciciel) return <li key={osoba.konto}><Wizytowka osoba={osoba} /></li>;
+              const wizytowka = <InnaOsoba osoba={osoba} przejdz={() => przejdzDoOsoby(osoba.konto)} />;
+              if (!wlasciciel) return <li key={osoba.konto}>{wizytowka}</li>;
               return (
                 <WierszCzlonka
                   key={osoba.konto}
@@ -65,7 +66,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
                 >
                   {(zapytaj) => (
                     <>
-                      <Wizytowka osoba={osoba} />
+                      {wizytowka}
                       <button className="usun-osobe" aria-label={`Usuń: ${osoba.nick}`} onClick={zapytaj}>×</button>
                     </>
                   )}
@@ -80,6 +81,18 @@ export function PanelOsob({ tablica, wlasciciel, stan, polaczPonownie }: PanelOs
       {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
       {bledyUsuwania > 0 && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
     </section>
+  );
+}
+
+/** Przycisk do widoku osoby, a dopóki nie wiadomo, na co patrzy, sama wizytówka. */
+function InnaOsoba({ osoba, przejdz }: { osoba: Osoba; przejdz: () => void }) {
+  if (!osoba.znanyWidok) return <Wizytowka osoba={osoba} />;
+  const nazwa = `Przejdź do widoku: ${osoba.nick}`;
+  return (
+    <button className="do-osoby" aria-label={nazwa} title={nazwa} onClick={przejdz}>
+      <Wizytowka osoba={osoba} />
+      <img src="/do-widoku.svg" alt="" />
+    </button>
   );
 }
 

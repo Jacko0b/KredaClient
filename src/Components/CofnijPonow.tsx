@@ -15,14 +15,14 @@ export function CofnijPonow({ moznaCofnac, moznaPonowic, cofnij, ponow }: Props)
         nazwa="Cofnij"
         ikona="/cofnij.svg"
         skroty="Control+Z Meta+Z"
-        disabled={!moznaCofnac}
+        niedostepny={!moznaCofnac}
         onClick={cofnij}
       />
       <PrzyciskNarzedzia
         nazwa="Ponów"
         ikona="/ponow.svg"
         skroty="Control+Y Control+Shift+Z Meta+Shift+Z"
-        disabled={!moznaPonowic}
+        niedostepny={!moznaPonowic}
         onClick={ponow}
       />
     </div>

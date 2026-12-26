@@ -13,7 +13,7 @@ export function Przyblizanie({ procent, przybliz }: Props) {
     <PrzyciskNarzedzia
       nazwa={nazwa}
       ikona={ikona}
-      disabled={nastepnyProg(procent, kierunek) === undefined}
+      niedostepny={nastepnyProg(procent, kierunek) === undefined}
       onClick={() => przybliz(kierunek)}
     />
   );

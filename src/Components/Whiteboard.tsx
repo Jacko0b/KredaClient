@@ -7,12 +7,11 @@ import { Link } from "react-router-dom";
 import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
-import type { Styl } from "../tablica/rodzaje/kreska";
 import { CofnijPonow } from "./CofnijPonow";
 import { Obecnosc } from "./Obecnosc";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { Przyblizanie } from "./Przyblizanie";
-import { odczytajStyle, zapiszStyle } from "./ustawieniaRysowania";
+import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
 import { useTablica } from "./useTablica";
 import { Zapros } from "./Zapros";
 
@@ -33,7 +32,7 @@ export function Whiteboard({ id, nazwa, rola, nick, poKoncu }: WhiteboardProps) 
 
   const tablica = useTablica({ id, nick, poKoncu, narzedzie, styl });
 
-  const zmienStyl = (nowy: Styl) => {
+  const zmienStyl = (nowy: Ustawienia) => {
     const nowe = { ...style, [rysujace]: nowy };
     setStyle(nowe);
     zapiszStyle(nowe);

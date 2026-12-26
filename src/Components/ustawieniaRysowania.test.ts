@@ -15,8 +15,8 @@ const zapisane = (tresc: string) => {
 
 test("zapisane ustawienia wracają, a krycie zawsze pochodzi z kodu", () => {
   const style = {
-    olowek: { kolor: "#7a3cff", grubosc: 80, krycie: 100 },
-    zakreslacz: { kolor: "#008080", grubosc: 320, krycie: 40 },
+    olowek: { kolor: "#000000", wlasnyKolor: "#7a3cff", grubosc: 80, krycie: 100 },
+    zakreslacz: { kolor: "#008080", wlasnyKolor: "#008080", grubosc: 320, krycie: 40 },
   };
   zapiszStyle(style);
   expect(odczytajStyle()).toEqual(style);
@@ -32,7 +32,18 @@ test("złe pole dostaje wartość domyślną, a dobre zostaje", () => {
     '{"olowek": {"kolor": "red", "grubosc": 80}, "zakreslacz": {"kolor": "#ABCDEF", "grubosc": 210}}',
   );
   expect(olowek).toEqual({ ...STYLE_POCZATKOWE.olowek, grubosc: 80 });
-  expect(zakreslacz).toEqual({ ...STYLE_POCZATKOWE.zakreslacz, kolor: "#ABCDEF" });
+  expect(zakreslacz).toEqual({ ...STYLE_POCZATKOWE.zakreslacz, kolor: "#ABCDEF", wlasnyKolor: "#ABCDEF" });
+});
+
+test("w starszym zapisie własnym kolorem jest tylko bieżący spoza palety", () => {
+  const { olowek, zakreslacz } = zapisane('{"olowek": {"kolor": "#00aa88"}, "zakreslacz": {"kolor": "#FF4081"}}');
+  expect(olowek.wlasnyKolor).toBe("#00aa88");
+  expect(zakreslacz.wlasnyKolor).toBeUndefined();
+});
+
+test("zły własny kolor jest pomijany, a reszta zostaje", () => {
+  const { olowek } = zapisane('{"olowek": {"kolor": "#000000", "wlasnyKolor": "red", "grubosc": 80}}');
+  expect(olowek).toEqual({ ...STYLE_POCZATKOWE.olowek, grubosc: 80 });
 });
 
 test.each([0, 5, 35, 210, "80", null])("grubość ołówka %s jest spoza suwaka", (grubosc) => {

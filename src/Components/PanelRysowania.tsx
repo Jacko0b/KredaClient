@@ -1,8 +1,8 @@
 /** Panel rysowania: wybór Ołówka albo Zakreślacza oraz grubość i kolor wybranego. Istnieje tylko, gdy jest otwarty. */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
-import type { Styl } from "../tablica/rodzaje/kreska";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { Suwak } from "./Suwak";
+import type { Ustawienia } from "./ustawieniaRysowania";
 import { WyborKoloru } from "./WyborKoloru";
 import { GRUBOSCI, IKONY_RYSOWANIA, KOLORY, zKryciem } from "./wygladKresek";
 
@@ -15,8 +15,8 @@ export type Rysowanie = {
   wybrane: NarzedzieRysowania;
   wybierz: (narzedzie: NarzedzieRysowania) => void;
   /** Styl wybranego narzędzia. */
-  styl: Styl;
-  zmienStyl: (styl: Styl) => void;
+  styl: Ustawienia;
+  zmienStyl: (styl: Ustawienia) => void;
 };
 
 export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie) {
@@ -49,8 +49,10 @@ export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie)
         etykieta={`Kolor ${czego}`}
         kolory={KOLORY[wybrane]}
         wybrany={styl.kolor}
+        wlasny={styl.wlasnyKolor}
         krycie={styl.krycie}
         wybierz={(kolor) => zmienStyl({ ...styl, kolor })}
+        zmienWlasny={(kolor) => zmienStyl({ ...styl, kolor, wlasnyKolor: kolor })}
       />
     </div>
   );

@@ -50,7 +50,8 @@ function przygotuj() {
   const poMoznaWrocic = vi.fn();
   const poRuszeniuWidoku = vi.fn();
   const elementy = new Elementy();
-  const sluchacze = { wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic };
+  const zamknijOtwarte = vi.fn(() => false);
+  const sluchacze = { zamknijOtwarte, wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic };
   const plotno = utworzPlotno(kontener, elementy, sluchacze);
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };
@@ -585,4 +586,80 @@ it("„wroc” oddaje widok sprzed prowadzenia, choćby obszarów było wiele", 
 
   expect(poWidoku.mock.lastCall![0]).toMatchObject({ x0: 0, x1: 1000 });
   expect(poMoznaWrocic.mock.calls).toEqual([[true], [false]]);
+});
+
+/** Płótno z otwartym panelem: pierwsze naciśnięcie go zamyka. */
+function przygotujZamykajace(narzedzie: "olowek" | "gumka" = "olowek") {
+  const przygotowane = przygotuj();
+  przygotowane.zamknijOtwarte.mockReturnValueOnce(true);
+  przygotowane.plotno.wybierz(narzedzie, STYL);
+  return przygotowane;
+}
+
+it("naciśnięcie zamykające rusza narzędzie dopiero dalej niż 5 px, a kreska zaczyna się w miejscu naciśnięcia", () => {
+  const { wykonaj, poRuchu, wskaznik } = przygotujZamykajace();
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 10, 25);
+  expect(poRuchu).not.toHaveBeenCalled();
+  wskaznik("pointermove", 16, 20);
+  wskaznik("pointermove", 10, 20); // powrót na start niczego nie odwołuje
+  wskaznik("pointerup", 10, 20);
+
+  expect(wykonaj.mock.calls).toEqual([
+    [[[{ operacja: "dodaj", element: expect.objectContaining({ x: 100, y: 200, przesuniecia: [[0, 50], [60, -50], [-60, 0]] }) }]]],
+  ]);
+});
+
+it("kliknięcie zamykające nic nie robi, a następne stawia kropkę", () => {
+  const { wykonaj, poRuchu, wskaznik } = przygotujZamykajace();
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 13, 24);
+  wskaznik("pointerup", 13, 24);
+  expect(poRuchu).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+
+  expect(wykonaj).toHaveBeenCalledTimes(1);
+});
+
+it("kliknięcie, które zabiera fokus z pola do pisania, nie zostawia kropki", () => {
+  const { plotno, wykonaj, wskaznik } = przygotuj();
+  plotno.wybierz("olowek", STYL);
+  const pole = document.body.appendChild(document.createElement("input"));
+  onTestFinished(() => pole.remove());
+  pole.focus();
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+
+  expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("kliknięcie zamykające gumką niczego nie kasuje", () => {
+  const { wykonaj, wskaznik, dodajKropke } = przygotujZamykajace("gumka");
+  dodajKropke("a", 100, 200);
+
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointerup", 10, 20);
+
+  expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it.each<[string, (p: ReturnType<typeof przygotujZamykajace>) => void]>([
+  ["drugi palec", ({ wskaznik }) => wskaznik("pointerdown", 90, 90, 2, "touch")],
+  ["przerwanie przez system", ({ wskaznik }) => wskaznik("pointercancel", 10, 20, 1, "touch")],
+  ["„Cofnij”", ({ plotno }) => plotno.przerwijZmienianie()],
+])("%s przed progiem porzuca naciśnięcie zamykające", (_, przerwij) => {
+  const przygotowane = przygotujZamykajace();
+  const { wykonaj, wskaznik } = przygotowane;
+  wskaznik("pointerdown", 10, 20, 1, "touch");
+
+  przerwij(przygotowane);
+  wskaznik("pointermove", 60, 20, 1, "touch");
+  wskaznik("pointerup", 60, 20, 1, "touch");
+
+  expect(wykonaj).not.toHaveBeenCalled();
 });

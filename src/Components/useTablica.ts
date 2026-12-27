@@ -23,19 +23,28 @@ interface OpcjeTablicy {
   poNazwie: (nazwa: string) => void;
   narzedzie: NazwaNarzedzia;
   styl: Styl;
+  /** Zamyka to, co ekran ma otwarte nad płótnem, i mówi, czy coś zamknął. */
+  zamknijOtwarte: () => boolean;
 }
 
-export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl }: OpcjeTablicy) {
+export function useTablica(opcje: OpcjeTablicy) {
+  const { id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl, zamknijOtwarte } = opcje;
   const ekranRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
   const rozmowaRef = useRef<Rozmowa | null>(null);
   const historiaRef = useRef<Historia | null>(null);
+  // Zmienia się z każdym stanem ekranu, a płótno powstaje raz.
+  const zamknijRef = useRef(zamknijOtwarte);
   const [procent, setProcent] = useState(100);
   const [stan, setStan] = useState(STAN_POCZATKOWY);
   const [moznaCofnac, setMoznaCofnac] = useState(false);
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
+
+  useEffect(() => {
+    zamknijRef.current = zamknijOtwarte;
+  }, [zamknijOtwarte]);
 
   useEffect(() => {
     const elementy = new Elementy();
@@ -66,6 +75,7 @@ export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzi
       },
     });
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
+      zamknijOtwarte: () => zamknijRef.current(),
       wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,

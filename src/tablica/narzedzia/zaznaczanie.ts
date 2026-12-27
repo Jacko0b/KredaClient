@@ -1,13 +1,12 @@
 /** Zaznaczanie: kliknięcie zaznacza element, a przeciągnięcie go przesuwa. Inni widzą nowe miejsce po puszczeniu. */
-import { odleglosc, type Punkt } from "../geometria";
+import type { Punkt } from "../geometria";
 import { rodzajElementu, type ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
+import { przeciagnieto } from "./przeciaganie";
 
 // W pikselach ekranu.
 const PROMIEN = 6;
 const PROMIEN_PALCA = 22;
-/** Dopóki wskaźnik nie odejdzie dalej, to jeszcze kliknięcie. */
-const PROG_PRZESUWANIA = 5;
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   let poczatek: Punkt;
@@ -44,8 +43,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     przesunieto(punkty) {
       const teraz = punkty.at(-1);
       if (!teraz) return;
-      const prog = otoczenie.dlugoscNaTablicy(PROG_PRZESUWANIA);
-      if (!droga && punkty.every((punkt) => odleglosc(poczatek, punkt) <= prog)) return;
+      if (!droga && !przeciagnieto(poczatek, punkty, otoczenie.dlugoscNaTablicy)) return;
       droga = { dx: teraz.x - poczatek.x, dy: teraz.y - poczatek.y };
       otoczenie.przenies(przeniesione(droga.dx, droga.dy));
     },

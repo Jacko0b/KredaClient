@@ -1,5 +1,5 @@
 /** Kreski, które ktoś jeszcze rysuje: wysyłanie mojej po kawałku i składanie cudzych z takich kawałków. */
-import { suma, type Obrys } from "../tablica/geometria";
+import { suma, type Obrys, type Punkt } from "../tablica/geometria";
 import { NAJWIECEJ_PUNKTOW_KARTY } from "../tablica/limity";
 import { NAJWIECEJ_PUNKTOW } from "../tablica/narzedzia/prowadzenieKreski";
 import type { ElementTablicy } from "../tablica/rodzaje";
@@ -33,16 +33,17 @@ interface CudzaKreska {
 /** Zwraca funkcję, która dostaje moją rysowaną kreskę po każdym ruchu, a na końcu `undefined`. */
 export function wysylanieKreski(wyslij: (czesc: CzescKreski) => void): (rysowana?: Kreska) => void {
   let rysowana: Kreska | undefined;
-  let wyslane: number | null = null; // ile przesunięć już poszło, a null, gdy nie poszedł nawet początek
+  /** Ile przesunięć już poszło i gdzie kończy się ostatnie, a null, gdy nie poszedł nawet początek. */
+  let wyslane: { ile: number; koniec: Punkt } | null = null;
 
   const wyslijReszte = najwyzejCo(ODSTEP, () => {
-    if (!rysowana || wyslane === rysowana.przesuniecia.length) return;
+    if (!rysowana || wyslane?.ile === rysowana.przesuniecia.length) return;
     const { id, kolor, grubosc, krycie } = rysowana;
-    const od = wyslane ?? 0;
-    const przesuniecia = rysowana.przesuniecia.slice(od, od + NAJWIECEJ_PUNKTOW);
-    const { x, y } = punktyKreski({ ...rysowana, przesuniecia: rysowana.przesuniecia.slice(0, od) }).at(-1)!;
+    const { ile, koniec } = wyslane ?? { ile: 0, koniec: rysowana };
+    const przesuniecia = rysowana.przesuniecia.slice(ile, ile + NAJWIECEJ_PUNKTOW);
+    const { x, y } = koniec;
     wyslij({ id, x, y, przesuniecia, kolor, grubosc, krycie });
-    wyslane = od + przesuniecia.length;
+    wyslane = { ile: ile + przesuniecia.length, koniec: punktyKreski({ x, y, przesuniecia }).at(-1)! };
     wyslijReszte();
   });
 

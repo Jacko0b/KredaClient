@@ -555,8 +555,9 @@ $szerokosc-listy-osob: 328px;
     align-items: center;
     gap: 4px;
   }
-  // Kreska oddziela narzędzia od ich grubości.
+  // Kreska oddziela narzędzia od ich grubości, a „Usuń” od pozostałych działań na zaznaczeniu.
   .rozdzielnik {
+    align-self: center;
     width: 2px;
     height: 28px;
     margin: 0 4px;

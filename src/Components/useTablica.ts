@@ -128,6 +128,8 @@ export function useTablica(opcje: OpcjeTablicy) {
       kopiuj: () => naZaznaczeniu("kopiuj"),
       wklej: () => naZaznaczeniu("wklej"),
       powiel: () => naZaznaczeniu("powiel"),
+      naWierzch: () => naZaznaczeniu("naWierzch"),
+      podSpod: () => naZaznaczeniu("podSpod"),
       zaznaczWidoczne: () => naZaznaczeniu("zaznaczWidoczne"),
     }, sluchanie.signal);
     return () => sluchanie.abort();

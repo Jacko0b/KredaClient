@@ -13,13 +13,15 @@ export interface Skroty extends Record<DzialanieNaZaznaczeniu, () => void> {
 
 /**
  * Te skróty nie odbierają przeglądarce jej działania, np. Escape ma nadal wychodzić z pełnego ekranu. Pozostałe ją
- * wyręczają, bo np. Ctrl+Y otwiera historię, Ctrl+D dodaje zakładkę, a Ctrl+A zaznacza tekst strony.
+ * wyręczają, bo np. Ctrl+Y otwiera historię, Ctrl+D dodaje zakładkę, a Cmd+[ wychodzi z tablicy.
  */
 const ZOSTAJE_PRZEGLADARCE = new Set<keyof Skroty>(["odznacz", "usunZaznaczone", "kopiuj", "wklej"]);
-/** Przytrzymany klawisz mnożyłby kopie. */
-const BEZ_POWTARZANIA = new Set<keyof Skroty>(["wklej", "powiel"]);
+/** Przytrzymany klawisz mnożyłby kopie i działania do cofnięcia. */
+const BEZ_POWTARZANIA = new Set<keyof Skroty>(["wklej", "powiel", "naWierzch", "podSpod"]);
 /** Z Ctrl albo Cmd i bez Shift, bo np. Ctrl+Shift+C to narzędzia przeglądarki. */
-const Z_CTRL = new Map<string, keyof Skroty>([["c", "kopiuj"], ["v", "wklej"], ["d", "powiel"], ["a", "zaznaczWidoczne"]]);
+const Z_CTRL = new Map<string, keyof Skroty>([
+  ["c", "kopiuj"], ["v", "wklej"], ["d", "powiel"], ["]", "naWierzch"], ["[", "podSpod"], ["a", "zaznaczWidoczne"],
+]);
 
 /** Słucha do przerwania `signal`. */
 export function sluchajSkrotow(skroty: Skroty, signal: AbortSignal) {

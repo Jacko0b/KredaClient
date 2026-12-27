@@ -122,6 +122,26 @@ it("przesunięcie zachowuje wygląd i kolejność, a cofnięte oddaje miejsce, w
   expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ ...kropka("a"), x: 300 }, kropka("b")]);
 });
 
+it("zmianę kolejności kilku elementów cofa i ponawia naraz, podając listę zamiast miejsc", () => {
+  elementy.przyjmij(["a", "b", "c"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1 } })));
+
+  historia.wykonaj([[{ operacja: "naWierzch", id: "a" }, { operacja: "naWierzch", id: "b" }]]);
+  expect(widoczne()).toEqual(["c", "a", "b"]);
+  historia.cofnij();
+  expect(widoczne()).toEqual(["a", "b", "c"]);
+  historia.ponow();
+  expect(widoczne()).toEqual(["c", "a", "b"]);
+  historia.cofnij();
+  expect(widoczne()).toEqual(["a", "b", "c"]);
+
+  const cofniecie = (id: string, numer: number) => ({ operacja: "cofnijKolejnosc", id, lista: listy[numer].id });
+  expect(wyslane.slice(1)).toEqual([
+    [cofniecie("b", 0), cofniecie("a", 0)],
+    [cofniecie("a", 1), cofniecie("b", 1)],
+    [cofniecie("b", 2), cofniecie("a", 2)],
+  ]);
+});
+
 it("cofnięcie dodania elementu, którego ktoś już usunął, nie przeszkadza następnym", () => {
   historia.wykonaj([[dodanie("a")]]);
   historia.wykonaj([[dodanie("b")]]);

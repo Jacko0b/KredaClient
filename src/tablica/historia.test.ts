@@ -218,3 +218,66 @@ it("lista odrzucona od razu, jeszcze w trakcie wykonywania, nie trafia do histor
 
   expect(poZmianie, "przyciski są nadal nieaktywne").not.toHaveBeenCalled();
 });
+
+/** Moja kreska „wczesniejsza”, a po niej „przesuwana”, obie zapisane. Druga jest już przesunięta o 100. */
+function przesunDruga() {
+  const przesuwana = kropka("przesuwana");
+  historia.wykonaj([[dodanie("wczesniejsza")]]);
+  historia.wykonaj([[{ operacja: "dodaj", element: przesuwana }]]);
+  historia.wykonaj([[{ operacja: "zmien", element: kreska.przesun(przesuwana, 100, 0) }]]);
+  listy.forEach((lista, i) => elementy.zatwierdz(lista, i === 0 ? { wczesniejsza: 1 } : { przesuwana: 2 }));
+  return przesuwana;
+}
+
+it("cofnięcie i ponowienie przesunięcia elementu, który ktoś usunął, nic nie wysyła i nie zatrzymuje wcześniejszych działań", () => {
+  przesunDruga();
+  elementy.przyjmij([{ operacja: "usun", id: "przesuwana" }]);
+
+  historia.cofnij();
+  expect(widoczne()).toEqual(["wczesniejsza"]);
+  historia.ponow();
+  expect(widoczne()).toEqual(["wczesniejsza"]);
+  expect(wyslane).toHaveLength(3);
+
+  historia.cofnij();
+  historia.cofnij(); // dodanie przesuwanej
+  historia.cofnij();
+  expect(widoczne()).toEqual([]);
+  expect(poZmianie).toHaveBeenLastCalledWith(false, true);
+});
+
+it("z przesunięcia kilku elementów cofa te, których nikt nie usunął", () => {
+  const [a, b] = [kropka("a"), kropka("b")];
+  elementy.przyjmij([a, b].map((element, i) => ({ operacja: "dodaj", element: { ...element, kolejnosc: i + 1 } })));
+  historia.wykonaj([[a, b].map((element) => ({ operacja: "zmien", element: kreska.przesun(element, 100, 0) }))]);
+  elementy.zatwierdz(listy[0], { a: 1, b: 2 });
+  elementy.przyjmij([{ operacja: "usun", id: "b" }]);
+
+  historia.cofnij();
+
+  expect(wyslane.at(-1)).toMatchObject([{ operacja: "zmien", element: { id: "a", x: 0 } }]);
+});
+
+it("cofa przesunięcie elementu zapomnianego po odejściu daleko i takiego, który po usunięciu ktoś przywrócił", () => {
+  const przesuwana = przesunDruga();
+  elementy.przyjmij([{ operacja: "usun", id: "przesuwana" }]);
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...kreska.przesun(przesuwana, 100, 0), kolejnosc: 2 } }]);
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
+  expect(widoczne()).toEqual([]);
+
+  historia.cofnij();
+
+  expect(wyslane.at(-1)).toMatchObject([{ operacja: "zmien", element: { id: "przesuwana", x: 0 } }]);
+  expect(widoczne()).toEqual(["przesuwana"]);
+});
+
+it("po odrzuconym cofnięciu przesunięcia „Cofnij” dotyczy wcześniejszego działania", () => {
+  przesunDruga(); // a potem ktoś ją usuwa, o czym ta karta jeszcze nie wie
+  historia.cofnij();
+  odrzuc(3);
+  expect(poZmianie).toHaveBeenLastCalledWith(true, false);
+
+  historia.cofnij();
+
+  expect(wyslane.at(-1)).toEqual([usuniecie("przesuwana")]);
+});

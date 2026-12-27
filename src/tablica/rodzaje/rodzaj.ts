@@ -9,4 +9,11 @@ export interface Rodzaj<Element> {
   /** Czy element leży nie dalej od punktu niż `promien`. */
   trafiony(element: Element, punkt: Punkt, promien: number): boolean;
   przesun(element: Element, dx: number, dy: number): Element;
+  /**
+   * Skaluje położenie i wymiary względem punktu, który stoi w miejscu, ale nie grubość linii. Skale nie są ujemne, a przy
+   * zerowych zostaje z obrysu tylko to, co się nie skaluje.
+   */
+  skaluj(element: Element, skalaX: number, skalaY: number, wzgledem: Punkt): Element;
+  /** Zmiana rozmiaru zaznaczenia z tym elementem zawsze zachowuje proporcje. */
+  trzymaProporcje?: true;
 }

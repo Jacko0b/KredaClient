@@ -1,5 +1,5 @@
 /** Obraz: plik z serwera pokazany w prostokącie. Dopóki nie ma go w przeglądarce, widać szare pole. Pola opisuje PROTOKOL.md serwera. */
-import { nachodza, otoczenie } from "../geometria";
+import { nachodza, otoczenie, przeskalowany } from "../geometria";
 import type { Rodzaj } from "./rodzaj";
 
 const KOLOR_POLA = "#e6e6e6";
@@ -46,8 +46,7 @@ export const obraz: Rodzaj<Obraz> = {
   skaluj(element, skalaX, skalaY, wzgledem) {
     return {
       ...element,
-      x: wzgledem.x + Math.round((element.x - wzgledem.x) * skalaX),
-      y: wzgledem.y + Math.round((element.y - wzgledem.y) * skalaY),
+      ...przeskalowany(element, skalaX, skalaY, wzgledem),
       szerokosc: przeskalowanyBok(element.szerokosc, skalaX),
       wysokosc: przeskalowanyBok(element.wysokosc, skalaY),
     };

@@ -14,8 +14,8 @@ import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Kreska, Styl } from "./rodzaje/kreska";
 import type { ZnajdzBitmape } from "./rodzaje/obraz";
+import type { Styl } from "./rodzaje/styl";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
@@ -27,7 +27,7 @@ import { utworzZaznaczenie } from "./zaznaczenie";
 
 export interface Plotno {
   /**
-   * Wybiera narzędzie i wygląd następnych kresek. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
+   * Wybiera narzędzie i styl tego, co nim powstanie. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
    * płótno nie reaguje na wskaźnik.
    */
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
@@ -90,7 +90,7 @@ export interface Sluchacze extends SluchaczeWidoku {
   /** Pobiera plik obrazu o tym skrócie. */
   pobierzObraz: PobierzObraz;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
-  poRuchu?(kreski: Kreska[]): void;
+  poRuchu?(elementy: ElementTablicy[]): void;
   /** Ruch przerwano, więc to, co w nim powstawało, nie trafi na tablicę. */
   poPorzuceniu?(elementy: ElementTablicy[]): void;
   /** Na tym płótnie przybyła część śladu lasera. */
@@ -115,7 +115,7 @@ export function utworzPlotno(
     poczatek,
   );
   const { widok, przesunWidok } = ruchWidoku;
-  let mojRuch: Kreska[] = [];
+  let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
   /** Identyfikatory elementów, które narzędzie ukryło do końca ruchu. */
   let ukryte = new Set<string>();
@@ -200,7 +200,7 @@ export function utworzPlotno(
     bitmapy.nadaz();
   }
 
-  function pokazMojRuch(ruch: Kreska[], zmieniony?: Obrys) {
+  function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
     mojRuch = ruch;
     warstwaNaZywo.odswiez(zmieniony);
     sluchacze.poRuchu?.(ruch);

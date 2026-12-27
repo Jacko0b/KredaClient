@@ -1,6 +1,7 @@
 /** Testy zmian w rozmowie z serwerem: potwierdzanie i odrzucanie list, ponowne wysyłanie po zerwaniu i limity wysyłania. */
 import { expect, it } from "vitest";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
+import { ksztaltMiedzy } from "../tablica/rodzaje/ksztalt";
 import { gniazdo, kreska, minelo, przygotujRozmowe, rozmowa, STYL, wykonaj, zacznij } from "./rozmowa.atrapa";
 
 przygotujRozmowe();
@@ -146,6 +147,21 @@ it("wiele zmian naraz mieści się w limicie wiadomości na sekundę", async () 
   expect(gniazdo().listy().length).toBeLessThanOrEqual(51);
   await minelo(4000);
   expect(gniazdo().listy()).toHaveLength(200);
+});
+
+it("na żywo wysyła i porzuca kreskę, a kształtu inni nie dostają przed puszczeniem", async () => {
+  zacznij();
+  gniazdo().wpusc();
+  const ksztalt = ksztaltMiedzy("ksztalt", "kolo", STYL, { x: 0, y: 0 }, { x: 100, y: 100 });
+  for (const element of [ksztalt, kreska("kreska")]) {
+    rozmowa.pokazRuch([element]);
+    await minelo(100);
+    rozmowa.porzucRuch([element]);
+    rozmowa.pokazRuch([]);
+  }
+
+  const ruch = gniazdo().wyslane.filter(({ typ }) => typ === "punkty" || typ === "porzuc");
+  expect(ruch).toMatchObject([{ typ: "punkty", id: "kreska" }, { typ: "porzuc", id: "kreska" }]);
 });
 
 it("element usunięty i przywrócony tuż przed zerwaniem zostaje, gdy serwer potwierdza obie listy jako powtórki", async () => {

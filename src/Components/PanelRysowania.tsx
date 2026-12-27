@@ -1,17 +1,16 @@
-/** Panel rysowania: wybór Ołówka albo Zakreślacza oraz grubość i kolor wybranego. Istnieje tylko, gdy jest otwarty. */
+/** Panel rysowania albo kształtów: wybór narzędzia oraz grubość i kolor jego linii. Istnieje tylko, gdy jest otwarty. */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { Suwak } from "./Suwak";
 import type { Ustawienia } from "./ustawieniaRysowania";
 import { WyborKoloru } from "./WyborKoloru";
-import { GRUBOSCI, IKONY_RYSOWANIA, KOLORY, zKryciem } from "./wygladKresek";
+import { GRUBOSCI, KOLORY, NARZEDZIA, PANELE, zKryciem, type NazwaPanelu, type NazwaStylu } from "./wygladKresek";
 
-const NARZEDZIA: Record<NarzedzieRysowania, { nazwa: string; czego: string }> = {
-  olowek: { nazwa: "Ołówek", czego: "ołówka" },
-  zakreslacz: { nazwa: "Zakreślacz", czego: "zakreślacza" },
-};
+/** Czyja jest grubość i kolor, dla czytnika ekranu. */
+const CZEGO: Record<NazwaStylu, string> = { olowek: "ołówka", zakreslacz: "zakreślacza", ksztalty: "obrysu" };
 
-export type Rysowanie = {
+/** Co jest wybrane w jednym panelu, także zamkniętym. */
+export type StanPanelu = {
   wybrane: NarzedzieRysowania;
   wybierz: (narzedzie: NarzedzieRysowania) => void;
   /** Styl wybranego narzędzia. */
@@ -19,16 +18,17 @@ export type Rysowanie = {
   zmienStyl: (styl: Ustawienia) => void;
 };
 
-export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie) {
-  const { czego } = NARZEDZIA[wybrane];
+export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: StanPanelu & { panel: NazwaPanelu }) {
+  const nazwaStylu = NARZEDZIA[wybrane].styl;
+  const czego = CZEGO[nazwaStylu];
   return (
-    <div className="panel panel-przy-pasku panel-rysowania" role="group" aria-label="Narzędzia rysowania">
+    <div className="panel panel-przy-pasku panel-rysowania" role="group" aria-label={PANELE[panel].etykieta}>
       <div className="rzad">
-        {(Object.keys(NARZEDZIA) as NarzedzieRysowania[]).map((narzedzie) => (
+        {PANELE[panel].narzedzia.map((narzedzie) => (
           <PrzyciskNarzedzia
             key={narzedzie}
             nazwa={NARZEDZIA[narzedzie].nazwa}
-            ikona={IKONY_RYSOWANIA[narzedzie]}
+            ikona={NARZEDZIA[narzedzie].ikona}
             wybrany={narzedzie === wybrane}
             onClick={() => wybierz(narzedzie)}
           />
@@ -36,7 +36,7 @@ export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie)
         <span className="rozdzielnik" />
         <Suwak
           etykieta={`Grubość ${czego}`}
-          {...GRUBOSCI[wybrane]}
+          {...GRUBOSCI[nazwaStylu]}
           wartosc={styl.grubosc / 10}
           zmien={(grubosc) => zmienStyl({ ...styl, grubosc: grubosc * 10 })}
         />
@@ -47,7 +47,7 @@ export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie)
       </div>
       <WyborKoloru
         etykieta={`Kolor ${czego}`}
-        kolory={KOLORY[wybrane]}
+        kolory={KOLORY[nazwaStylu]}
         wybrany={styl.kolor}
         wlasny={styl.wlasnyKolor}
         krycie={styl.krycie}

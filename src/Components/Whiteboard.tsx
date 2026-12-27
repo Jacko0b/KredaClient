@@ -14,10 +14,12 @@ import { Komunikat } from "./Komunikat";
 import { NazwaTablicy } from "./NazwaTablicy";
 import { Nawigacja } from "./Nawigacja";
 import { PanelOsob } from "./PanelOsob";
+import type { StanPanelu } from "./PanelRysowania";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
-import { odczytajStyle, zapiszStyle, type Ustawienia } from "./ustawieniaRysowania";
+import { odczytajStyle, zapiszStyle } from "./ustawieniaRysowania";
 import { UpuszczanieObrazow } from "./UpuszczanieObrazow";
 import { useTablica } from "./useTablica";
+import { NARZEDZIA, type NazwaPanelu } from "./wygladKresek";
 import { Zapros } from "./Zapros";
 
 interface WhiteboardProps extends OpisTablicy {
@@ -31,12 +33,16 @@ interface WhiteboardProps extends OpisTablicy {
 
 export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNazwie, zapiszNazwe }: WhiteboardProps) {
   const [wybrane, setWybrane] = useState<WyborWPasku>("rysowanie");
-  const [rysujace, setRysujace] = useState<NarzedzieRysowania>("olowek");
+  const [wPanelach, setWPanelach] = useState<Record<NazwaPanelu, NarzedzieRysowania>>({
+    rysowanie: "olowek",
+    ksztalty: "prostokat",
+  });
   const [style, setStyle] = useState(odczytajStyle);
   const [panelOtwarty, setPanelOtwarty] = useState(false);
 
-  const narzedzie = wybrane === "rysowanie" ? rysujace : wybrane;
-  const styl = style[rysujace];
+  const narzedzie = wybrane === "rysowanie" || wybrane === "ksztalty" ? wPanelach[wybrane] : wybrane;
+  const panele = { rysowanie: stanPanelu("rysowanie"), ksztalty: stanPanelu("ksztalty") };
+  const { styl } = wybrane === "ksztalty" ? panele.ksztalty : panele.rysowanie; // narzędzia bez panelu go nie używają
   const wlasciciel = rola === "wlasciciel";
 
   const poZaznaczeniu = useCallback(() => {
@@ -62,17 +68,25 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
     obrazRef.current!.focus(); // przycisk z fokusem znika razem z komunikatem
   };
 
-  const zmienStyl = (nowy: Ustawienia) => {
-    const nowe = { ...style, [rysujace]: nowy };
-    setStyle(nowe);
-    zapiszStyle(nowe);
-  };
+  function stanPanelu(panel: NazwaPanelu): StanPanelu {
+    const nazwaStylu = NARZEDZIA[wPanelach[panel]].styl;
+    return {
+      wybrane: wPanelach[panel],
+      wybierz: (narzedzie) => setWPanelach({ ...wPanelach, [panel]: narzedzie }),
+      styl: style[nazwaStylu],
+      zmienStyl: (nowy) => {
+        const nowe = { ...style, [nazwaStylu]: nowy };
+        setStyle(nowe);
+        zapiszStyle(nowe);
+      },
+    };
+  }
 
   return (
     <div id="Board" ref={tablica.ekranRef}>
       <div className="gorny-pasek">
         <Header>
-          {/* Otwarty panel rysowania zamykałby Escape razem z polem nazwy. */}
+          {/* Panel otwarty przy pasku zamykałby Escape razem z polem nazwy. */}
           <NazwaTablicy nazwa={nazwa} zapisz={zapiszNazwe} poRozpoczeciu={() => setPanelOtwarty(false)} />
           <CofnijPonow
             moznaCofnac={tablica.moznaCofnac}
@@ -98,12 +112,7 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
       <PasekNarzedzi
         wybrane={wybrane}
         wybierz={setWybrane}
-        rysowanie={{
-          wybrane: rysujace,
-          wybierz: setRysujace,
-          styl,
-          zmienStyl,
-        }}
+        panele={panele}
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}
         naZaznaczeniu={tablica.zaznaczono ? tablica.naZaznaczeniu : undefined}

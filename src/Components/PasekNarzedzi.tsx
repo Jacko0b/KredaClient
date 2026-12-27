@@ -1,22 +1,28 @@
 /**
- * Pasek z narzędziami tablicy i dwa panele przy nim: rysowania, który otwiera i zamyka przycisk „Rysowanie”, oraz
- * zaznaczenia, widoczny, gdy coś jest zaznaczone. Czy pasek stoi pionowo, czy leży poziomo, decyduje style/_tablica.scss.
+ * Pasek z narzędziami tablicy i panele przy nim: rysowania i kształtów, które otwierają i zamykają przyciski „Rysowanie”
+ * i „Kształty”, oraz zaznaczenia, widoczny, gdy coś jest zaznaczone. Widać najwyżej jeden. Czy pasek stoi pionowo, czy leży
+ * poziomo, decyduje style/_tablica.scss.
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
-import { PanelRysowania, type Rysowanie } from "./PanelRysowania";
+import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
 import { PanelZaznaczenia, type NaZaznaczeniu } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { PrzyciskObrazu, type DodawanieZPaska } from "./PrzyciskObrazu";
-import { IKONY_RYSOWANIA, zKryciem } from "./wygladKresek";
+import { NARZEDZIA, zKryciem, type NazwaPanelu } from "./wygladKresek";
 
-/** „Rysowanie” to jeden przycisk dla wszystkich narzędzi rysowania. Które z nich rysuje, wybiera się w panelu. */
-export type WyborWPasku = "rysowanie" | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
+/** „Rysowanie” i „Kształty” to po jednym przycisku dla kilku narzędzi. Które z nich rysuje, wybiera się w panelu. */
+export type WyborWPasku = NazwaPanelu | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
 
-const narzedzia = (ikonaRysowania: string): { nazwa: string; ikona: string; wybor: WyborWPasku }[] => [
+type Panele = Record<NazwaPanelu, StanPanelu>;
+/** `panel` ma przycisk, który go otwiera. */
+type Przycisk = { nazwa: string; ikona: string; wybor: WyborWPasku; panel?: NazwaPanelu };
+
+const przyciski = ({ rysowanie, ksztalty }: Panele): Przycisk[] => [
   { nazwa: "Zaznaczanie", ikona: "/cursor.svg", wybor: "zaznaczanie" },
   { nazwa: "Łapka", ikona: "/Hand.svg", wybor: "lapka" },
-  { nazwa: "Rysowanie", ikona: ikonaRysowania, wybor: "rysowanie" },
+  { nazwa: "Rysowanie", ikona: NARZEDZIA[rysowanie.wybrane].ikona, wybor: "rysowanie", panel: "rysowanie" },
+  { nazwa: "Kształty", ikona: NARZEDZIA[ksztalty.wybrane].ikona, wybor: "ksztalty", panel: "ksztalty" },
   { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },
   { nazwa: "Laser", ikona: "/laser.svg", wybor: "laser" },
 ];
@@ -24,7 +30,8 @@ const narzedzia = (ikonaRysowania: string): { nazwa: string; ikona: string; wybo
 type Props = DodawanieZPaska & {
   wybrane: WyborWPasku;
   wybierz: (wybor: WyborWPasku) => void;
-  rysowanie: Rysowanie;
+  panele: Panele;
+  /** Czy otwarty jest panel wybranego przycisku. */
   panelOtwarty: boolean;
   pokazPanel: (otwarty: boolean) => void;
   /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
@@ -34,9 +41,10 @@ type Props = DodawanieZPaska & {
 };
 
 export function PasekNarzedzi({
-  wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel, kolorLasera, naZaznaczeniu, dodajObrazy, obrazRef,
+  wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, naZaznaczeniu, dodajObrazy, obrazRef,
 }: Props) {
-  const rysowanieRef = useRef<HTMLButtonElement>(null);
+  /** Wybrany przycisk, jeśli ma panel. */
+  const otwierajacyRef = useRef<HTMLButtonElement>(null);
   const zaznaczanieRef = useRef<HTMLButtonElement>(null);
 
   // Na oknie, bo po kliknięciu tła panelu fokus nie jest na żadnym przycisku.
@@ -46,7 +54,7 @@ export function PasekNarzedzi({
       // Escape w oknie dialogowym zamyka tylko to okno.
       if (key !== "Escape" || (target instanceof Element && target.closest("dialog"))) return;
       pokazPanel(false);
-      rysowanieRef.current!.focus();
+      otwierajacyRef.current!.focus();
     };
     window.addEventListener("keydown", zamknijEscapem);
     return () => window.removeEventListener("keydown", zamknijEscapem);
@@ -54,14 +62,15 @@ export function PasekNarzedzi({
 
   return (
     <div className="panel pasek-narzedzi" role="group" aria-label="Narzędzia">
-      {narzedzia(IKONY_RYSOWANIA[rysowanie.wybrane]).map(({ nazwa, ikona, wybor }) => {
-        const otwieraPanel = wybor === "rysowanie";
+      {przyciski(panele).map(({ nazwa, ikona, wybor, panel }) => {
+        const wybrany = wybor === wybrane;
+        const otwarty = panel !== undefined && wybrany && panelOtwarty;
         const zaznacza = wybor === "zaznaczanie";
-        const kolor = otwieraPanel
-          ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie)
+        const kolor = panel
+          ? zKryciem(panele[panel].styl.kolor, panele[panel].styl.krycie)
           : wybor === "laser" ? kolorLasera : undefined;
         let ref;
-        if (otwieraPanel) ref = rysowanieRef;
+        if (panel && wybrany) ref = otwierajacyRef;
         else if (zaznacza) ref = zaznaczanieRef;
         return (
           <Fragment key={nazwa}>
@@ -70,16 +79,15 @@ export function PasekNarzedzi({
               nazwa={nazwa}
               ikona={ikona}
               kolor={kolor}
-              wybrany={wybor === wybrane}
-              rozwiniety={otwieraPanel ? panelOtwarty : undefined}
+              wybrany={wybrany}
+              rozwiniety={panel ? otwarty : undefined}
               onClick={() => {
                 wybierz(wybor);
-                // Otwarty panel oznacza aktywne „Rysowanie”, więc ponowne naciśnięcie go zamyka.
-                pokazPanel(otwieraPanel && !panelOtwarty);
+                pokazPanel(panel !== undefined && !otwarty);
               }}
             />
             {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
-            {otwieraPanel && panelOtwarty && <PanelRysowania {...rysowanie} />}
+            {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
             {zaznacza && naZaznaczeniu && (
               <PanelZaznaczenia naZaznaczeniu={naZaznaczeniu} powrotFokusu={zaznaczanieRef} />
             )}

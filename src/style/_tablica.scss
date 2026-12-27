@@ -14,6 +14,7 @@ $szerokosc-listy-osob: 328px;
 
   // Odległość paneli przy pasku od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
   --dol-panelu-przy-pasku: 140px; // nad przybliżaniem, które stoi nad paskiem
+  @media #{$pasek-w-dwoch-rzedach} { --dol-panelu-przy-pasku: 164px; }
   @media #{$przyblizanie-obok} { --dol-panelu-przy-pasku: 84px; }
 
   // —— górny pasek ——————————————————————————————————————————————————————
@@ -467,6 +468,7 @@ $szerokosc-listy-osob: 328px;
 
     &.zaznaczanie { cursor: default; }
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
+    &.prostokat, &.kolo { cursor: crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
@@ -547,6 +549,14 @@ $szerokosc-listy-osob: 328px;
       gap: 0;
       padding: 6px 0;
     }
+    @media #{$pasek-w-dwoch-rzedach} {
+      flex-wrap: wrap;
+      bottom: 8px;
+      width: 180px; // cztery przyciski i ramka
+      padding: 0;
+      border-radius: 18px; // równo z łukiem przycisku w rogu
+    }
+    @media #{$pasek-z-lewej} { @include przy-lewej; }
 
     @media #{$pasek-pionowy} {
       flex-direction: column;
@@ -557,10 +567,14 @@ $szerokosc-listy-osob: 328px;
       height: fit-content;
       margin-block: auto;
     }
+    @media #{$pasek-pod-naglowkiem} {
+      top: 72px;
+      bottom: 16px;
+    }
   }
 
   // —— panele przy pasku narzędzi ——————————————————————————————————————
-  // Wspólne miejsce panelu rysowania i panelu zaznaczenia, które nigdy nie są widoczne razem. Panel jest zakotwiczony
+  // Wspólne miejsce paneli rysowania, kształtów i zaznaczenia, które nigdy nie są widoczne razem. Panel jest zakotwiczony
   // od strony paska, więc nowe rzędy rosną w głąb ekranu.
   .panel-przy-pasku {
     @include na-srodku-w-poziomie;
@@ -568,6 +582,7 @@ $szerokosc-listy-osob: 328px;
     display: flex;
     gap: 4px;
     padding: 6px;
+    @media #{$pasek-z-lewej} { @include przy-lewej; }
 
     // Z prawej strony pionowego paska, pod nagłówkiem.
     @media #{$pasek-pionowy} {
@@ -696,6 +711,7 @@ $szerokosc-listy-osob: 328px;
     pointer-events: none;
     > * { pointer-events: auto; }
 
+    @media #{$pasek-w-dwoch-rzedach} { bottom: 108px; }
     @media #{$przyblizanie-obok}, #{$pasek-pionowy} { bottom: 16px; }
     @media #{$wroc-nad-przyblizaniem} {
       flex-direction: column;

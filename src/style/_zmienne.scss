@@ -14,7 +14,13 @@ $color-tor:         #e6e6e6;  // pusta część paska postępu
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";
 // Wąskie okna, w których poziomy pasek mieści się tylko bez odstępów między przyciskami.
-$pasek-ciasny:      "(max-width: 359px), (min-width: 640px) and (max-width: 663px) and (max-height: 479px)";
+$pasek-ciasny:      "(max-width: 397px)";
+// Jeszcze węższe, w których przyciski stoją w dwóch rzędach.
+$pasek-w-dwoch-rzedach: "(max-width: 359px)";
+// Niskie okna, w których poziomy pasek stoi z lewej, bo na środku wszedłby na przybliżanie.
+$pasek-z-lewej:     "(min-width: 640px) and (max-width: 719px) and (max-height: 479px)";
+// Pionowy pasek stoi tu pod nagłówkiem, bo na środku wysokości wszedłby na niego.
+$pasek-pod-naglowkiem: "#{$pasek-pionowy} and (max-height: 527px)";
 // Okno dość szerokie, żeby obok poziomego paska zmieścił się panel przybliżania. W węższym stoi nad paskiem.
 $przyblizanie-obok: "(min-width: 640px)";
 // W niskim oknie tej szerokości pasek narzędzi stoi obok przybliżania, więc „Wróć” staje nad nim, a nie z lewej.
@@ -63,6 +69,12 @@ $okno-ciasne:       "(max-height: 639px)";
   right: 0;
   width: fit-content;
   margin-inline: auto;
+}
+
+// Pasek narzędzi i panel przy nim, gdy nie mieszczą się na środku.
+@mixin przy-lewej {
+  left: 16px;
+  right: auto;
 }
 
 @mixin tor-suwaka {

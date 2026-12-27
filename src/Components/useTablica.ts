@@ -8,10 +8,10 @@ import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
-import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
+import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Styl } from "../tablica/rodzaje/kreska";
+import type { Styl } from "../tablica/rodzaje/styl";
 import { sluchajSchowka } from "../tablica/schowek";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";

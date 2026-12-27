@@ -37,7 +37,10 @@ function przygotuj() {
     wRamce: zaznaczenie.obejmuje,
     wybieraj: zaznaczenie.wybieraj,
     przenies: vi.fn(zaznaczenie.przenies),
-    przenoszone: () => zaznaczenie.przenoszone().map(({ element }) => element),
+    uchwytPod: zaznaczenie.uchwytPod,
+    zmienRozmiar: vi.fn(zaznaczenie.zmienRozmiar),
+    ruszane: zaznaczenie.ruszane,
+    przestanRuszac: zaznaczenie.przestanRuszac,
     wykonaj(listy: MojaZmiana[][]) {
       listy.forEach((lista) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany: lista }));
       zmiany.push(...listy);
@@ -289,13 +292,13 @@ it("ruch do 5 px to jeszcze kliknięcie, a dalszy przesuwa od miejsca naciśnię
   expect(otoczenie.przenies).not.toHaveBeenCalled();
   narzedzie.przesunieto([{ x: 1060, y: 0 }]);
   expect(otoczenie.przenies).toHaveBeenLastCalledWith({ dx: 60, dy: 0 });
-  expect(otoczenie.przenoszone()).toEqual([pozioma("dolna", 0)]);
+  expect(otoczenie.ruszane()?.zlapane).toMatchObject([{ element: pozioma("dolna", 0) }]);
   narzedzie.przesunieto([{ x: 1000, y: 30 }]); // po ruszeniu próg już się nie liczy
   expect(elementy.znajdz("dolna")?.element).toMatchObject({ x: 0, y: 0 });
   narzedzie.puszczono();
 
   expect(zmiany).toEqual([[{ operacja: "przesun", id: "dolna", x: 0, y: 30 }]]);
-  expect(otoczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.ruszane()).toBeNull();
 });
 
 it("ruch bez punktów, na przykład po naciśnięciu drugiego przycisku myszy, niczego nie zmienia", () => {
@@ -336,8 +339,8 @@ it("powrót na start nie jest zmianą, a element zostaje zaznaczony", () => {
 it("z pustego miejsca przesuwa się tylko to, co jest w ramce, a poza nią ruch odznacza", () => {
   const { zmiany, zaznaczone, otoczenie, narzedzie } = przygotujZaznaczanie();
   const przeciagnij = (y: number) => {
-    narzedzie.nacisnieto({ x: 1000, y });
-    narzedzie.przesunieto([{ x: 2000, y }]);
+    narzedzie.nacisnieto({ x: 3000, y }); // z dala od uchwytów na końcach kreski
+    narzedzie.przesunieto([{ x: 4000, y }]);
     narzedzie.puszczono();
   };
   otoczenie.zaznacz(["gorna"]);
@@ -361,13 +364,13 @@ it("przenoszony element, który ktoś usunie, znika od razu i nic nie wychodzi, 
 
   chwyc();
   elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera, y: 5010 } }]);
-  expect(otoczenie.przenoszone(), "liczy się miejsce, z którego go złapano").toMatchObject([{ y: 5000 }]);
+  expect(otoczenie.ruszane()?.zlapane, "liczy się miejsce, z którego go złapano").toMatchObject([{ element: { y: 5000 } }]);
   narzedzie.przesunieto([{ x: 1000, y: 5000 }]);
   narzedzie.przesunieto([{ x: 1000, y: 6000 }]);
   elementy.przyjmij([{ operacja: "usun", id: "cudza" }]);
-  expect(otoczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.ruszane()?.zlapane).toEqual([]);
   narzedzie.przesunieto([{ x: 1000, y: 7000 }]);
-  expect(otoczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.ruszane()?.zlapane).toEqual([]);
   narzedzie.puszczono();
 
   expect(zmiany).toEqual([]);
@@ -472,4 +475,94 @@ it("z przenoszonych znika tylko ten, który ktoś usunął, a przerwana ramka ni
   usun("b");
   zaznaczenie.przerwijWybieranie();
   expect(zaznaczone()).toEqual(["c"]);
+});
+
+/**
+ * Zaznaczone „a” i „b”: razem 5000×1000, bez grubości linii. Prawy dolny uchwyt stoi w (5085, 1085), czyli 7 px od obrysu.
+ */
+function przygotujUchwyt() {
+  const przygotowane = przygotujTrzy();
+  przygotowane.otoczenie.zaznacz(["a", "b"]);
+  return przygotowane;
+}
+
+it("uchwyt zmienia rozmiar i miejsce zaznaczonych jedną listą, a przeciwległy róg stoi", () => {
+  const { elementy, narzedzie, nacisnij, ciagnij, zaznaczone, zmiany, otoczenie } = przygotujUchwyt();
+
+  nacisnij(5085, 1085);
+  ciagnij(7585, 2085);
+  expect(elementy.znajdz("b")?.element, "przed puszczeniem tylko podgląd").toMatchObject({ y: 1000 });
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([[
+    { operacja: "zmien", element: { ...pozioma("a", 0), przesuniecia: [[7500, 0]] } },
+    { operacja: "zmien", element: { ...pozioma("b", 2000), przesuniecia: [[7500, 0]] } },
+  ]]);
+  expect(zaznaczone()).toEqual(["a", "b"]);
+  expect(otoczenie.ruszane()).toBeNull();
+});
+
+it("każdy ruch uchwytem liczy się od naciśnięcia, a powrót na start niczego nie zapisuje", () => {
+  const { narzedzie, nacisnij, ciagnij, zmiany, zaznaczone } = przygotujUchwyt();
+
+  nacisnij(5085, 1085);
+  ciagnij(-9000, -9000);
+  ciagnij(5085, 1085);
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([]);
+  expect(zaznaczone()).toEqual(["a", "b"]);
+});
+
+it("Shift trzyma proporcje od chwili, gdy zostanie wciśnięty, a na uchwycie nie zaczyna ramki", () => {
+  const { narzedzie, nacisnij, otoczenie } = przygotujUchwyt();
+  const proporcje = () => otoczenie.zmienRozmiar.mock.lastCall![0].proporcje;
+
+  nacisnij(5085, 1085, true);
+  narzedzie.przesunieto([{ x: 6000, y: 1085 }]);
+  expect(proporcje()).toBe(false);
+  narzedzie.przesunieto([{ x: 6000, y: 1085, shift: true }]);
+  expect(proporcje()).toBe(true);
+});
+
+it("klik w uchwyt nie odznacza, ale zaznacza element, który leży pod nim", () => {
+  const { elementy, nacisnij, narzedzie, zaznaczone, zaznaczenie } = przygotujUchwyt();
+  const kliknij = () => {
+    nacisnij(5085, 1085);
+    narzedzie.puszczono();
+  };
+
+  kliknij();
+  expect(zaznaczone()).toEqual(["a", "b"]);
+  dodaj(elementy, kreskaZPunktow("pod", STYL, [{ x: 5085, y: 1085 }]));
+  nacisnij(5085, 1085);
+  expect(zaznaczone(), "samo naciśnięcie nic nie zmienia").toEqual(["a", "b"]);
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual([]);
+  expect(zaznaczenie.zaznaczony("pod")).toBe(true);
+});
+
+it("element usunięty w trakcie zmiany rozmiaru znika i nie wraca", () => {
+  const { elementy, narzedzie, nacisnij, ciagnij, zmiany, zaznaczone } = przygotujUchwyt();
+
+  nacisnij(5085, 1085);
+  ciagnij(7585, 2085);
+  elementy.wykonaj({ id: "cudza", zmiany: [{ operacja: "usun", id: "b" }] });
+  narzedzie.puszczono();
+
+  expect(zmiany).toMatchObject([[{ operacja: "zmien", element: { id: "a" } }]]);
+  expect(zaznaczone()).toEqual(["a"]);
+});
+
+it("mówi, w którą stronę ciągnie się uchwyt pod wskaźnikiem, a palcem łapie go z większej odległości", () => {
+  const { otoczenie } = przygotujUchwyt();
+  const { zlapie } = zaznaczanie(otoczenie);
+
+  expect(zlapie!({ x: 5085, y: 1085 })).toBe("nwse");
+  expect(zlapie!({ x: 5085, y: -85 })).toBe("nesw");
+  expect(zlapie!({ x: 5085, y: 500 })).toBe("ew");
+  expect(zlapie!({ x: 2500, y: 1085 })).toBe("ns");
+  expect(zlapie!({ x: 1000, y: 500 })).toBe("element");
+  expect(zlapie!({ x: 5250, y: 1250 })).toBeNull();
+  expect(zlapie!({ x: 5250, y: 1250, palec: true })).toBe("nwse");
 });

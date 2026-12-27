@@ -3,6 +3,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { Elementy } from "./elementy";
 import { utworzPlotno } from "./plotno";
 import { ctx, przygotuj, STYL, udawajPrzegladarke, zmienRozmiar } from "./plotno.atrapa";
+import { kreskaZPunktow } from "./rodzaje/kreska";
 
 udawajPrzegladarke();
 
@@ -341,6 +342,39 @@ it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
     wskaznik("pointerup", 80, 80, 1, "touch");
     wskaznik("pointerup", 90, 90, 2, "touch");
   }
+});
+
+it.each<[string, (p: ReturnType<typeof przygotuj>) => void]>([
+  ["Escape", ({ plotno }) => plotno.odznacz()],
+  ["„Cofnij”", ({ plotno }) => plotno.przerwijZmienianie()],
+  ["drugi palec", ({ wskaznik }) => wskaznik("pointerdown", 190, 190, 2, "touch")],
+])("%s w trakcie zmiany rozmiaru oddaje ramkę i uchwyty sprzed niej i nic nie wysyła", (_, przerwij) => {
+  const przygotowane = przygotuj();
+  const { kontener, elementy, plotno, wykonaj, wskaznik } = przygotowane;
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 200;
+  // Łamana od (10, 10) do (110, 110) px. Prawy dolny uchwyt stoi 7 px od obrysu.
+  const lamana = kreskaZPunktow("lamana", STYL, [{ x: 100, y: 100 }, { x: 1100, y: 1100 }]);
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...lamana, kolejnosc: 1 } }]);
+  plotno.wybierz("zaznaczanie", STYL);
+  wskaznik("pointerdown", 60, 60, 1, "touch");
+  wskaznik("pointerup", 60, 60, 1, "touch");
+  const ramkaIUchwyty = () => {
+    ctx.roundRect.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    return [...ctx.roundRect.mock.calls];
+  };
+  const przedtem = ramkaIUchwyty();
+
+  wskaznik("pointerdown", 118, 118, 1, "touch");
+  wskaznik("pointermove", 158, 158, 1, "touch");
+  const wTrakcie = ramkaIUchwyty();
+  expect(wTrakcie.length).toBeGreaterThan(0);
+  expect(wTrakcie[0], "ramka rośnie z elementem").not.toEqual(przedtem[0]);
+
+  przerwij(przygotowane);
+  expect(ramkaIUchwyty()).toEqual(przedtem);
+  wskaznik("pointerup", 158, 158, 1, "touch");
+  expect(wykonaj).not.toHaveBeenCalled();
 });
 
 it("Escape poza przenoszeniem i wybór innego narzędzia odznaczają, a w trakcie rysowania Escape nic nie robi", () => {

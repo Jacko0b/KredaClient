@@ -1,13 +1,26 @@
 /**
- * Moje zaznaczenie: identyfikatory elementów, ramka, którą je wybieram, i droga, o którą je właśnie przenoszę. Miejsca
- * bierze zawsze z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
+ * Moje zaznaczenie: identyfikatory elementów, ramka, którą je wybieram, i to, jak je właśnie przenoszę albo
+ * zmieniam im rozmiar. Miejsca bierze zawsze z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
  */
 import { odNajnizszego, type Elementy, type Polozony } from "./elementy";
 import {
   nachodza, otoczenie, powieksz, przesunObrys, suma, tenSamObrys, zawiera, type Obrys, type Odcinek, type Punkt,
 } from "./geometria";
-import { narysujObwodki, narysujRamke, narysujRamkeWybierania, ODSTEP_RAMKI, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
+import { narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
+import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
+import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type Uchwyt } from "./uchwyty";
 import type { Uklad } from "./widok";
+
+/** Zaznaczone elementy w trakcie przenoszenia albo zmiany rozmiaru, od najniższego. */
+interface Ruszane {
+  /** W stanie z chwili, gdy zacząłem. */
+  zlapane: Polozony[];
+  /** Do narysowania, przesunięte o `droga`: przy przenoszeniu te same co złapane, a przy zmianie rozmiaru już przeskalowane. */
+  rysowane: Polozony[];
+  droga: Odcinek;
+  /** Uchwyt, którym zmieniam rozmiar. */
+  uchwyt?: Uchwyt;
+}
 
 /**
  * `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej.
@@ -22,10 +35,11 @@ export function utworzZaznaczenie(
   let zaznaczone = new Set<string>();
   /** Ramka, którą właśnie ciągnę, i zaznaczenie sprzed niej. */
   let wybieranie: { ramka: Obrys; przedtem: Set<string> } | null = null;
-  /** Elementy w miejscach z chwili, gdy zacząłem je przenosić, od najniższego, i ich droga od tego czasu. */
-  let przenoszenie: { zlapane: Polozony[]; droga: Odcinek } | null = null;
+  let ruszane: Ruszane | null = null;
   /** Obrysy zaznaczonych elementów tam, gdzie je teraz widać. */
   let obrysy: Obrys[] = [];
+  /** Część wspólnego obrysu, którą zmieniają uchwyty. Null, gdy ich nie widać. */
+  let skalowana: Obrys | null = null;
   /** Prostokąt wokół obrysów i ramki wybierania. */
   let zajete: Obrys | null = null;
   /** To, o czym ostatnio usłyszał `poCzyZaznaczono`. */
@@ -36,15 +50,21 @@ export function utworzZaznaczenie(
   }
 
   function obecneObrysy(): Obrys[] {
-    if (!przenoszenie) return polozone().map(({ obrys }) => obrys);
-    const { zlapane, droga } = przenoszenie;
-    return zlapane.map(({ obrys }) => przesunObrys(obrys, droga));
+    if (!ruszane) return polozone().map(({ obrys }) => obrys);
+    const { rysowane, droga } = ruszane;
+    return rysowane.map(({ obrys }) => przesunObrys(obrys, droga));
   }
 
-  /** Do wywołania po każdej zmianie zaznaczenia, ramki wybierania lub tego, co przenoszę. */
+  function widoczneUchwyty(): Uchwyt[] {
+    if (ruszane?.uchwyt) return [ruszane.uchwyt];
+    return skalowana ? uchwytyRamki(obrysy.reduce(suma), skalowana, dlugoscNaTablicy(1)) : [];
+  }
+
+  /** Do wywołania po każdej zmianie zaznaczenia, ramki wybierania lub tego, co ruszam. */
   function przerysuj() {
     const poprzednie = zajete;
     obrysy = obecneObrysy();
+    skalowana = zaznaczone.size > 0 && !wybieranie && !ruszane ? czescSkalowana(polozone()) : null;
     zajete = wspolny(wybieranie ? [...obrysy, wybieranie.ramka] : obrysy);
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
@@ -89,24 +109,37 @@ export function utworzZaznaczenie(
       wybieranie = null;
       zaznacz(przedtem);
     },
-    przenosi: () => przenoszenie !== null,
-    /** Przenoszone elementy w miejscach sprzed przenoszenia, od najniższego. */
-    przenoszone: () => przenoszenie?.zlapane ?? [],
-    /** Pokazuje zaznaczone elementy przesunięte o tyle od miejsc z pierwszego wywołania. Null oddaje im prawdziwe miejsca. */
-    przenies(droga: Odcinek | null) {
-      przenoszenie = droga && { zlapane: przenoszenie?.zlapane ?? polozone(), droga };
+    /** To, co przenoszę albo skaluję. Null, gdy nic. */
+    ruszane: (): Readonly<Ruszane> | null => ruszane,
+    /** Pokazuje zaznaczone elementy przesunięte o tyle od miejsc z chwili, gdy zacząłem. */
+    przenies(droga: Odcinek) {
+      const zlapane = ruszane?.zlapane ?? polozone();
+      ruszane = { zlapane, rysowane: zlapane, droga };
+      przerysuj();
+    },
+    /** Pokazuje zaznaczone elementy w nowym rozmiarze, zawsze liczonym od tego z chwili, gdy zacząłem. */
+    zmienRozmiar(zmiana: ZmianaRozmiaru) {
+      const zlapane = ruszane?.zlapane ?? polozone();
+      ruszane = { zlapane, rysowane: przeskaluj(zlapane, zmiana), droga: { dx: 0, dy: 0 }, uchwyt: zmiana.uchwyt };
+      przerysuj();
+    },
+    /** Ruszane elementy znów widać tam, gdzie są naprawdę. */
+    przestanRuszac() {
+      ruszane = null;
       przerysuj();
     },
     /**
-     * Do wywołania po każdej zmianie `Elementy`. Usunięte elementy przestają być zaznaczone. Zwraca miejsca sprzed
-     * przenoszenia tych, które były przenoszone.
+     * Do wywołania po każdej zmianie `Elementy`. Usunięte elementy przestają być zaznaczone. Zwraca miejsca
+     * tych, które były ruszane, sprzed przesunięcia o `droga`.
      */
     nadaz(): Obrys[] {
       const usuniete = new Set([...zaznaczone].filter((id) => !elementy.znajdz(id)));
       usuniete.forEach((id) => zaznaczone.delete(id));
-      const zniknely = przenoszenie?.zlapane.filter(({ element }) => usuniete.has(element.id)) ?? [];
-      if (przenoszenie) {
-        przenoszenie.zlapane = przenoszenie.zlapane.filter(({ element }) => !usuniete.has(element.id));
+      const zniknely = ruszane?.rysowane.filter(({ element }) => usuniete.has(element.id)) ?? [];
+      if (ruszane && zniknely.length > 0) {
+        const zostaje = ({ element }: Polozony) => !usuniete.has(element.id);
+        ruszane.zlapane = ruszane.zlapane.filter(zostaje);
+        ruszane.rysowane = ruszane.rysowane.filter(zostaje);
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
       if (!teSameObrysy(obrysy, obecneObrysy())) przerysuj();
@@ -117,14 +150,24 @@ export function utworzZaznaczenie(
       const wspolnyObrys = wspolny(obrysy);
       return wspolnyObrys !== null && nachodza(wspolnyObrys, otoczenie(punkt, dlugoscNaTablicy(ODSTEP_RAMKI)));
     },
+    /** Uchwyt, w którego pole o tym promieniu na tablicy trafia punkt. */
+    uchwytPod(punkt: Punkt, promien: number): Uchwyt | undefined {
+      const wspolnyObrys = wspolny(obrysy);
+      if (!wspolnyObrys) return undefined;
+      const linia = liniaRamki(wspolnyObrys, dlugoscNaTablicy(1));
+      return widoczneUchwyty().find((uchwyt) => trafiaWUchwyt(punkt, uchwyt, linia, promien));
+    },
     narysuj(ctx: CanvasRenderingContext2D, obszar: Obrys, uklad: Uklad) {
       // Bez obwódek nie widać, że element wewnątrz wspólnej ramki nie jest zaznaczony.
-      if (wybieranie || (obrysy.length > 1 && !przenoszenie)) {
+      if (wybieranie || (obrysy.length > 1 && !ruszane)) {
         narysujObwodki(ctx, obrysy, obszar, uklad, devicePixelRatio);
       }
       const wspolnyObrys = wspolny(obrysy);
       if (wybieranie) narysujRamkeWybierania(ctx, wybieranie.ramka, uklad, devicePixelRatio);
-      else if (wspolnyObrys) narysujRamke(ctx, wspolnyObrys, obszar, uklad, devicePixelRatio);
+      else if (wspolnyObrys) {
+        narysujRamke(ctx, wspolnyObrys, obszar, uklad, devicePixelRatio);
+        narysujUchwyty(ctx, widoczneUchwyty(), ruszane !== null, wspolnyObrys, obszar, uklad, devicePixelRatio);
+      }
     },
   };
 }

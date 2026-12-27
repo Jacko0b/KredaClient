@@ -325,3 +325,61 @@ it("cofnięcie, którego serwer już nie pamięta, wraca do tego, co ma serwer",
 
   expect(widoczne()).toEqual(["b", "a"]);
 });
+
+it.each<[string, MojaZmiana]>([
+  ["przesunięcie", { operacja: "przesun", id: "a", x: 500, y: 0 }],
+  ["zmiana wyglądu", { operacja: "zmien", element: kropka("a", 500) }],
+  ["przeniesienie na wierzch", naWierzch("a")],
+])("%s wycofane po niepotwierdzonym przywróceniu nie zostawia śladu", (_, zmiana) => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  elementy.zatwierdz(wykonana({ operacja: "usun", id: "a" }), {});
+  const przywrocenie = wykonana({ operacja: "dodaj", id: "a" });
+
+  elementy.wycofaj(wykonana(zmiana));
+  expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 1, element: { x: 0 } });
+  elementy.zatwierdz(przywrocenie, { a: 1 });
+
+  const naSerwerze = elementy.zSerwera(WSZYSTKO).find(({ element }) => element.id === "a");
+  expect(naSerwerze).toMatchObject({ kolejnosc: 1, element: { x: 0 } });
+});
+
+it("zmiana elementu zapomnianego po odejściu daleko zaczyna się od jego ostatniego stanu z serwera", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  const wierzch = wykonana(naWierzch("a"));
+  elementy.zatwierdz(wierzch, { a: 3 });
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
+
+  elementy.wycofaj(wykonana({ operacja: "przesun", id: "a", x: 500, y: 0 }));
+  wykonana(cofniecie(wierzch, "a"));
+
+  expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 1, element: { x: 0 } });
+});
+
+it("zapomnienie stanu z serwera nie zmienia tego, co widać po mojej niepotwierdzonej zmianie", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
+  wykonana({ operacja: "zmien", element: kropka("a", 500) });
+
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
+
+  expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 1, element: { x: 500 } });
+});
+
+it("element z listy potwierdzonej bez kolejności można przywrócić, choć nie przyszedł w żadnym kawałku", () => {
+  elementy.zatwierdzBezKolejnosci(wykonana({ operacja: "dodaj", element: kropka("a", 70) }));
+  expect(widoczne()).toEqual([]);
+
+  wykonana({ operacja: "dodaj", id: "a" });
+
+  expect(elementy.znajdz("a")!.element).toMatchObject({ x: 70 });
+});
+
+it("zmiany elementu, którego dodanie serwer odrzucił, są niewykonalne", () => {
+  const dodanie = wykonana({ operacja: "dodaj", element: kropka("a") });
+  const przesuniecie = wykonana({ operacja: "przesun", id: "a", x: 500, y: 0 });
+  expect(elementy.wykonalne(przesuniecie.zmiany)).toEqual(przesuniecie.zmiany);
+
+  elementy.wycofaj(dodanie);
+
+  expect(widoczne()).toEqual([]);
+  expect(elementy.wykonalne(przesuniecie.zmiany)).toEqual([]);
+});

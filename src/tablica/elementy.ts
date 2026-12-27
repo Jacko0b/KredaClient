@@ -76,13 +76,17 @@ export class Elementy {
   private wKawalkach = new SpisKawalkow<Wpis>();
   private niepotwierdzone = new Set<Lista>();
   /**
-   * Ostatni wygląd i miejsce elementów, które sam zmieniałem. Dzięki temu przywrócony widać od razu, także wtedy, gdy jego
-   * kawałka nie ma już w pamięci.
+   * Ostatni stan z serwera tych elementów, które sam zmieniałem, bez moich niepotwierdzonych zmian. Zostaje po usunięciu
+   * i po odejściu daleko, więc przywrócony element widać od razu.
    */
   private zapamietane = new Map<string, Polozony>();
   /** Zapomnianych po odejściu daleko tu nie ma, bo serwer nadal je ma. */
   private usunietePrzezInnych = new Set<string>();
-  /** Miejsca w kolejności sprzed moich list, które ją zmieniły. Kluczem jest `kluczMiejsca`. */
+  /**
+   * Miejsca w kolejności sprzed moich list, które ją zmieniły. Kluczem jest `kluczMiejsca`. Służą tylko do pokazania
+   * cofnięcia, zanim serwer poda prawdziwe miejsce. Gdy potwierdzenie listy przepadło razem z połączeniem, kawałek przynosi
+   * miejsce już po niej, więc do odpowiedzi serwera cofnięcia nie widać.
+   */
   private dawneMiejsca = new Map<string, number>();
   private najwyzszaZSerwera = -Infinity;
   private mojaNajwyzsza = POZA_MIEJSCAMI_SERWERA;
@@ -94,44 +98,47 @@ export class Elementy {
     this.popraw(lista.zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       const tymczasowe = zmiana.operacja === "podSpod" ? --this.mojaNajnizsza : ++this.mojaNajwyzsza;
       wpis.moje.push({ lista, zmiana, tymczasowe, stan: null });
-      this.przelicz(idZmiany(zmiana), wpis);
     }]));
   }
 
   /**
-   * Nakłada moje zmiany od nowa na to, co ma serwer. Do wywołania po każdej zmianie wpisu, bo serwer zapisze moje zmiany po
-   * cudzych: przesunięcie zachowa cudzy wygląd, a przywrócenie kolejność, którą serwer podał dopiero teraz.
+   * Nakłada moje zmiany od nowa na to, co ma serwer, bo zapisze je po cudzych: przesunięcie zachowa cudzy wygląd,
+   * a przywrócenie kolejność, którą serwer podał dopiero teraz.
    */
   private przelicz(id: string, wpis: Wpis) {
-    let stan = wpis.zSerwera;
-    if (stan && (wpis.moje.length > 0 || this.zapamietane.has(id))) this.zapamietane.set(id, stan);
+    if (wpis.zSerwera && (wpis.moje.length > 0 || this.zapamietane.has(id))) this.zapamietane.set(id, wpis.zSerwera);
+    let ostatni = this.zapamietane.get(id);
+    let jest = wpis.zSerwera !== null;
     for (const moja of wpis.moje) {
-      stan = this.poMojej(moja, stan);
-      moja.stan = stan;
-      if (stan) this.zapamietane.set(id, stan);
+      if (ostatni) this.zapamietajMiejsce(moja, ostatni);
+      moja.stan = this.poMojej(moja, ostatni, jest);
+      ostatni = moja.stan ?? ostatni;
+      jest = moja.stan !== null;
     }
   }
 
-  private poMojej({ lista, zmiana, tymczasowe }: Moja, przed: Polozony | null): Polozony | null {
-    if (zmiana.operacja === "usun") return null;
-    if ("element" in zmiana) return poloz(zmiana.element, przed?.kolejnosc ?? tymczasowe);
-    const { id } = zmiana;
-    const obecny = przed ?? this.zapamietane.get(id);
-    if (!obecny) return null;
-    if (zmiana.operacja === "dodaj") return obecny;
-    if (!przed && this.usunietePrzezInnych.has(id)) return null;
-    if (zmiana.operacja === "przesun") return wMiejscu(obecny, zmiana);
-
-    const klucz = kluczMiejsca(lista.id, id);
-    // Bez `przed` obecny pochodzi z pamięci, w której przy ponownym przeliczeniu jest już stan po tej zmianie.
-    if (przed || !this.dawneMiejsca.has(klucz)) this.dawneMiejsca.set(klucz, obecny.kolejnosc);
-    if (zmiana.operacja !== "cofnijKolejnosc") return { ...obecny, kolejnosc: tymczasowe };
-    return { ...obecny, kolejnosc: this.dawneMiejsca.get(kluczMiejsca(zmiana.lista, id)) ?? obecny.kolejnosc };
+  private zapamietajMiejsce({ lista, zmiana }: Moja, { kolejnosc }: Polozony) {
+    if (zmieniaKolejnosc(zmiana)) this.dawneMiejsca.set(kluczMiejsca(lista.id, idZmiany(zmiana)), kolejnosc);
   }
 
-  /** Zmiany bez tych, których serwer na pewno nie wykona, bo ktoś usunął zmieniany element. */
+  /** `ostatni` to stan elementu przed zmianą, a gdy go nie `jest`, stan sprzed usunięcia albo odejścia daleko. */
+  private poMojej({ zmiana, tymczasowe }: Moja, ostatni: Polozony | undefined, jest: boolean): Polozony | null {
+    if (zmiana.operacja === "usun") return null;
+    if ("element" in zmiana) return poloz(zmiana.element, ostatni?.kolejnosc ?? tymczasowe);
+    if (!ostatni) return null;
+    if (zmiana.operacja === "dodaj") return ostatni;
+    if (!jest && this.usunietePrzezInnych.has(zmiana.id)) return null;
+    if (zmiana.operacja === "przesun") return wMiejscu(ostatni, zmiana);
+    if (zmiana.operacja !== "cofnijKolejnosc") return { ...ostatni, kolejnosc: tymczasowe };
+    return { ...ostatni, kolejnosc: this.dawneMiejsca.get(kluczMiejsca(zmiana.lista, zmiana.id)) ?? ostatni.kolejnosc };
+  }
+
+  /** Zmiany bez tych, których serwer na pewno nie wykona, bo zmieniany element ktoś usunął albo jego dodanie zostało odrzucone. */
   wykonalne(zmiany: MojaZmiana[]): MojaZmiana[] {
-    return zmiany.filter((zmiana) => !zmieniaObecny(zmiana) || !this.usunietePrzezInnych.has(idZmiany(zmiana)));
+    return zmiany.filter((zmiana) => {
+      const id = idZmiany(zmiana);
+      return !zmieniaObecny(zmiana) || (this.ostatniZnany(id) && !this.usunietePrzezInnych.has(id));
+    });
   }
 
   /** Zmiany, które wykonane zaraz po podanej liście przywrócą obecny stan. */
@@ -144,17 +151,34 @@ export class Elementy {
     if (zmiana.operacja === "dodaj") return { operacja: "usun", id };
     if (zmiana.operacja === "usun") return { operacja: "dodaj", id };
     if (zmieniaKolejnosc(zmiana)) return { operacja: "cofnijKolejnosc", id, lista };
-    const wpis = this.wpisy.get(id);
-    const przed = (wpis && widoczny(wpis)) ?? this.zapamietane.get(id)!; // zmieniam to, co widzę albo już zmieniałem
+    const przed = this.ostatniZnany(id)!; // zmieniam to, co widzę albo już zmieniałem
     if (zmiana.operacja === "zmien") return { operacja: "zmien", element: przed.element };
     return { operacja: "przesun", id, x: przed.element.x, y: przed.element.y };
+  }
+
+  private ostatniZnany(id: string): Polozony | undefined {
+    return this.znajdz(id) ?? this.zapamietane.get(id);
   }
 
   /** Serwer zapisał moją listę i podał miejsca w kolejności tych jej elementów, które zmienił i które są na tablicy. */
   zatwierdz(lista: Lista, kolejnosc: Record<string, number>) {
     this.zdejmij(lista, (wpis, id, stan) => {
-      if (!stan) wpis.zSerwera = null;
-      else if (id in kolejnosc) wpis.zSerwera = { ...stan, kolejnosc: kolejnosc[id] };
+      if (!stan) {
+        wpis.zSerwera = null;
+      } else if (id in kolejnosc) {
+        wpis.zSerwera = { ...stan, kolejnosc: kolejnosc[id] };
+        this.zapamietane.set(id, wpis.zSerwera);
+      }
+    });
+  }
+
+  /**
+   * Serwer zapisał moją listę wcześniej, więc nie wiadomo, co się z jej elementami potem stało. Prawdę mają wczytane już
+   * kawałki, a stan z listy zostaje w pamięci tylko dla elementów, których w nich nie ma.
+   */
+  zatwierdzBezKolejnosci(lista: Lista) {
+    this.zdejmij(lista, (_, id, stan) => {
+      if (stan) this.zapamietane.set(id, stan);
     });
   }
 
@@ -171,7 +195,6 @@ export class Elementy {
     }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
-      this.przelicz(idZmiany(zmiana), wpis);
     }]));
   }
 
@@ -229,7 +252,6 @@ export class Elementy {
       const zTejListy = wpis.moje.filter((moja) => moja.lista === lista);
       najpierw?.(wpis, id, zTejListy[zTejListy.length - 1].stan);
       wpis.moje = wpis.moje.filter((moja) => moja.lista !== lista);
-      this.przelicz(id, wpis);
     }]));
   }
 
@@ -243,6 +265,7 @@ export class Elementy {
       const przed = widoczny(wpis);
       miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
       poprawka(wpis);
+      this.przelicz(id, wpis);
       miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
       const po = widoczny(wpis);
       if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);

@@ -286,7 +286,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
    */
   function zdejmijBezKolejnosci() {
     if (bezKolejnosci.length === 0 || !kawalki.wczytane()) return;
-    bezKolejnosci.forEach((lista) => elementy.wycofaj(lista));
+    bezKolejnosci.forEach((lista) => elementy.zatwierdzBezKolejnosci(lista));
     bezKolejnosci = [];
   }
 

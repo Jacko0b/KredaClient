@@ -2,7 +2,7 @@
 import type { MojaZmiana, Polozony } from "../elementy";
 import type { Obrys, Odcinek, Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
-import type { PunktKreski, Styl } from "../rodzaje/kreska";
+import type { Kreska, PunktKreski, Styl } from "../rodzaje/kreska";
 import type { ZmianaRozmiaru } from "../skalowanie";
 import type { Uchwyt } from "../uchwyty";
 
@@ -39,7 +39,7 @@ export interface Otoczenie {
    * Zastępuje to, co widać w warstwie ruchu na żywo. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio:
    * tylko on rysuje się od nowa. Bez niego rysuje się cała warstwa.
    */
-  pokazNaZywo(elementy: ElementTablicy[], zmieniony?: Obrys): void;
+  pokazNaZywo(kreski: Kreska[], zmieniony?: Obrys): void;
   /**
    * Elementów o tych identyfikatorach nie widać, dopóki trwa ruch. Każde wywołanie zastępuje poprzednie, a pusta lista
    * pokazuje wszystko.

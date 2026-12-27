@@ -1,8 +1,9 @@
 /** Testy zmiany rozmiaru: przeciwległa krawędź, proporcje, najmniejszy rozmiar i różne grubości linii. */
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it } from "vitest";
 import type { Polozony } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
 import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
+import { obraz, type Obraz } from "./rodzaje/obraz";
 import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
 
 function poloz(grubosc: number, ...punkty: Punkt[]): Polozony {
@@ -40,7 +41,7 @@ it.each<[string, Partial<ZmianaRozmiaru>, Obrys]>([
   const wynik = zmien([LAMANA], zmiana);
 
   expect(calosc(wynik)).toEqual(obrys);
-  expect(wynik[0].element.grubosc).toBe(40);
+  expect(wynik[0].element).toMatchObject({ grubosc: 40 });
 });
 
 it("element mniejszy niż najmniejszy rozmiar może urosnąć, ale nie zmaleć", () => {
@@ -66,13 +67,12 @@ it("przy różnych grubościach linii przeciwległa krawędź stoi co do jednost
   }
 });
 
-it("rodzaj, który trzyma proporcje, narzuca je całemu zaznaczeniu", () => {
-  const bezShifta = zmien([LAMANA], { droga: { dx: 500, dy: 0 } });
-  kreska.trzymaProporcje = true;
-  onTestFinished(() => void delete kreska.trzymaProporcje);
+it("obraz trzyma proporcje i narzuca je całemu zaznaczeniu", () => {
+  const element: Obraz = { id: "b", rodzaj: "obraz", skrot: "s", x: 0, y: 0, szerokosc: 1000, wysokosc: 500 };
+  const zObrazem = [LAMANA, { element, obrys: obraz.obrys(element), kolejnosc: 2 }];
 
-  const wynik = zmien([LAMANA], { droga: { dx: 500, dy: 0 } });
+  const wynik = zmien(zObrazem, { droga: { dx: 500, dy: 0 } });
 
-  expect(wynik).not.toEqual(bezShifta);
-  expect(wynik).toEqual(zmien([LAMANA], { proporcje: true, droga: { dx: 500, dy: 0 } }));
+  expect(wynik).toEqual(zmien(zObrazem, { proporcje: true, droga: { dx: 500, dy: 0 } }));
+  expect(wynik[1].element).toMatchObject({ szerokosc: 1200, wysokosc: 600 });
 });

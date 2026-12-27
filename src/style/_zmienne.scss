@@ -9,6 +9,7 @@ $color-text:        #222222;  // także na pomarańczowym, bo biały jest na nim
 $color-text-soft:   #595959;
 $color-field:       #767676;  // ramka pola do wpisywania, przy której $color-border jest zbyt blady
 $color-error:       #b3261e;
+$color-tor:         #e6e6e6;  // pusta część paska postępu
 
 // Okno dość duże, żeby pasek narzędzi stał pionowo z lewej. W mniejszym leży poziomo na dole.
 $pasek-pionowy:     "(min-width: 600px) and (min-height: 480px)";

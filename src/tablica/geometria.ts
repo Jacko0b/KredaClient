@@ -92,3 +92,7 @@ export function punktPomiedzy(od: Punkt, cel: Punkt, czesc: number): Punkt {
 export function odleglosc(a: Punkt, b: Punkt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+export function srodek({ x0, y0, x1, y1 }: Obrys): Punkt {
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}

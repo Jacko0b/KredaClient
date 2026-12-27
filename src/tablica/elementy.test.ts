@@ -2,13 +2,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmiana } from "./elementy";
 import { WSZYSTKO } from "./geometria";
-import { kreska, kreskaZPunktow } from "./rodzaje/kreska";
+import { kreska, kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
 
 const BOK = 10240; // kawałka
 const kropka = (id: string, x = 0) =>
   kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
 const OBRYS_KROPKI = { x0: -10, y0: -10, x1: 10, y1: 10 }; // w punkcie 0,0
-const zSerwera = (id: string, kolejnosc: number, x = 0): ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
+const zSerwera = (id: string, kolejnosc: number, x = 0): Kreska & ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
 const dodaj = (element: ElementZSerwera): Zmiana<ElementZSerwera> => ({ operacja: "dodaj", element });
 const lista = (...zmiany: MojaZmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
 

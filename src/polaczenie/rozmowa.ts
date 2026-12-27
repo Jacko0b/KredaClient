@@ -6,7 +6,7 @@ import type { Elementy, Lista } from "../tablica/elementy";
 import type { Obrys, Punkt } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
-import { punktyKreski } from "../tablica/rodzaje/kreska";
+import { punktyKreski, type Kreska } from "../tablica/rodzaje/kreska";
 import type { Ogladany } from "../tablica/widok";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
@@ -76,7 +76,7 @@ export interface Rozmowa {
   /** Pokazuje moje zmiany od razu i wysyła je w tle. */
   wykonaj(lista: Lista): void;
   /** Co właśnie rysuję. Pusta lista, gdy nic. */
-  pokazRuch(elementy: ElementTablicy[]): void;
+  pokazRuch(kreski: Kreska[]): void;
   /** Zrezygnowałem z tego, co rysowałem, więc inni mają to usunąć. */
   porzucRuch(elementy: ElementTablicy[]): void;
   /** Przybyła część mojego śladu lasera. */

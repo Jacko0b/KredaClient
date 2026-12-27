@@ -14,6 +14,8 @@ it("Escape zamyka panel rysowania, ale nie ten z okna dialogowego", () => {
         rysowanie={{ wybrane: "olowek", wybierz: vi.fn(), styl: STYLE_POCZATKOWE.olowek, zmienStyl: vi.fn() }}
         panelOtwarty
         pokazPanel={pokazPanel}
+        dodajObrazy={vi.fn()}
+        obrazRef={{ current: null }}
       />
       <dialog open>okno</dialog>
     </>,

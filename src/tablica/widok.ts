@@ -134,6 +134,11 @@ export function obszarWUkladzie({ a, e, f }: Uklad, { x0, y0, x1, y1 }: Obrys): 
   };
 }
 
+/** Miejsce tablicy w pikselach takiego płótna, bez zaokrąglania. */
+export function punktWUkladzie({ a, e, f }: Uklad, { x, y }: Punkt): Punkt {
+  return { x: x * a + e, y: y * a + f };
+}
+
 /** Od tego wywołania kod rysuje na płótnie we współrzędnych tablicy. */
 export function ustawWidok(ctx: CanvasRenderingContext2D, widok: Widok, gestosc: number) {
   const { a, e, f } = ukladWidoku(widok, gestosc);

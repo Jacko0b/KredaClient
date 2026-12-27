@@ -3,7 +3,7 @@
  * i panelu zaznaczenia, gdzie pokazuje wszystkie zaznaczone naraz.
  */
 import type { Ref } from "react";
-import type { ZmianaCzesci } from "../tablica/dzialaniaNaZaznaczeniu";
+import type { ZmianaCzesci } from "../tablica/czesciKsztaltow";
 import type { Czesci } from "../tablica/rodzaje/ksztalt";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import type { Ustawienia } from "./ustawieniaRysowania";

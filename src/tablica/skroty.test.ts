@@ -4,7 +4,7 @@ import { sluchajSkrotow } from "./skroty";
 
 const skroty = {
   cofnij: vi.fn(), ponow: vi.fn(), odznacz: vi.fn(),
-  usunZaznaczone: vi.fn(), kopiuj: vi.fn(), wklej: vi.fn(), powiel: vi.fn(), naWierzch: vi.fn(), podSpod: vi.fn(),
+  usunZaznaczone: vi.fn(), powiel: vi.fn(), naWierzch: vi.fn(), podSpod: vi.fn(),
   zaznaczWidoczne: vi.fn(),
 };
 sluchajSkrotow(skroty, new AbortController().signal);
@@ -37,9 +37,8 @@ it.each([
 it.each([
   ["usunZaznaczone", { key: "Delete" }, false],
   ["usunZaznaczone", { key: "Backspace" }, false],
-  ["kopiuj", { key: "c", ctrlKey: true }, false],
-  ["wklej", { key: "V", metaKey: true }, false], // Caps Lock
   ["powiel", { key: "d", ctrlKey: true }, true],
+  ["powiel", { key: "D", metaKey: true }, true], // Caps Lock
   ["naWierzch", { key: "]", ctrlKey: true }, true],
   ["podSpod", { key: "[", metaKey: true }, true],
   ["zaznaczWidoczne", { key: "a", metaKey: true }, true],
@@ -48,7 +47,6 @@ it.each([
 });
 
 it.each([
-  [{ key: "v", ctrlKey: true, repeat: true }, false],
   [{ key: "d", ctrlKey: true, repeat: true }, true],
   [{ key: "]", ctrlKey: true, repeat: true }, true],
   [{ key: "[", ctrlKey: true, repeat: true }, true],
@@ -68,6 +66,8 @@ it.each([
   { key: "z", ctrlKey: true, altKey: true }, // AltGr+Z to „ż”
   { key: "y", metaKey: true },
   { key: "x", ctrlKey: true },
+  { key: "c", ctrlKey: true }, // kopiowanie i wklejanie zgłasza przeglądarka
+  { key: "v", ctrlKey: true },
 ])("nic: %o", (opis) => {
   expect(nacisnij(opis)).toEqual({ zrobione: [], zatrzymane: false });
 });

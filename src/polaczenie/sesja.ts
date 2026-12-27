@@ -55,16 +55,21 @@ export async function wyloguj(): Promise<void> {
 }
 
 /** Żądanie, które wymaga zalogowania. */
-export async function zapytajJakoOsoba(
+export function zapytajJakoOsoba(
   metoda: string,
   sciezka: string,
   dane?: unknown,
   sygnal?: AbortSignal,
 ): Promise<Response> {
+  return jakoOsoba(zapytaj(metoda, sciezka, dane, sygnal));
+}
+
+/** Dowolne wysłane już żądanie, które wymaga zalogowania i odmowę zgłasza jako `Odmowa`. */
+export async function jakoOsoba<T>(zadanie: Promise<T>): Promise<T> {
   try {
-    const odpowiedz = await zapytaj(metoda, sciezka, dane, sygnal);
+    const wynik = await zadanie;
     if (sesja.odczytaj() === "nieznana") sesja.zmien("trwa");
-    return odpowiedz;
+    return wynik;
   } catch (blad) {
     if (kodOdmowy(blad) === 401) {
       if (sesja.odczytaj() === "nieznana") sesja.zmien("brak");

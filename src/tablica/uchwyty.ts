@@ -3,6 +3,7 @@
  * go nie zasłaniały i dało się go nadal przesunąć.
  */
 import { pomiedzy, powieksz, type Obrys, type Punkt } from "./geometria";
+import type { KoniecLinii } from "./konceLinii";
 
 /** Tyle pikseli ekranu od obrysu elementów leży zewnętrzny brzeg ramki. */
 export const ODSTEP_RAMKI = 8;
@@ -22,6 +23,9 @@ export interface Uchwyt {
   x: Krawedz;
   y: Krawedz;
 }
+
+/** Uchwyt ramki albo końca zaznaczonej linii. */
+export type DowolnyUchwyt = Uchwyt | KoniecLinii;
 
 const ROGI: Uchwyt[] = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 }];
 const LEWY_I_PRAWY: Uchwyt[] = [{ x: -1, y: 0 }, { x: 1, y: 0 }];

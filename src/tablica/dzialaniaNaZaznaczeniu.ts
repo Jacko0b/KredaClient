@@ -1,15 +1,14 @@
 /**
  * Działania na zaznaczeniu, wspólne dla skrótów i panelu zaznaczenia: usuwanie, kopiowanie, wklejanie, powielanie, zmiana
- * kolejności, zmiana wyglądu kształtów i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
+ * kolejności i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy. O schowku systemu wie tylko schowek.ts.
  */
 import type { Elementy } from "./elementy";
-import { otoczenie, suma, zawiera, type Obrys, type Odcinek, type Punkt } from "./geometria";
+import { otoczenie, srodek, suma, zawiera, type Obrys, type Odcinek } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Czesci } from "./rodzaje/ksztalt";
 
 /** O tyle pikseli ekranu w prawo i w dół od wzoru leży kopia. */
-const ODSTEP_KOPII = 24;
+export const ODSTEP_KOPII = 24;
 
 export interface OtoczenieDzialan {
   elementy: Elementy;
@@ -23,13 +22,9 @@ export interface OtoczenieDzialan {
   wykonaj(dzialanie: Dzialanie): void;
 }
 
-/** Działania bez parametrów, więc mogą mieć skrót albo zwykły przycisk. */
-export type DzialanieNaZaznaczeniu = Exclude<keyof ReturnType<typeof utworzDzialaniaNaZaznaczeniu>, "zmienKsztalty">;
+export type DzialanieNaZaznaczeniu = Exclude<keyof ReturnType<typeof utworzDzialaniaNaZaznaczeniu>, "kopiuj">;
 
-/** Nowe kolory części kształtu na podstawie dotychczasowych. */
-export type ZmianaCzesci = (czesci: Czesci) => Czesci;
-
-/** Każde działanie bez parametrów zwraca, czy zaznaczyło elementy. */
+/** Każde działanie poza `kopiuj` zwraca, czy zaznaczyło elementy. */
 export function utworzDzialaniaNaZaznaczeniu({
   elementy, zaznaczone, zaznacz, widocznyObszar, dlugoscNaTablicy, wykonaj,
 }: OtoczenieDzialan) {
@@ -70,16 +65,6 @@ export function utworzDzialaniaNaZaznaczeniu({
   }
 
   return {
-    /** Jedna lista, więc cofa się w całości. Kresek nie rusza, a gdy nic by się nie zmieniło, niczego nie wysyła. */
-    zmienKsztalty(zmiana: ZmianaCzesci) {
-      const zmiany = zaznaczone().flatMap((element) => {
-        if (element.rodzaj !== "ksztalt") return [];
-        const { kolor, wypelnienie } = zmiana(element);
-        if (kolor === element.kolor && wypelnienie === element.wypelnienie) return [];
-        return [{ operacja: "zmien" as const, element: { ...element, kolor, wypelnienie } }];
-      });
-      if (zmiany.length > 0) wykonaj([zmiany]);
-    },
     usunZaznaczone() {
       const usuwane = zaznaczone().map(({ id }) => id);
       if (usuwane.length === 0) return false;
@@ -87,10 +72,11 @@ export function utworzDzialaniaNaZaznaczeniu({
       zaznacz(usuwane); // za duża lista została od razu odrzucona, więc elementy wróciły, ale już niezaznaczone
       return false;
     },
+    /** Zwraca, czy było co skopiować. */
     kopiuj() {
       const kopiowane = zaznaczone();
       if (kopiowane.length > 0) schowek = kopiowane;
-      return false;
+      return kopiowane.length > 0;
     },
     wklej() {
       if (schowek.length === 0) return false;
@@ -116,8 +102,4 @@ export function utworzDzialaniaNaZaznaczeniu({
       return widoczne.length > 0;
     },
   };
-}
-
-function srodek({ x0, y0, x1, y1 }: Obrys): Punkt {
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }

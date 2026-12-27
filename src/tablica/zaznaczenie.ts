@@ -1,15 +1,22 @@
 /**
  * Moje zaznaczenie: identyfikatory elementów, ramka, którą je wybieram, i to, jak je właśnie przenoszę albo
- * zmieniam im rozmiar. Miejsca bierze zawsze z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
+ * zmieniam im rozmiar. Zaznaczona sama linia ma zamiast ramki uchwyty na końcach. Miejsca bierze zawsze z `Elementy`,
+ * więc ramka idzie za zmianami innych osób i za cofaniem.
  */
+import { rozneCzesci } from "./czesciKsztaltow";
 import { odNajnizszego, type Elementy, type Polozony } from "./elementy";
 import {
-  nachodza, otoczenie, powieksz, przesunObrys, suma, tenSamObrys, zawiera, type Obrys, type Odcinek, type Punkt,
+  nachodza, otoczenie, powieksz, przesunObrys, suma, zawiera, type Obrys, type Odcinek, type Punkt,
 } from "./geometria";
-import { narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
+import { wspolneGroty, type WspolneGroty } from "./groty";
+import { konceJedynego, koniecPod, przesunKoniec } from "./konceLinii";
+import {
+  narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, narysujUchwytyKoncow, ZASIEG_RAMKI,
+} from "./ramkaZaznaczenia";
 import type { Czesci } from "./rodzaje/ksztalt";
+import type { Konce } from "./rodzaje/rodzaj";
 import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
-import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type Uchwyt } from "./uchwyty";
+import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type DowolnyUchwyt, type Uchwyt } from "./uchwyty";
 import type { Uklad } from "./widok";
 
 /** Zaznaczone elementy w trakcie przenoszenia albo zmiany rozmiaru, od najniższego. */
@@ -20,78 +27,94 @@ interface Ruszane {
   rysowane: Polozony[];
   droga: Odcinek;
   /** Uchwyt, którym zmieniam rozmiar. */
-  uchwyt?: Uchwyt;
+  uchwyt?: DowolnyUchwyt;
+}
+
+export interface SluchaczeZaznaczenia {
+  /** Czy coś jest zaznaczone: tylko po zmianie. Na początku nie jest. */
+  poCzyZaznaczono?(czy: boolean): void;
+  /** Groty zaznaczonych linii i strzałek: tylko po zmianie. Na początku null. */
+  poGrotach?(groty: WspolneGroty): void;
+  /** Kolory zaznaczonych kształtów, każde połączenie raz, od najniższego: tylko po zmianie. Na początku pusta lista. */
+  poKsztaltach?(ksztalty: Czesci[]): void;
 }
 
 /**
  * `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej.
- * `poCzyZaznaczono` słyszy tylko o zmianie między „nic” a „coś”, a `poKsztaltach` o zmianie kolorów zaznaczonych kształtów.
- * Oba poznają wynik ramki wybierania dopiero po jej puszczeniu.
+ * Słuchacze nie wiedzą o każdym ruchu, a wynik ramki wybierania poznają dopiero po jej puszczeniu.
  */
 export function utworzZaznaczenie(
   elementy: Elementy,
   odswiez: (obszar: Obrys) => void,
   dlugoscNaTablicy: (piksele: number) => number,
-  poCzyZaznaczono: (czy: boolean) => void,
-  poKsztaltach: (ksztalty: Czesci[]) => void,
+  sluchacze: SluchaczeZaznaczenia,
 ) {
   let zaznaczone = new Set<string>();
   /** Ramka, którą właśnie ciągnę, i zaznaczenie sprzed niej. */
   let wybieranie: { ramka: Obrys; przedtem: Set<string> } | null = null;
   let ruszane: Ruszane | null = null;
-  /** Obrysy zaznaczonych elementów tam, gdzie je teraz widać. */
+  /** Zaznaczone elementy w stanie, w którym je teraz widać, ale bez drogi przenoszenia. */
+  let widziane: Polozony[] = [];
+  /** Ich obrysy tam, gdzie je teraz widać. */
   let obrysy: Obrys[] = [];
+  /** Końce linii, która jest zaznaczona sama i ma uchwyty na nich zamiast ramki. */
+  let konce: Konce | null = null;
   /** Część wspólnego obrysu, którą zmieniają uchwyty. Null, gdy ich nie widać. */
   let skalowana: Obrys | null = null;
   /** Prostokąt wokół obrysów i ramki wybierania. */
   let zajete: Obrys | null = null;
-  /** To, o czym ostatnio usłyszał `poCzyZaznaczono`. */
-  let ogloszone = false;
-  /** To, o czym ostatnio usłyszał `poKsztaltach`, w JSON. */
+  /** To, o czym ostatnio usłyszeli `poCzyZaznaczono` i `poGrotach`. */
+  let ogloszone: { czy: boolean; groty: WspolneGroty } = { czy: false, groty: null };
+  /** Kolory, o których ostatnio usłyszał `poKsztaltach`, w JSON. */
   let ogloszoneKsztalty = "[]";
 
   function polozone(): Polozony[] {
     return [...zaznaczone].flatMap((id) => elementy.znajdz(id) ?? []).sort(odNajnizszego);
   }
 
-  function obecneObrysy(): Obrys[] {
-    if (!ruszane) return polozone().map(({ obrys }) => obrys);
-    const { rysowane, droga } = ruszane;
-    return rysowane.map(({ obrys }) => przesunObrys(obrys, droga));
+  function obecne(): Polozony[] {
+    return ruszane?.rysowane ?? polozone();
   }
 
+  /** Koniec linii, który właśnie ciągnę. */
+  function trzymanyKoniec() {
+    return typeof ruszane?.uchwyt === "string" ? ruszane.uchwyt : null;
+  }
+
+  /** Tylko uchwyty ramki. */
   function widoczneUchwyty(): Uchwyt[] {
-    if (ruszane?.uchwyt) return [ruszane.uchwyt];
+    if (typeof ruszane?.uchwyt === "object") return [ruszane.uchwyt];
     return skalowana ? uchwytyRamki(obrysy.reduce(suma), skalowana, dlugoscNaTablicy(1)) : [];
   }
 
   /** Do wywołania po każdej zmianie zaznaczenia, ramki wybierania lub tego, co ruszam. */
   function przerysuj() {
     const poprzednie = zajete;
-    obrysy = obecneObrysy();
-    skalowana = zaznaczone.size > 0 && !wybieranie && !ruszane ? czescSkalowana(polozone()) : null;
+    const droga = ruszane?.droga ?? { dx: 0, dy: 0 };
+    widziane = obecne();
+    obrysy = widziane.map(({ obrys }) => przesunObrys(obrys, droga));
+    konce = wybieranie ? null : konceJedynego(widziane, droga);
+    skalowana = widziane.length > 0 && !konce && !wybieranie && !ruszane ? czescSkalowana(widziane) : null;
     zajete = wspolny(wybieranie ? [...obrysy, wybieranie.ramka] : obrysy);
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
-    oglos();
+    if (!wybieranie) oglos();
   }
 
   function oglos() {
-    if (wybieranie) return;
-    const czyZaznaczono = zaznaczone.size > 0;
-    if (czyZaznaczono !== ogloszone) {
-      ogloszone = czyZaznaczono;
-      poCzyZaznaczono(czyZaznaczono);
-    }
+    const { czy, groty } = ogloszone;
+    ogloszone = { czy: zaznaczone.size > 0, groty: wspolneGroty(widziane.map(({ element }) => element)) };
+    if (ogloszone.czy !== czy) sluchacze.poCzyZaznaczono?.(ogloszone.czy);
+    if (ogloszone.groty !== groty) sluchacze.poGrotach?.(ogloszone.groty);
+
     // Ruch nie zmienia kolorów, a zbieranie ich w każdej klatce kosztuje. Zmianę innej osoby ogłasza koniec ruchu.
     if (ruszane) return;
-    const ksztalty = rozneCzesci(polozone());
+    const ksztalty = rozneCzesci(widziane.map(({ element }) => element));
     const zapis = JSON.stringify(ksztalty);
-    if (zapis !== ogloszoneKsztalty) {
-      ogloszoneKsztalty = zapis;
-      poKsztaltach(ksztalty);
-    }
+    if (zapis === ogloszoneKsztalty) return;
+    ogloszoneKsztalty = zapis;
+    sluchacze.poKsztaltach?.(ksztalty);
   }
 
   function zaznacz(identyfikatory: Iterable<string>) {
@@ -137,9 +160,13 @@ export function utworzZaznaczenie(
       przerysuj();
     },
     /** Pokazuje zaznaczone elementy w nowym rozmiarze, zawsze liczonym od tego z chwili, gdy zacząłem. */
-    zmienRozmiar(zmiana: ZmianaRozmiaru) {
+    zmienRozmiar(zmiana: ZmianaRozmiaru<DowolnyUchwyt>) {
       const zlapane = ruszane?.zlapane ?? polozone();
-      ruszane = { zlapane, rysowane: przeskaluj(zlapane, zmiana), droga: { dx: 0, dy: 0 }, uchwyt: zmiana.uchwyt };
+      const { uchwyt } = zmiana;
+      const rysowane = typeof uchwyt === "string"
+        ? przesunKoniec(zlapane, { ...zmiana, uchwyt })
+        : przeskaluj(zlapane, { ...zmiana, uchwyt });
+      ruszane = { zlapane, rysowane, droga: { dx: 0, dy: 0 }, uchwyt };
       przerysuj();
     },
     /** Ruszane elementy znów widać tam, gdzie są naprawdę. */
@@ -161,17 +188,18 @@ export function utworzZaznaczenie(
         ruszane.rysowane = ruszane.rysowane.filter(zostaje);
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
-      if (!teSameObrysy(obrysy, obecneObrysy())) przerysuj();
-      else oglos(); // kolor zmienia się bez zmiany obrysu
+      if (!teSameElementy(widziane, obecne())) przerysuj();
       return zniknely.map(({ obrys }) => obrys);
     },
-    /** Czy punkt leży w ramce zaznaczenia. */
+    /** Czy punkt leży w ramce zaznaczenia. Zaznaczona sama linia jej nie ma. */
     obejmuje(punkt: Punkt): boolean {
+      if (konce) return false;
       const wspolnyObrys = wspolny(obrysy);
       return wspolnyObrys !== null && nachodza(wspolnyObrys, otoczenie(punkt, dlugoscNaTablicy(ODSTEP_RAMKI)));
     },
     /** Uchwyt, w którego pole o tym promieniu na tablicy trafia punkt. */
-    uchwytPod(punkt: Punkt, promien: number): Uchwyt | undefined {
+    uchwytPod(punkt: Punkt, promien: number): DowolnyUchwyt | undefined {
+      if (konce) return koniecPod(punkt, konce, dlugoscNaTablicy(1), promien);
       const wspolnyObrys = wspolny(obrysy);
       if (!wspolnyObrys) return undefined;
       const linia = liniaRamki(wspolnyObrys, dlugoscNaTablicy(1));
@@ -184,6 +212,7 @@ export function utworzZaznaczenie(
       }
       const wspolnyObrys = wspolny(obrysy);
       if (wybieranie) narysujRamkeWybierania(ctx, wybieranie.ramka, uklad, devicePixelRatio);
+      else if (konce) narysujUchwytyKoncow(ctx, konce, trzymanyKoniec(), uklad, devicePixelRatio);
       else if (wspolnyObrys) {
         narysujRamke(ctx, wspolnyObrys, obszar, uklad, devicePixelRatio);
         narysujUchwyty(ctx, widoczneUchwyty(), ruszane !== null, wspolnyObrys, obszar, uklad, devicePixelRatio);
@@ -192,23 +221,13 @@ export function utworzZaznaczenie(
   };
 }
 
-/** Każde połączenie kolorów raz, od najniższego kształtu, który je ma. */
-function rozneCzesci(polozone: Polozony[]): Czesci[] {
-  const rozne = new Map<string, Czesci>();
-  for (const { element } of polozone) {
-    if (element.rodzaj !== "ksztalt") continue;
-    const czesci = { kolor: element.kolor, wypelnienie: element.wypelnienie };
-    rozne.set(JSON.stringify(czesci), czesci);
-  }
-  return [...rozne.values()];
-}
-
 function wspolny(obrysy: Obrys[]): Obrys | null {
   return obrysy.length > 0 ? obrysy.reduce(suma) : null;
 }
 
-function teSameObrysy(a: Obrys[], b: Obrys[]): boolean {
-  return a.length === b.length && a.every((obrys, i) => tenSamObrys(obrys, b[i]));
+/** Każda zmiana elementu to nowy obiekt, więc wystarczy porównać obiekty. */
+function teSameElementy(a: Polozony[], b: Polozony[]): boolean {
+  return a.length === b.length && a.every(({ element }, i) => element === b[i].element);
 }
 
 /** Zbiór z dodanymi identyfikatorami, których w nim nie było, i bez tych, które były. */

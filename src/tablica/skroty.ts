@@ -1,11 +1,11 @@
 /**
  * Skróty klawiszowe na tablicy: cofanie, ponawianie, odznaczanie i działania na zaznaczeniu. W polu do pisania i w otwartym
- * oknie należą do przeglądarki.
+ * oknie należą do przeglądarki. Kopiowanie i wklejanie są w schowek.ts.
  */
 import type { DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
-import { wPolu } from "./pole";
+import { klawiszeZajete } from "./pole";
 
-export interface Skroty extends Record<DzialanieNaZaznaczeniu, () => void> {
+export interface Skroty extends Record<Exclude<DzialanieNaZaznaczeniu, "wklej">, () => void> {
   cofnij(): void;
   ponow(): void;
   odznacz(): void;
@@ -15,12 +15,12 @@ export interface Skroty extends Record<DzialanieNaZaznaczeniu, () => void> {
  * Te skróty nie odbierają przeglądarce jej działania, np. Escape ma nadal wychodzić z pełnego ekranu. Pozostałe ją
  * wyręczają, bo np. Ctrl+Y otwiera historię, Ctrl+D dodaje zakładkę, a Cmd+[ wychodzi z tablicy.
  */
-const ZOSTAJE_PRZEGLADARCE = new Set<keyof Skroty>(["odznacz", "usunZaznaczone", "kopiuj", "wklej"]);
+const ZOSTAJE_PRZEGLADARCE = new Set<keyof Skroty>(["odznacz", "usunZaznaczone"]);
 /** Przytrzymany klawisz mnożyłby kopie i działania do cofnięcia. */
-const BEZ_POWTARZANIA = new Set<keyof Skroty>(["wklej", "powiel", "naWierzch", "podSpod"]);
+const BEZ_POWTARZANIA = new Set<keyof Skroty>(["powiel", "naWierzch", "podSpod"]);
 /** Z Ctrl albo Cmd i bez Shift, bo np. Ctrl+Shift+C to narzędzia przeglądarki. */
 const Z_CTRL = new Map<string, keyof Skroty>([
-  ["c", "kopiuj"], ["v", "wklej"], ["d", "powiel"], ["]", "naWierzch"], ["[", "podSpod"], ["a", "zaznaczWidoczne"],
+  ["d", "powiel"], ["]", "naWierzch"], ["[", "podSpod"], ["a", "zaznaczWidoczne"],
 ]);
 
 /** Słucha do przerwania `signal`. */
@@ -29,7 +29,7 @@ export function sluchajSkrotow(skroty: Skroty, signal: AbortSignal) {
     "keydown",
     (zdarzenie) => {
       const nazwa = nazwaSkrotu(zdarzenie);
-      if (!nazwa || wPolu(zdarzenie.target) || document.querySelector("dialog[open]")) return;
+      if (!nazwa || klawiszeZajete(zdarzenie.target)) return;
       if (!ZOSTAJE_PRZEGLADARCE.has(nazwa)) zdarzenie.preventDefault();
       if (!(zdarzenie.repeat && BEZ_POWTARZANIA.has(nazwa))) skroty[nazwa]();
     },

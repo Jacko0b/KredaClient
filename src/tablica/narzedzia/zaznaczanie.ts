@@ -1,11 +1,11 @@
 /**
- * Zaznaczanie: kliknięcie zaznacza element, przeciągnięcie przesuwa zaznaczone albo za uchwyt ramki zmienia im rozmiar,
+ * Zaznaczanie: kliknięcie zaznacza element, przeciągnięcie przesuwa zaznaczone albo za uchwyt zmienia im rozmiar,
  * a z pustego miejsca albo z Shiftem ciągnie ramkę wybierania. Inni widzą wynik po puszczeniu.
  */
 import type { MojaZmiana, Polozony } from "../elementy";
 import { prostokat, tenSamObrys, type Odcinek } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
-import type { Uchwyt } from "../uchwyty";
+import type { DowolnyUchwyt } from "../uchwyty";
 import type { Narzedzie, Otoczenie, PunktWskaznika, Zlapane } from "./narzedzie";
 import { przeciagnieto } from "./przeciaganie";
 
@@ -13,7 +13,7 @@ import { przeciagnieto } from "./przeciaganie";
 const PROMIEN = 6;
 const PROMIEN_UCHWYTU = 10;
 const PROMIEN_PALCA = 22;
-/** Do takiego boku można zmniejszyć zaznaczenie, nie licząc grubości linii. */
+/** Do takiego boku albo długości linii można zmniejszyć zaznaczenie, nie licząc grubości linii. */
 const NAJMNIEJSZY_BOK = 8;
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
@@ -22,7 +22,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   /** Element pod wskaźnikiem w chwili naciśnięcia. */
   let trafiony: ElementTablicy | undefined;
   /** Przeciągnięcie zmienia rozmiar uchwytem, przesuwa zaznaczone, a gdy nic nie złapało, ciągnie ramkę. */
-  let zlapane: Uchwyt | "element" | null = null;
+  let zlapane: DowolnyUchwyt | "element" | null = null;
   /** Droga od naciśnięcia. Null, dopóki to kliknięcie. */
   let droga: Odcinek | null = null;
 
@@ -31,7 +31,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     return wPromieniu(PROMIEN) ?? (punkt.palec ? wPromieniu(PROMIEN_PALCA) : undefined);
   }
 
-  function lap(punkt: PunktWskaznika, element: ElementTablicy | undefined): Uchwyt | "element" | null {
+  function lap(punkt: PunktWskaznika, element: ElementTablicy | undefined): DowolnyUchwyt | "element" | null {
     const promien = otoczenie.dlugoscNaTablicy(punkt.palec ? PROMIEN_PALCA : PROMIEN_UCHWYTU);
     const uchwyt = otoczenie.uchwytPod(punkt, promien);
     if (uchwyt) return uchwyt;
@@ -50,7 +50,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   function rusz(teraz: PunktWskaznika, przebyta: Odcinek) {
     if (jestUchwytem(zlapane)) {
       const najmniejszy = otoczenie.dlugoscNaTablicy(NAJMNIEJSZY_BOK);
-      otoczenie.zmienRozmiar({ uchwyt: zlapane, droga: przebyta, proporcje: teraz.shift ?? false, najmniejszy });
+      otoczenie.zmienRozmiar({ uchwyt: zlapane, droga: przebyta, rowno: teraz.shift ?? false, najmniejszy });
     } else if (zlapane) otoczenie.przenies(przebyta);
     else otoczenie.wybieraj(prostokat(poczatek, teraz), poczatek.shift);
   }
@@ -92,11 +92,13 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   };
 }
 
-function jestUchwytem(zlapane: Uchwyt | "element" | null): zlapane is Uchwyt {
+function jestUchwytem(zlapane: DowolnyUchwyt | "element" | null): zlapane is DowolnyUchwyt {
   return zlapane !== null && zlapane !== "element";
 }
 
-function kierunek({ x, y }: Uchwyt): Zlapane {
+function kierunek(uchwyt: DowolnyUchwyt): Zlapane {
+  if (typeof uchwyt === "string") return "koniecLinii";
+  const { x, y } = uchwyt;
   if (x === 0) return "ns";
   if (y === 0) return "ew";
   return x === y ? "nwse" : "nesw";

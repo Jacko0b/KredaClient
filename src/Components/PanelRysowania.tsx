@@ -1,15 +1,16 @@
 /**
- * Panel rysowania albo kształtów: wybór narzędzia, grubość jego linii i kolor, a dla kształtów obrys i wypełnienie.
+ * Panel rysowania albo kształtów: wybór narzędzia, grubość jego linii i kolor, a dla prostokąta i koła obrys i wypełnienie.
  * Istnieje tylko, gdy jest otwarty.
  */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
-import { czesciStylu } from "../tablica/rodzaje/ksztalt";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { Suwak } from "./Suwak";
 import { zCzesciami, type Ustawienia } from "./ustawieniaRysowania";
 import { WyborKoloru } from "./WyborKoloru";
 import { WygladKsztaltu } from "./WygladKsztaltu";
-import { GRUBOSCI, KOLORY, NARZEDZIA, PANELE, zKryciem, type NazwaPanelu, type NazwaStylu } from "./wygladKresek";
+import {
+  czesciNarzedzia, GRUBOSCI, KOLORY, NARZEDZIA, PANELE, zKryciem, type NazwaPanelu, type NazwaStylu,
+} from "./wygladKresek";
 
 /** Czyja jest grubość i kolor, dla czytnika ekranu. */
 const CZEGO: Record<NazwaStylu, string> = { olowek: "ołówka", zakreslacz: "zakreślacza", ksztalty: "obrysu" };
@@ -26,15 +27,17 @@ export type StanPanelu = {
 export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: StanPanelu & { panel: NazwaPanelu }) {
   const nazwaStylu = NARZEDZIA[wybrane].styl;
   const czego = CZEGO[nazwaStylu];
-  const ksztalty = nazwaStylu === "ksztalty";
-  const czesci = czesciStylu(styl);
+  const figura = NARZEDZIA[wybrane].figura;
+  const czesci = czesciNarzedzia(wybrane, styl);
+  const uklad = panel === "ksztalty" ? "panel-rysowania panel-ksztaltow" : "panel-rysowania";
   return (
-    <div className={`panel panel-przy-pasku panel-rysowania${ksztalty ? " panel-z-wygladem" : ""}`} role="group" aria-label={PANELE[panel].etykieta}>
+    <div className={`panel panel-przy-pasku ${uklad}`} role="group" aria-label={PANELE[panel].etykieta}>
       <div className="rzad">
         {PANELE[panel].narzedzia.map((narzedzie) => (
           <PrzyciskNarzedzia
             key={narzedzie}
             nazwa={NARZEDZIA[narzedzie].nazwa}
+            title={NARZEDZIA[narzedzie].nazwa}
             ikona={NARZEDZIA[narzedzie].ikona}
             wybrany={narzedzie === wybrane}
             onClick={() => wybierz(narzedzie)}
@@ -53,7 +56,7 @@ export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: Sta
           {czesci.kolor && <span style={{ height: styl.grubosc / 10, backgroundColor: zKryciem(czesci.kolor, styl.krycie) }} />}
         </div>
       </div>
-      {ksztalty ? (
+      {figura ? (
         <WygladKsztaltu
           ksztalty={[czesci]}
           styl={styl}

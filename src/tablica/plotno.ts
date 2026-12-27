@@ -2,23 +2,29 @@
  * Płótno tablicy: składa warstwy, cudze kursory, ruch widoku i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna
  * Reacta ani serwera.
  */
-import { utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu, type ZmianaCzesci } from "./dzialaniaNaZaznaczeniu";
+import { utworzBitmapy, type PobierzObraz } from "./bitmapy";
+import { zmianyKsztaltow, type ZmianaCzesci } from "./czesciKsztaltow";
+import { ODSTEP_KOPII, utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
 import { nachodza, suma, type Obrys, type Punkt } from "./geometria";
+import { zmianyGrotow, type WspolneGroty } from "./groty";
 import type { Dzialanie } from "./historia";
 import { kolorOsoby } from "./koloryOsob";
 import { utworzKursory, type CudzyKursor } from "./kursory";
+import { obrazNaSrodku, type PlikObrazu } from "./miejsceObrazu";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Czesci, StylKsztaltu } from "./rodzaje/ksztalt";
+import type { ZnajdzBitmape } from "./rodzaje/obraz";
+import type { Groty } from "./rodzaje/strzalka";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
 import { narysujKropki } from "./tlo";
 import { utworzWarstwe } from "./warstwa";
-import { dlugoscNaTablicy, type ZostawionyWidok } from "./widok";
+import { dlugoscNaTablicy, ukladWidoku, type ZostawionyWidok } from "./widok";
 import { sluchajWskaznika } from "./wskaznik";
 import { utworzZaznaczenie } from "./zaznaczenie";
 
@@ -64,8 +70,19 @@ export interface Plotno {
   odznacz(): void;
   /** Zwraca, czy zaznaczyło elementy. W trakcie ruchu wskaźnikiem nic nie robi. */
   naZaznaczeniu(dzialanie: DzialanieNaZaznaczeniu): boolean;
+  /** Daje takie groty wszystkim zaznaczonym liniom i strzałkom. W trakcie ruchu wskaźnikiem nic nie robi. */
+  zmienGroty(groty: Groty): void;
   /** Zmienia kolory zaznaczonych kształtów. W trakcie ruchu wskaźnikiem nic nie robi. */
   zmienKsztalty(zmiana: ZmianaCzesci): void;
+  /** Zapamiętuje zaznaczone elementy do wklejenia. Zwraca, czy było co. W trakcie ruchu wskaźnikiem nic nie robi. */
+  kopiuj(): boolean;
+  /**
+   * Kładzie na środku ekranu obraz, którego plik serwer już ma, i zaznacza go, chyba że osoba zajęła się w tym czasie czymś
+   * innym. `ktory` liczy od zera obrazy dodawane razem: każdy następny leży trochę dalej.
+   */
+  wstawObraz(obraz: PlikObrazu, ktory: number): void;
+  /** Próbuje jeszcze raz pobrać obrazy, których się nie udało. */
+  ponowObrazy(): void;
   usun(): void;
 }
 
@@ -77,6 +94,8 @@ export interface Sluchacze extends SluchaczeWidoku {
   zamknijOtwarte?(): boolean;
   /** Ktoś zmienił tablicę na tym płótnie. Widać to dopiero, gdy zmiany trafią do `Elementy`. */
   wykonaj(dzialanie: Dzialanie): void;
+  /** Pobiera plik obrazu o tym skrócie. */
+  pobierzObraz: PobierzObraz;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
   poRuchu?(elementy: ElementTablicy[]): void;
   /** Ruch przerwano, więc to, co w nim powstawało, nie trafi na tablicę. */
@@ -87,6 +106,11 @@ export interface Sluchacze extends SluchaczeWidoku {
   poWskazaniu?(miejsce: Punkt): void;
   /** Czy coś jest zaznaczone: tylko po zmianie, a w czasie ciągnięcia ramki wybierania wcale. Na początku nie jest. */
   poCzyZaznaczono?(czy: boolean): void;
+  /**
+   * Jakie groty mają zaznaczone linie i strzałki, a null, gdy zaznaczone jest coś innego albo nic. Przychodzi wtedy, gdy
+   * `poCzyZaznaczono`: tylko po zmianie. Na początku null.
+   */
+  poGrotach?(groty: WspolneGroty): void;
   /**
    * Kolory zaznaczonych kształtów, każde połączenie raz, od najniższego: tylko po zmianie, a w czasie ciągnięcia ramki
    * wybierania wcale. Pusta lista, gdy nie ma zaznaczonego kształtu, i tak jest na początku.
@@ -113,39 +137,45 @@ export function utworzPlotno(
   /** Identyfikatory elementów, które narzędzie ukryło do końca ruchu. */
   let ukryte = new Set<string>();
   let narzedzie: Narzedzie | null = null;
+  let nazwaNarzedzia: NazwaNarzedzia | null = null;
   let mojKolor = 0;
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
-    narysuj(ctx, nieukryte(obszar), obszar),
+    narysuj(ctx, nieukryte(obszar), obszar, bitmapy.znajdz),
   );
   /** Widok cofnięty o drogę ruszanych elementów: w nim ich dawne miejsca wypadają tam, gdzie mają być teraz widoczne. */
   const widokRuszanych = { ...widok };
   // Rysowanie setek kresek trwa dłużej niż klatka, a warstwa, której widok się przesuwa, przesuwa gotowy obraz.
   const warstwaRuszanych = utworzWarstwe(kontener, widokRuszanych, (ctx, obszar) => {
     const widoczne = zaznaczenie.ruszane()?.rysowane.filter(({ obrys }) => nachodza(obrys, obszar)) ?? [];
-    narysuj(ctx, widoczne.map(({ element }) => element), obszar);
+    narysuj(ctx, widoczne.map(({ element }) => element), obszar, bitmapy.znajdz);
   });
   warstwaRuszanych.pokaz(false);
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar, uklad) => {
-    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar);
+    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar, bitmapy.znajdz);
     slady.narysuj(ctx);
     zaznaczenie.narysuj(ctx, obszar, uklad);
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
-  const zaznaczenie = utworzZaznaczenie(
+  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, sluchacze);
+  const bitmapy = utworzBitmapy({
     elementy,
-    warstwaNaZywo.odswiez,
-    naTablicy,
-    (czy) => sluchacze.poCzyZaznaczono?.(czy),
-    (ksztalty) => sluchacze.poKsztaltach?.(ksztalty),
-  );
+    pobierz: sluchacze.pobierzObraz,
+    widocznyObszar: ruchWidoku.widocznyObszar,
+    skala: () => ukladWidoku(widok, devicePixelRatio).a,
+    odswiez(obszar) {
+      warstwaGotowych.odswiez(obszar);
+      if (zaznaczenie.ruszane()) warstwaRuszanych.odswiez();
+    },
+  });
   const warstwy = [warstwaTla, warstwaGotowych, warstwaRuszanych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => {
     warstwy.forEach((warstwa) => warstwa.dopasuj());
+    bitmapy.nadaz();
     ruchWidoku.poZmianieRozmiaru();
   });
   const wskaznik = sluchajWskaznika(kontener, widok, {
@@ -182,6 +212,7 @@ export function utworzPlotno(
     const pusta = mojRuch.length === 0 && ruchInnych.length === 0 && !slady.swieca() && zaznaczenie.puste();
     if (!pusta) warstwaNaZywo.nadaz();
     kursory.nadaz();
+    bitmapy.nadaz();
   }
 
   function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
@@ -234,11 +265,12 @@ export function utworzPlotno(
   elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
-        narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar),
+        narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar, bitmapy.znajdz),
       );
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
     zaznaczenie.nadaz().forEach((miejsce) => warstwaRuszanych.odswiez(miejsce));
+    bitmapy.nadaz();
   };
 
   return {
@@ -247,6 +279,7 @@ export function utworzPlotno(
         if (!zaznaczenie.puste()) wskaznik.przerwijZmienianie();
         zaznaczenie.zaznacz([]);
       }
+      nazwaNarzedzia = nazwa;
       narzedzie = narzedzia[nazwa]({
         styl,
         dlugoscNaTablicy: naTablicy,
@@ -295,9 +328,24 @@ export function utworzPlotno(
       else zaznaczenie.zaznacz([]);
     },
     naZaznaczeniu: (dzialanie) => !wskaznik.trwaRuch() && dzialania[dzialanie](),
-    zmienKsztalty(zmiana) {
-      if (!wskaznik.trwaRuch()) dzialania.zmienKsztalty(zmiana);
+    zmienGroty(groty) {
+      if (wskaznik.trwaRuch()) return;
+      const zmiany = zmianyGrotow(zaznaczenie.zaznaczone(), groty);
+      if (zmiany.length > 0) sluchacze.wykonaj([zmiany]);
     },
+    zmienKsztalty(zmiana) {
+      if (wskaznik.trwaRuch()) return;
+      const zmiany = zmianyKsztaltow(zaznaczenie.zaznaczone(), zmiana);
+      if (zmiany.length > 0) sluchacze.wykonaj([zmiany]);
+    },
+    kopiuj: () => !wskaznik.trwaRuch() && dzialania.kopiuj(),
+    wstawObraz(obraz, ktory) {
+      const element = obrazNaSrodku(obraz, ruchWidoku.widocznyObszar(), Math.round(naTablicy(ktory * ODSTEP_KOPII)));
+      bitmapy.podaj(element, obraz.plik);
+      sluchacze.wykonaj([[{ operacja: "dodaj", element }]]);
+      if (nazwaNarzedzia === "zaznaczanie" && !wskaznik.trwaRuch()) zaznaczenie.zaznacz([element.id]);
+    },
+    ponowObrazy: bitmapy.ponow,
     usun() {
       elementy.poZmianie = undefined;
       ruchWidoku.usun();
@@ -306,10 +354,16 @@ export function utworzPlotno(
       przestanPilnowac();
       warstwy.forEach((warstwa) => warstwa.usun());
       kursory.usun();
+      bitmapy.usun();
     },
   };
 }
 
-function narysuj(ctx: CanvasRenderingContext2D, elementy: ElementTablicy[], obszar: Obrys) {
-  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element, obszar);
+function narysuj(
+  ctx: CanvasRenderingContext2D,
+  elementy: ElementTablicy[],
+  obszar: Obrys,
+  znajdzBitmape: ZnajdzBitmape,
+) {
+  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element, obszar, znajdzBitmape);
 }

@@ -19,6 +19,8 @@ it("Escape zamyka panel rysowania, ale nie ten z okna dialogowego", () => {
         panele={PANELE}
         panelOtwarty
         pokazPanel={pokazPanel}
+        dodajObrazy={vi.fn()}
+        obrazRef={{ current: null }}
       />
       <dialog open>okno</dialog>
     </>,
@@ -34,7 +36,15 @@ it("Escape zamyka panel rysowania, ale nie ten z okna dialogowego", () => {
 it("przy otwartym panelu jego przycisk go zamyka, a przycisk z innym panelem od razu go zamienia", () => {
   const pokazPanel = vi.fn();
   const { getByRole } = render(
-    <PasekNarzedzi wybrane="rysowanie" wybierz={vi.fn()} panele={PANELE} panelOtwarty pokazPanel={pokazPanel} />,
+    <PasekNarzedzi
+      wybrane="rysowanie"
+      wybierz={vi.fn()}
+      panele={PANELE}
+      panelOtwarty
+      pokazPanel={pokazPanel}
+      dodajObrazy={vi.fn()}
+      obrazRef={{ current: null }}
+    />,
   );
 
   for (const [nazwa, otwarty] of [["Rysowanie", false], ["Kształty", true], ["Gumka", false]] as const) {

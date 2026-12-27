@@ -5,7 +5,6 @@ import { Elementy } from "./elementy";
 import { WSZYSTKO, type Obrys } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
-import { ksztaltMiedzy } from "./rodzaje/ksztalt";
 import { utworzZaznaczenie } from "./zaznaczenie";
 
 const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
@@ -18,7 +17,7 @@ function przygotuj() {
     element: { ...kreskaZPunktow(id, STYL, [{ x: 100 + 100 * i, y: 100 }]), kolejnosc: i + 1 },
   })));
   const dlugoscNaTablicy = (piksele: number) => piksele / 0.7; // odstęp kopii 34,28…
-  const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy, vi.fn(), vi.fn());
+  const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy, {});
   elementy.poZmianie = () => zaznaczenie.nadaz();
   zaznaczenie.zaznacz(["dol", "gora"]);
   let ekran: Obrys = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
@@ -38,9 +37,6 @@ function przygotuj() {
   });
   return {
     ...dzialania,
-    dzialania,
-    elementy,
-    zaznacz: zaznaczenie.zaznacz,
     wykonaj,
     zaznaczone: () => zaznaczenie.zaznaczone().map(({ id }) => id),
     odznacz: () => zaznaczenie.zaznacz([]),
@@ -122,22 +118,4 @@ it("bez zaznaczenia i z pustym schowkiem niczego nie wykonuje", () => {
 
   expect(zaznaczone()).toEqual([]);
   expect(wykonaj).not.toHaveBeenCalled();
-});
-
-it("zmienia jedną listą tylko kształty, a bez różnicy niczego nie wysyła", () => {
-  const { elementy, dzialania, zaznacz, wykonaj } = przygotuj();
-  const rog = { x: 0, y: 0 };
-  elementy.przyjmij(["a", "b"].map((id, i) => ({
-    operacja: "dodaj",
-    element: { ...ksztaltMiedzy(id, "prostokat", STYL, rog, rog), kolejnosc: 10 + i },
-  })));
-  zaznacz(["dol", "a", "b"]);
-  const naCzerwono = () => dzialania.zmienKsztalty((czesci) => ({ ...czesci, kolor: "#ff0000" }));
-
-  naCzerwono();
-  naCzerwono();
-
-  expect(wykonaj).toHaveBeenCalledTimes(1);
-  expect(wykonaj.mock.calls[0][0]).toMatchObject([[{ element: { id: "a" } }, { element: { id: "b" } }]]);
-  expect(wykonaj.mock.calls[0][0][0]).toHaveLength(2);
 });

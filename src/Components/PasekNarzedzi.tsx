@@ -5,19 +5,18 @@
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
-import { czesciStylu } from "../tablica/rodzaje/ksztalt";
 import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
-import { PanelZaznaczenia, type Zaznaczone } from "./PanelZaznaczenia";
+import { PanelZaznaczenia, type StanZaznaczenia } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
-import type { Ustawienia } from "./ustawieniaRysowania";
-import { NARZEDZIA, paski, rozneKolory, zKryciem, type NazwaPanelu } from "./wygladKresek";
+import { PrzyciskObrazu, type DodawanieZPaska } from "./PrzyciskObrazu";
+import { czesciNarzedzia, NARZEDZIA, paski, rozneKolory, zKryciem, type NazwaPanelu } from "./wygladKresek";
 
 /** „Rysowanie” i „Kształty” to po jednym przycisku dla kilku narzędzi. Które z nich rysuje, wybiera się w panelu. */
 export type WyborWPasku = NazwaPanelu | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
 
 type Panele = Record<NazwaPanelu, StanPanelu>;
-/** `panel` ma przycisk, który go otwiera. Przycisk bez `wybor` czeka na swoje zadanie i nie daje się nacisnąć. */
-type Przycisk = { nazwa: string; ikona: string; wybor?: WyborWPasku; panel?: NazwaPanelu };
+/** `panel` ma przycisk, który go otwiera. */
+type Przycisk = { nazwa: string; ikona: string; wybor: WyborWPasku; panel?: NazwaPanelu };
 
 const przyciski = ({ rysowanie, ksztalty }: Panele): Przycisk[] => [
   { nazwa: "Zaznaczanie", ikona: "/cursor.svg", wybor: "zaznaczanie" },
@@ -26,11 +25,9 @@ const przyciski = ({ rysowanie, ksztalty }: Panele): Przycisk[] => [
   { nazwa: "Kształty", ikona: NARZEDZIA[ksztalty.wybrane].ikona, wybor: "ksztalty", panel: "ksztalty" },
   { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },
   { nazwa: "Laser", ikona: "/laser.svg", wybor: "laser" },
-  { nazwa: "Obraz", ikona: "/image.svg" },
-  { nazwa: "Tekst", ikona: "/Text.svg" },
 ];
 
-type Props = {
+type Props = DodawanieZPaska & {
   wybrane: WyborWPasku;
   wybierz: (wybor: WyborWPasku) => void;
   panele: Panele;
@@ -40,16 +37,18 @@ type Props = {
   /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
   kolorLasera?: string;
   /** Dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
-  zaznaczenie?: Zaznaczone;
+  zaznaczenie?: StanZaznaczenia;
 };
 
 /** Kolory tego, co powstanie: obrys, potem wypełnienie, tylko włączone. */
-function paskiStylu(styl: Ustawienia) {
-  const { kolor, wypelnienie } = czesciStylu(styl);
+function paskiStylu({ wybrane, styl }: StanPanelu) {
+  const { kolor, wypelnienie } = czesciNarzedzia(wybrane, styl);
   return paski(rozneKolory([kolor, wypelnienie]).map((czesc) => zKryciem(czesc, styl.krycie)));
 }
 
-export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie }: Props) {
+export function PasekNarzedzi({
+  wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie, dodajObrazy, obrazRef,
+}: Props) {
   /** Wybrany przycisk, jeśli ma panel. */
   const otwierajacyRef = useRef<HTMLButtonElement>(null);
   const zaznaczanieRef = useRef<HTMLButtonElement>(null);
@@ -73,7 +72,7 @@ export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPan
         const wybrany = wybor === wybrane;
         const otwarty = panel !== undefined && wybrany && panelOtwarty;
         const zaznacza = wybor === "zaznaczanie";
-        const kolor = panel ? paskiStylu(panele[panel].styl) : wybor === "laser" ? kolorLasera : undefined;
+        const kolor = panel ? paskiStylu(panele[panel]) : wybor === "laser" ? kolorLasera : undefined;
         let ref;
         if (panel && wybrany) ref = otwierajacyRef;
         else if (zaznacza) ref = zaznaczanieRef;
@@ -86,9 +85,7 @@ export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPan
               kolor={kolor}
               wybrany={wybrany}
               rozwiniety={panel ? otwarty : undefined}
-              disabled={!wybor}
               onClick={() => {
-                if (!wybor) return;
                 wybierz(wybor);
                 pokazPanel(panel !== undefined && !otwarty);
               }}
@@ -106,6 +103,9 @@ export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPan
           </Fragment>
         );
       })}
+      <PrzyciskObrazu dodajObrazy={dodajObrazy} obrazRef={obrazRef} />
+      {/* Czeka na swoje zadanie. */}
+      <PrzyciskNarzedzia nazwa="Tekst" ikona="/Text.svg" wybrany={false} disabled onClick={() => {}} />
     </div>
   );
 }

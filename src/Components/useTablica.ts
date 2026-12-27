@@ -2,18 +2,25 @@
  * Życie otwartej tablicy: tworzy i sprząta elementy, rozmowę z serwerem, historię i płótno, łączy je ze sobą i podpina
  * skróty. Ekran dostaje to, co ma pokazać, i funkcje dla przycisków.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { pobierzObraz } from "../polaczenie/obrazy";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
-import type { DzialanieNaZaznaczeniu, ZmianaCzesci } from "../tablica/dzialaniaNaZaznaczeniu";
+import type { ZmianaCzesci } from "../tablica/czesciKsztaltow";
+import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
+import type { WspolneGroty } from "../tablica/groty";
 import { Historia } from "../tablica/historia";
+import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Czesci, StylKsztaltu } from "../tablica/rodzaje/ksztalt";
+import type { Groty } from "../tablica/rodzaje/strzalka";
+import { sluchajSchowka } from "../tablica/schowek";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
+import { useDodawanieObrazow } from "./useDodawanieObrazow";
 
-interface OpcjeTablicy {
+export interface OpcjeTablicy {
   id: string;
   nick: string;
   /** Od niego zaczyna płótno. Musi być stały między odświeżeniami. */
@@ -22,7 +29,10 @@ interface OpcjeTablicy {
   poKoncu: (koniec: KoniecRozmowy) => void;
   /** Musi być stała między odświeżeniami. */
   poNazwie: (nazwa: string) => void;
-  /** Skrót albo przycisk zaznaczył elementy, więc ekran ma przejść na zaznaczanie. Musi być stała między odświeżeniami. */
+  /**
+   * Skrót albo przycisk zaznaczył elementy lub dodaje obraz, więc ekran ma przejść na zaznaczanie. Musi być stała między
+   * odświeżeniami.
+   */
   poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
   styl: StylKsztaltu;
@@ -45,13 +55,16 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
   const [zaznaczono, setZaznaczono] = useState(false);
-  const [zaznaczoneKsztalty, setZaznaczoneKsztalty] = useState<Czesci[]>([]);
+  const [groty, setGroty] = useState<WspolneGroty>(null);
+  const [ksztalty, setKsztalty] = useState<Czesci[]>([]);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
   }, [zamknijOtwarte]);
 
-  useEffect(() => {
+  // `useLayoutEffect`, bo sprząta, gdy płótno jest jeszcze na stronie. Później miałoby rozmiar 0 i zdążyłoby ogłosić
+  // serwerowi zły środek widoku, do którego osoba potem wraca.
+  useLayoutEffect(() => {
     const elementy = new Elementy();
     const rozmowa = utworzRozmowe(id, nick, elementy, {
       poStanie: (nowy) => {
@@ -82,6 +95,7 @@ export function useTablica(opcje: OpcjeTablicy) {
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
       zamknijOtwarte: () => zamknijRef.current(),
       wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
+      pobierzObraz: (skrot, sygnal) => pobierzObraz(id, skrot, sygnal),
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,
       poSwieceniu: rozmowa.swiec,
@@ -90,7 +104,8 @@ export function useTablica(opcje: OpcjeTablicy) {
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poCzyZaznaczono: setZaznaczono,
-      poKsztaltach: setZaznaczoneKsztalty,
+      poGrotach: setGroty,
+      poKsztaltach: setKsztalty,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -106,6 +121,14 @@ export function useTablica(opcje: OpcjeTablicy) {
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
 
+  useEffect(() => {
+    if (stan.etap === "polaczono") plotnoRef.current!.ponowObrazy();
+  }, [stan.etap]);
+
+  const wstawObraz = useCallback((obraz: PlikObrazu, ktory: number) => plotnoRef.current!.wstawObraz(obraz, ktory), []);
+  const obrazy = useDodawanieObrazow({ tablica: id, wstaw: wstawObraz, poWyborze: poZaznaczeniu });
+  const { dodajObrazy } = obrazy;
+
   /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
   const cofnij = useCallback(() => {
     if (plotnoRef.current!.trwaZmienianie()) plotnoRef.current!.przerwijZmienianie();
@@ -120,6 +143,9 @@ export function useTablica(opcje: OpcjeTablicy) {
     if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
   }, [poZaznaczeniu]);
 
+  const zmienGroty = (nowe: Groty) => plotnoRef.current!.zmienGroty(nowe);
+  const zmienKsztalty = (zmiana: ZmianaCzesci) => plotnoRef.current!.zmienKsztalty(zmiana);
+
   useEffect(() => {
     const sluchanie = new AbortController();
     sluchajSkrotow({
@@ -127,15 +153,18 @@ export function useTablica(opcje: OpcjeTablicy) {
       ponow,
       odznacz: () => plotnoRef.current!.odznacz(),
       usunZaznaczone: () => naZaznaczeniu("usunZaznaczone"),
-      kopiuj: () => naZaznaczeniu("kopiuj"),
-      wklej: () => naZaznaczeniu("wklej"),
       powiel: () => naZaznaczeniu("powiel"),
       naWierzch: () => naZaznaczeniu("naWierzch"),
       podSpod: () => naZaznaczeniu("podSpod"),
       zaznaczWidoczne: () => naZaznaczeniu("zaznaczWidoczne"),
     }, sluchanie.signal);
+    sluchajSchowka({
+      kopiuj: () => plotnoRef.current!.kopiuj(),
+      wklejElementy: () => naZaznaczeniu("wklej"),
+      wklejObrazy: dodajObrazy,
+    }, sluchanie.signal);
     return () => sluchanie.abort();
-  }, [cofnij, ponow, naZaznaczeniu]);
+  }, [cofnij, ponow, naZaznaczeniu, dodajObrazy]);
 
   // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
   useEffect(() => {
@@ -160,12 +189,11 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaCofnac,
     moznaPonowic,
     moznaWrocic,
-    zaznaczono,
-    zaznaczoneKsztalty,
-    zmienKsztalty: (zmiana: ZmianaCzesci) => plotnoRef.current!.zmienKsztalty(zmiana),
+    /** Tylko gdy coś jest zaznaczone. */
+    zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty, ksztalty, zmienKsztalty } : undefined,
     cofnij,
     ponow,
-    naZaznaczeniu,
+    obrazy,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
     podazajZa: (konto: number | null) => rozmowaRef.current?.podazajZa(konto),

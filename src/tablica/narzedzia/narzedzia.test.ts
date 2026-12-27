@@ -4,6 +4,7 @@ import { Elementy, type MojaZmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski, type Kreska } from "../rodzaje/kreska";
+import { strzalkaMiedzy } from "../rodzaje/strzalka";
 import { utworzZaznaczenie } from "../zaznaczenie";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
 import { laser } from "./laser";
@@ -21,7 +22,7 @@ function przygotuj() {
   const ukryte: string[][] = [];
   const dlugoscNaTablicy = (piksele: number) => piksele * 10;
   const odswiez = vi.fn();
-  const zaznaczenie = utworzZaznaczenie(elementy, odswiez, dlugoscNaTablicy, vi.fn(), vi.fn());
+  const zaznaczenie = utworzZaznaczenie(elementy, odswiez, dlugoscNaTablicy, {});
   elementy.poZmianie = zaznaczenie.nadaz;
   const otoczenie = {
     styl: STYL,
@@ -516,13 +517,13 @@ it("każdy ruch uchwytem liczy się od naciśnięcia, a powrót na start niczego
 
 it("Shift trzyma proporcje od chwili, gdy zostanie wciśnięty, a na uchwycie nie zaczyna ramki", () => {
   const { narzedzie, nacisnij, otoczenie } = przygotujUchwyt();
-  const proporcje = () => otoczenie.zmienRozmiar.mock.lastCall![0].proporcje;
+  const rowno = () => otoczenie.zmienRozmiar.mock.lastCall![0].rowno;
 
   nacisnij(5085, 1085, true);
   narzedzie.przesunieto([{ x: 6000, y: 1085 }]);
-  expect(proporcje()).toBe(false);
+  expect(rowno()).toBe(false);
   narzedzie.przesunieto([{ x: 6000, y: 1085, shift: true }]);
-  expect(proporcje()).toBe(true);
+  expect(rowno()).toBe(true);
 });
 
 it("klik w uchwyt nie odznacza, ale zaznacza element, który leży pod nim", () => {
@@ -565,4 +566,44 @@ it("mówi, w którą stronę ciągnie się uchwyt pod wskaźnikiem, a palcem ła
   expect(zlapie!({ x: 1000, y: 500 })).toBe("element");
   expect(zlapie!({ x: 5250, y: 1250 })).toBeNull();
   expect(zlapie!({ x: 5250, y: 1250, palec: true })).toBe("nwse");
+});
+
+/** Zaznaczona strzałka od (0, 0) do (3000, 0), z uchwytami w (-80, 0) i (3080, 0). */
+function przygotujStrzalke() {
+  const przygotowane = przygotuj();
+  const strzalka = strzalkaMiedzy("s", "koniec", STYL, { x: 0, y: 0 }, { x: 3000, y: 0 });
+  dodaj(przygotowane.elementy, strzalka);
+  przygotowane.zaznaczenie.zaznacz(["s"]);
+  return { ...przygotowane, strzalka, narzedzie: zaznaczanie(przygotowane.otoczenie) };
+}
+
+it("koniec strzałki zmienia się jedną zmianą po puszczeniu, a powrót na start niczego nie zapisuje", () => {
+  const { strzalka, narzedzie, zmiany, zaznaczenie } = przygotujStrzalke();
+
+  narzedzie.nacisnieto({ x: 3080, y: 0 });
+  narzedzie.przesunieto([{ x: 3080, y: 1500 }]);
+  narzedzie.przesunieto([{ x: 3080, y: 0 }]);
+  narzedzie.puszczono();
+  expect(zmiany).toEqual([]);
+
+  narzedzie.nacisnieto({ x: 3080, y: 0 });
+  narzedzie.przesunieto([{ x: 3080, y: 1500 }]);
+  expect(zmiany).toEqual([]);
+  narzedzie.puszczono();
+  expect(zmiany).toEqual([[{ operacja: "zmien", element: { ...strzalka, dy: 1500 } }]]);
+  expect(zaznaczenie.zaznaczony("s")).toBe(true);
+});
+
+it("zaznaczona strzałka łapie się tylko za linię i uchwyty, a razem z innym elementem za całą ramkę", () => {
+  const { elementy, narzedzie, zaznaczenie } = przygotujStrzalke();
+  const zlapie = (x: number, y: number) => narzedzie.zlapie!({ x, y });
+
+  expect(zlapie(3080, 0)).toBe("koniecLinii");
+  expect(zlapie(1500, 0)).toBe("element");
+  expect(zlapie(1500, 100), "w obrysie, ale obok linii").toBeNull();
+
+  dodaj(elementy, pozioma("k", 2000));
+  zaznaczenie.zaznacz(["s", "k"]);
+  expect(zlapie(1500, 1000)).toBe("element");
+  expect(zlapie(3080, 0)).toBe("element");
 });

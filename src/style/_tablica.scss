@@ -16,11 +16,16 @@ $szerokosc-listy-osob: 328px;
   --dol-panelu-przy-pasku: 140px; // nad przybliżaniem, które stoi nad paskiem
   @media #{$pasek-w-dwoch-rzedach} { --dol-panelu-przy-pasku: 164px; }
   @media #{$przyblizanie-obok} { --dol-panelu-przy-pasku: 84px; }
-
-  // Wysokość panelu przy pasku, żeby panel osób kończył się nad nim: dwa rzędy przycisków, a z obrysem
-  // i wypełnieniem trzy.
-  --wysokosc-panelu: 108px;
-  &:has(.panel-z-wygladem) { --wysokosc-panelu: 156px; }
+  // Panel osób kończy się nad panelem przy pasku, więc zna jego wysokość: rzędy po 44 px, odstępy między nimi i brzeg.
+  // Panel kształtów ma o rząd więcej od pozostałych, chyba że okno jest niskie, a obrys z wypełnieniem dodają jeszcze jeden.
+  --rzedy-panelu-przy-pasku: 2;
+  &:has(.panel-ksztaltow, .wyglad-ksztaltu) { --rzedy-panelu-przy-pasku: 3; }
+  &:has(.panel-ksztaltow .wyglad-ksztaltu) { --rzedy-panelu-przy-pasku: 4; }
+  @media #{$okno-niskie} {
+    &:has(.panel-ksztaltow) { --rzedy-panelu-przy-pasku: 2; }
+    &:has(.panel-ksztaltow .wyglad-ksztaltu) { --rzedy-panelu-przy-pasku: 3; }
+  }
+  --wysokosc-panelu-przy-pasku: calc(var(--rzedy-panelu-przy-pasku) * 48px + 12px);
 
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
@@ -143,7 +148,7 @@ $szerokosc-listy-osob: 328px;
     align-items: flex-end;
     gap: 8px;
     // Kończy się 8 px nad panelem przy pasku.
-    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-przy-pasku) - var(--wysokosc-panelu) - 8px);
+    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-przy-pasku) - var(--wysokosc-panelu-przy-pasku) - 8px);
     pointer-events: none;
     > * { pointer-events: auto; }
 
@@ -300,7 +305,7 @@ $szerokosc-listy-osob: 328px;
     height: 16px;
     border-radius: 50%;
   }
-  .usun-osobe {
+  .usun-osobe, .komunikat .zamknij {
     flex-shrink: 0;
     width: 44px;
     height: 44px;
@@ -314,16 +319,28 @@ $szerokosc-listy-osob: 328px;
     @include tlo-pod-wskaznikiem(color.adjust($color-bg, $lightness: -5%));
   }
 
-  // Za kim podążam, gdy lista jest zwinięta.
-  .podazanie {
+  // Karty w jednym rzędzie: treść, a po prawej przycisk.
+  .podazanie, .wysylanie {
     flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 8px;
-    max-width: min(240px, 100%);
     padding-left: 12px;
     font-size: 14px;
     line-height: 20px;
+
+    .przycisk {
+      flex-shrink: 0;
+      padding: 0 14px;
+      border: none;
+      border-radius: 22px; // przylega do zaokrąglonej ramki karty
+      outline-offset: -3px;
+      font-size: 14px;
+    }
+  }
+  // Za kim podążam, gdy lista jest zwinięta.
+  .podazanie {
+    max-width: min(240px, 100%);
 
     img {
       flex-shrink: 0;
@@ -334,18 +351,33 @@ $szerokosc-listy-osob: 328px;
       @include jedna-linia;
       font-weight: 600;
     }
-    .przycisk {
-      flex-shrink: 0;
-      padding: 0 14px;
+  }
+  .wysylanie {
+    .tresc {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    // Osobne reguły dla WebKit i Firefoksa, jak w suwaku.
+    progress {
+      width: 100%;
+      height: 4px;
+      appearance: none;
       border: none;
-      border-radius: 22px; // przylega do zaokrąglonej ramki karty
-      outline-offset: -3px;
-      font-size: 14px;
+      border-radius: 2px;
+      overflow: hidden;
+      background-color: $color-tor;
+      &::-webkit-progress-bar { background-color: $color-tor; }
+      &::-webkit-progress-value { background-color: $color-front; }
+      &::-moz-progress-bar { background-color: $color-front; }
     }
   }
 
-  // Karta połączenia i komunikaty biorą całą szerokość i się nie kurczą.
-  .osoby > .polaczenie, .osoby > .komunikat {
+  // Karty połączenia i wysyłania oraz komunikaty biorą całą szerokość i się nie kurczą.
+  .osoby > .polaczenie, .osoby > .wysylanie, .osoby > .komunikat {
     align-self: stretch;
     flex-shrink: 0;
     // Obok panelu rysowania kolumna ma szerokość listy, a węższa karta zasłania mniej tablicy.
@@ -357,6 +389,15 @@ $szerokosc-listy-osob: 328px;
   .osoby > .komunikat {
     background-color: $color-bg;
     @media #{$okno-ciasne} { padding: 4px 12px; }
+    // Przycisk ma 44 px, więc odstępy ramki poza nim nie są potrzebne.
+    &:has(.zamknij) {
+      align-items: center;
+      padding: 0 0 0 12px;
+      > span:not([aria-hidden]) {
+        flex: 1;
+        padding: 4px 0;
+      }
+    }
   }
 
   .polaczenie {
@@ -437,12 +478,13 @@ $szerokosc-listy-osob: 328px;
 
     &.zaznaczanie { cursor: default; }
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
-    &.prostokat, &.kolo { cursor: crosshair; }
+    &.prostokat, &.kolo, &.linia, &.strzalka, &.strzalkaWstecz, &.strzalkaObustronna { cursor: crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
     // Przed przesuwaniem, bo grab i grabbing mają pierwszeństwo.
     &[data-mozna-zlapac="element"] { cursor: move; }
+    &[data-mozna-zlapac="koniecLinii"] { cursor: crosshair; }
     @each $kierunek in nwse, nesw, ns, ew {
       &[data-mozna-zlapac="#{$kierunek}"] { cursor: #{$kierunek}-resize; }
     }
@@ -570,26 +612,40 @@ $szerokosc-listy-osob: 328px;
     width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     flex-direction: column;
   }
-  .rzad, .kolory {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  // Rząd ma siedem pól po 44 px: przełącznik, pięć kolorów i własny. Nie ma w nim miejsca na odstępy.
-  .panel-z-wygladem {
-    flex-direction: column;
+  // Obrys albo wypełnienie to rząd siedmiu pól po 44 px: przełącznik, pięć kolorów i własny. Na odstępy nie ma w nim
+  // miejsca. Panel kształtów ma tę szerokość także przy liniach, żeby się nie zmieniała po zmianie narzędzia.
+  .panel-ksztaltow, .panel-zaznaczenia:has(.wyglad-ksztaltu) {
     width: 324px;
     @media #{$pasek-w-dwoch-rzedach} {
       width: 312px;
       padding: 6px 0;
     }
   }
-  .panel-zaznaczenia .rzad:first-child { justify-content: center; }
   .wyglad-ksztaltu {
     display: flex;
     flex-direction: column;
     gap: 4px;
     .rzad, .kolory { gap: 0; }
+  }
+  // Sześć narzędzi zajmuje cały rząd, więc suwak przechodzi do następnego. W niskim oknie obie części stoją obok siebie.
+  .panel-ksztaltow {
+    > .rzad { flex-wrap: wrap; }
+    .rozdzielnik { display: none; }
+    @media #{$okno-niskie} {
+      width: 480px;
+      .suwak { margin-left: 8px; }
+    }
+  }
+  .panel-zaznaczenia > .rzad:first-child { justify-content: center; }
+  // Rzędy, które pojawiają się i znikają, stoją od strony tablicy, więc narzędzia i „Usuń” są zawsze w tym samym miejscu.
+  .panel-ksztaltow, .panel-zaznaczenia {
+    flex-direction: column-reverse;
+    @media #{$pasek-pionowy} { flex-direction: column; }
+  }
+  .rzad, .kolory {
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
   .suwak:disabled {
     opacity: 0.25;
@@ -668,6 +724,24 @@ $szerokosc-listy-osob: 328px;
       @include najechanie { > span { @include pierscien($color-border); } }
     }
     button[aria-pressed="true"] > span, label[aria-current="true"] > span { @include pierscien($color-text); }
+  }
+
+  // —— przeciągany plik ——————————————————————————————————————————————
+  .upuszczanie {
+    position: fixed;
+    inset: 8px;
+    z-index: 71; // nad wszystkimi panelami
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border: 3px dashed $color-front;
+    border-radius: 24px;
+    pointer-events: none;
+    .panel {
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 600;
+    }
   }
 
   // —— „Wróć” i przybliżanie ————————————————————————————————————————

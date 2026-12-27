@@ -3,7 +3,15 @@
  * zbędnych punktów.
  */
 import { odleglosc } from "../geometria";
-import { kreska, kreskaZPunktow, promienLinii, zmiennaKoncowka } from "../rodzaje/kreska";
+import {
+  kreska,
+  kreskaZPunktow,
+  promienLinii,
+  przesuniecie,
+  punktyKreski,
+  zmiennaKoncowka,
+  type Kreska,
+} from "../rodzaje/kreska";
 import { usunZbednePunkty } from "../uproszczenie";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
 
@@ -25,8 +33,9 @@ export function prowadzenieKreski(
   otoczenie: Otoczenie,
   naElementy: (punkty: PunktWskaznika[], uprosc: Uprosc) => PunktWskaznika[][],
 ): Narzedzie {
-  let id = "";
-  let punkty: PunktWskaznika[] = [];
+  /** Następne punkty dopisują się do niej na miejscu, bo kopiowanie całej przy każdym ruchu zwalniałoby długie kreski. */
+  let rysowana: Kreska;
+  let koncowka: PunktWskaznika[]; // ostatnie punkty, przy których następne coś zmienią
   let pominiety: PunktWskaznika | undefined; // miejsce wskaźnika, gdy jest za blisko ostatniego punktu
 
   const promien = ({ nacisk }: PunktWskaznika) => promienLinii(otoczenie.styl.grubosc, nacisk);
@@ -35,41 +44,43 @@ export function prowadzenieKreski(
     usunZbednePunkty(doUproszczenia, promien, otoczenie.dlugoscNaTablicy(tolerancja));
 
   function dodaj(punkt: PunktWskaznika) {
-    const ostatni = punkty[punkty.length - 1];
+    const ostatni = koncowka[koncowka.length - 1];
     const blisko = odleglosc(ostatni, punkt) < otoczenie.dlugoscNaTablicy(ODSTEP);
     const takSamoGruby = Math.abs(promien(ostatni) - promien(punkt)) <= otoczenie.dlugoscNaTablicy(TOLERANCJA);
     if (blisko && takSamoGruby) {
       pominiety = punkt;
     } else {
-      punkty.push(punkt);
+      rysowana.przesuniecia.push(przesuniecie(ostatni, punkt));
+      koncowka.push(punkt);
       pominiety = undefined;
     }
   }
 
   /** Od nowa rysuje się tylko dorysowana końcówka, więc długa kreska nie zwalnia. */
-  function pokaz(koncowka: PunktWskaznika[]) {
-    const zmieniony = kreska.obrys(kreskaZPunktow(id, otoczenie.styl, koncowka));
-    otoczenie.pokazNaZywo([kreskaZPunktow(id, otoczenie.styl, punkty)], zmieniony);
+  function pokaz() {
+    const zmieniony = kreska.obrys(kreskaZPunktow(rysowana.id, otoczenie.styl, koncowka));
+    koncowka = zmiennaKoncowka(koncowka);
+    otoczenie.pokazNaZywo([rysowana], zmieniony);
   }
 
   return {
     nacisnieto(punkt) {
-      id = crypto.randomUUID();
-      punkty = [punkt];
+      rysowana = kreskaZPunktow(crypto.randomUUID(), otoczenie.styl, [punkt]);
+      koncowka = [punkt];
       pominiety = undefined;
-      pokaz(punkty);
+      pokaz();
     },
     przesunieto(nowe) {
-      const przedtem = punkty.length;
-      const koncowka = zmiennaKoncowka(punkty);
+      const przedtem = rysowana.przesuniecia.length;
       nowe.forEach(dodaj);
-      if (punkty.length > przedtem) pokaz([...koncowka, ...punkty.slice(przedtem)]);
+      if (rysowana.przesuniecia.length > przedtem) pokaz();
     },
     puszczono() {
+      const punkty = punktyKreski(rysowana);
       if (pominiety) punkty.push(pominiety); // linia kończy się tam, gdzie puszczono wskaźnik
       otoczenie.pokazNaZywo([]);
       const elementy = naElementy(punkty, uprosc).map((punktyElementu, i) =>
-        kreskaZPunktow(i === 0 ? id : crypto.randomUUID(), otoczenie.styl, punktyElementu),
+        kreskaZPunktow(i === 0 ? rysowana.id : crypto.randomUUID(), otoczenie.styl, punktyElementu),
       );
       otoczenie.wykonaj(elementy.map((element) => [{ operacja: "dodaj", element }]));
     },

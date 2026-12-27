@@ -1,7 +1,7 @@
 /** Kreska: gładka linia wzdłuż punktów, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
 import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Obrys, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
-import { luki, naOdcinku, podzielNaOdcinki, type PunktLinii } from "../krzywa";
+import { luk, luki, naOdcinku, podzielNaOdcinki, type Luk, type PunktLinii } from "../krzywa";
 import type { Rodzaj } from "./rodzaj";
 
 const NAJWIEKSZY_NACISK = 1000;
@@ -41,26 +41,28 @@ export function kreskaZPunktow(id: string, { kolor, grubosc, krycie }: Styl, pun
   const [poczatek] = punkty;
   const przesuniecia: Przesuniecie[] = [];
   if (poczatek.nacisk !== undefined) przesuniecia.push([0, 0, poczatek.nacisk]);
-  for (let i = 1; i < punkty.length; i++) {
-    const { x, y, nacisk } = punkty[i];
-    const dx = x - punkty[i - 1].x;
-    const dy = y - punkty[i - 1].y;
-    przesuniecia.push(nacisk === undefined ? [dx, dy] : [dx, dy, nacisk]);
-  }
+  for (let i = 1; i < punkty.length; i++) przesuniecia.push(przesuniecie(punkty[i - 1], punkty[i]));
   return { id, rodzaj: "kreska", x: poczatek.x, y: poczatek.y, przesuniecia, kolor, grubosc, krycie };
+}
+
+export function przesuniecie(od: Punkt, { x, y, nacisk }: PunktKreski): Przesuniecie {
+  return nacisk === undefined ? [x - od.x, y - od.y] : [x - od.x, y - od.y, nacisk];
 }
 
 /** Odwrotność `kreskaZPunktow`: zerowe przesunięcie na początku nie jest osobnym punktem. */
 export function punktyKreski({ x, y, przesuniecia }: Pick<Kreska, "x" | "y" | "przesuniecia">): PunktKreski[] {
-  const [dx, dy, nacisk] = przesuniecia[0] ?? [];
-  const punkty: PunktKreski[] = [{ x, y, nacisk }];
-  const niesieNacisk = dx === 0 && dy === 0 && nacisk !== undefined;
-  for (const [dx, dy, nacisk] of niesieNacisk ? przesuniecia.slice(1) : przesuniecia) {
+  const punkty: PunktKreski[] = [{ x, y, nacisk: przesuniecia[0]?.[2] }];
+  for (const [dx, dy, nacisk] of niesieNacisk(przesuniecia) ? przesuniecia.slice(1) : przesuniecia) {
     x += dx;
     y += dy;
     punkty.push({ x, y, nacisk });
   }
   return punkty;
+}
+
+/** Czy pierwsze przesunięcie podaje tylko nacisk punktu początkowego. */
+function niesieNacisk([pierwsze]: Przesuniecie[]): boolean {
+  return pierwsze !== undefined && pierwsze[0] === 0 && pierwsze[1] === 0 && pierwsze[2] !== undefined;
 }
 
 /** Połowa grubości linii w punkcie o podanym nacisku. */
@@ -70,6 +72,42 @@ export function promienLinii(grubosc: number, nacisk = NAJWIEKSZY_NACISK): numbe
 
 function liniaKreski(element: Kreska): PunktLinii[] {
   return punktyKreski(element).map(({ x, y, nacisk }) => ({ x, y, promien: promienLinii(element.grubosc, nacisk) }));
+}
+
+/**
+ * Łuki kreski, które sięgają obszaru. Dla pozostałych nie tworzy żadnych obiektów, bo rysowana kreska ma tysiące punktów,
+ * a w każdej klatce odświeża się tylko mały fragment.
+ */
+function lukiWObszarze(element: Kreska, obszar: Obrys): Luk[] {
+  const { przesuniecia, grubosc } = element;
+  const pierwsze = niesieNacisk(przesuniecia) ? 1 : 0;
+  const ostatnie = przesuniecia.length - 1;
+  if (ostatnie <= pierwsze) return luki(liniaKreski(element)); // najwyżej dwa punkty
+
+  const polowa = grubosc / 2;
+  const widoczne: Luk[] = [];
+  // Trzy kolejne punkty: poprzedni (0), sterujący (1) i następny (2).
+  let { x: x0, y: y0 } = element;
+  let x1 = x0 + przesuniecia[pierwsze][0];
+  let y1 = y0 + przesuniecia[pierwsze][1];
+  for (let i = pierwsze + 1; i <= ostatnie; i++) {
+    const x2 = x1 + przesuniecia[i][0];
+    const y2 = y1 + przesuniecia[i][1];
+    const siega =
+      Math.max(x0, x1, x2) + polowa >= obszar.x0 &&
+      Math.min(x0, x1, x2) - polowa <= obszar.x1 &&
+      Math.max(y0, y1, y2) + polowa >= obszar.y0 &&
+      Math.min(y0, y1, y2) - polowa <= obszar.y1;
+    if (siega) {
+      const promien = (numer: number) => promienLinii(grubosc, przesuniecia[numer][2]);
+      const poprzedni = { x: x0, y: y0, promien: promien(Math.max(i - 2, 0)) };
+      const sterujacy = { x: x1, y: y1, promien: promien(i - 1) };
+      const nastepny = { x: x2, y: y2, promien: promien(i) };
+      widoczne.push(luk(poprzedni, sterujacy, nastepny, i === pierwsze + 1, i === ostatnie));
+    }
+    [x0, y0, x1, y1] = [x1, y1, x2, y2];
+  }
+  return widoczne;
 }
 
 /**
@@ -91,21 +129,23 @@ export const kreska: Rodzaj<Kreska> = {
   },
 
   obrys({ x, y, przesuniecia, grubosc }) {
-    const obrys = { x0: x, y0: y, x1: x, y1: y };
-    for (const [dx, dy] of przesuniecia) {
-      x += dx;
-      y += dy;
-      obrys.x0 = Math.min(obrys.x0, x);
-      obrys.y0 = Math.min(obrys.y0, y);
-      obrys.x1 = Math.max(obrys.x1, x);
-      obrys.y1 = Math.max(obrys.y1, y);
+    // Zmienne zamiast pól obiektu i odczyt po numerze: przy tysiącach punktów na ruch widać różnicę w czasie klatki.
+    let [x0, y0, x1, y1] = [x, y, x, y];
+    for (const krok of przesuniecia) {
+      x += krok[0];
+      y += krok[1];
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
     }
     const polowa = Math.ceil(grubosc / 2);
-    return { x0: obrys.x0 - polowa, y0: obrys.y0 - polowa, x1: obrys.x1 + polowa, y1: obrys.y1 + polowa };
+    return { x0: x0 - polowa, y0: y0 - polowa, x1: x1 + polowa, y1: y1 + polowa };
   },
 
   trafiony(element, punkt, promien) {
-    const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_TRAFIANIA, otoczenie(punkt, promien));
+    const obszar = otoczenie(punkt, promien);
+    const odcinki = podzielNaOdcinki(lukiWObszarze(element, obszar), DOKLADNOSC_TRAFIANIA, obszar);
     return odcinki.some(({ od, cel }) => {
       const najblizszy = naOdcinku(od, cel, najblizszaCzesc(punkt, od, cel));
       return odleglosc(punkt, najblizszy) <= promien + najblizszy.promien;
@@ -117,15 +157,18 @@ export const kreska: Rodzaj<Kreska> = {
   },
 };
 
-function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
+function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {
   ctx.strokeStyle = element.kolor;
   ctx.lineWidth = element.grubosc;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
-  ctx.moveTo(element.x, element.y);
-  for (const { sterujacy, cel } of luki(liniaKreski(element))) {
+  let koniec: Punkt | undefined;
+  for (const { od, sterujacy, cel } of lukiWObszarze(element, obszar)) {
+    const dalszyCiag = od.x === koniec?.x && od.y === koniec.y;
+    if (!dalszyCiag) ctx.moveTo(od.x, od.y); // łuki pomiędzy leżą poza obszarem
     ctx.quadraticCurveTo(sterujacy.x, sterujacy.y, cel.x, cel.y);
+    koniec = cel;
   }
   ctx.stroke();
 }
@@ -137,7 +180,7 @@ function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska) {
  */
 function wypelnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {
   const skala = ctx.getTransform().a;
-  const odcinki = podzielNaOdcinki(luki(liniaKreski(element)), DOKLADNOSC_RYSOWANIA / skala, obszar);
+  const odcinki = podzielNaOdcinki(lukiWObszarze(element, obszar), DOKLADNOSC_RYSOWANIA / skala, obszar);
   ctx.fillStyle = element.kolor;
   for (let i = 0; i < odcinki.length; i += PORCJA) {
     ctx.beginPath();

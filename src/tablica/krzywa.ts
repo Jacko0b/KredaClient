@@ -27,11 +27,22 @@ export interface Luk {
 export function luki(punkty: PunktLinii[]): Luk[] {
   const ostatni = punkty.length - 1;
   if (ostatni < 2) return [{ od: punkty[0], sterujacy: naOdcinku(punkty[0], punkty[ostatni], 0.5), cel: punkty[ostatni] }];
-  return punkty.slice(1, -1).map((sterujacy, i) => ({
-    od: i === 0 ? punkty[0] : naOdcinku(punkty[i], sterujacy, 0.5),
+  return punkty.slice(1, -1).map((sterujacy, i) => luk(punkty[i], sterujacy, punkty[i + 2], i === 0, i + 2 === ostatni));
+}
+
+/** Łuk, którym steruje środkowy z trzech kolejnych punktów. Pierwszy i ostatni łuk linii sięgają jej końców. */
+export function luk(
+  poprzedni: PunktLinii,
+  sterujacy: PunktLinii,
+  nastepny: PunktLinii,
+  pierwszy: boolean,
+  ostatni: boolean,
+): Luk {
+  return {
+    od: pierwszy ? poprzedni : naOdcinku(poprzedni, sterujacy, 0.5),
     sterujacy,
-    cel: i + 2 === ostatni ? punkty[ostatni] : naOdcinku(sterujacy, punkty[i + 2], 0.5),
-  }));
+    cel: ostatni ? nastepny : naOdcinku(sterujacy, nastepny, 0.5),
+  };
 }
 
 /**

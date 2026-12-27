@@ -12,8 +12,8 @@ export interface Skroty extends Record<DzialanieNaZaznaczeniu, () => void> {
 }
 
 /**
- * Te skróty robią też swoje w przeglądarce: Escape ma nadal wychodzić z pełnego ekranu, a Ctrl+C kopiować zaznaczony tekst
- * strony. Pozostałe ją wyręczają, bo np. Ctrl+Y otwiera historię, Ctrl+D dodaje zakładkę, a Ctrl+A zaznacza napisy paneli.
+ * Te skróty nie odbierają przeglądarce jej działania, np. Escape ma nadal wychodzić z pełnego ekranu. Pozostałe ją
+ * wyręczają, bo np. Ctrl+Y otwiera historię, Ctrl+D dodaje zakładkę, a Ctrl+A zaznacza tekst strony.
  */
 const ZOSTAJE_PRZEGLADARCE = new Set<keyof Skroty>(["odznacz", "usunZaznaczone", "kopiuj", "wklej"]);
 /** Przytrzymany klawisz mnożyłby kopie. */

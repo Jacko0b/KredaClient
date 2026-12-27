@@ -48,10 +48,17 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa
     return () => setBledyUsuwania((ile) => ile - 1);
   }, []);
 
-  const przejdzIOdslon = (konto: number) => {
-    if (!przejdzDoOsoby(konto) || miesciRozwinietaListe()) return;
+  const odslonTablice = () => {
+    if (miesciRozwinietaListe()) return;
     setRozwiniety(false);
     naglowek.current?.focus(); // przycisk z fokusem znika razem z listą
+  };
+  const przejdzIOdslon = (konto: number) => {
+    if (przejdzDoOsoby(konto)) odslonTablice();
+  };
+  const podazajIOdslon = (konto: number) => {
+    podazajZa(konto);
+    odslonTablice();
   };
 
   const usun = async (konto: number) => {
@@ -85,7 +92,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa
                   osoba={osoba}
                   przejdz={() => przejdzIOdslon(osoba.konto)}
                   podazam={podazam}
-                  przelaczPodazanie={() => podazajZa(podazam ? null : osoba.konto)}
+                  przelaczPodazanie={() => (podazam ? podazajZa(null) : podazajIOdslon(osoba.konto))}
                 />
               );
               if (!wlasciciel) return <li key={osoba.konto}>{wizytowka}</li>;

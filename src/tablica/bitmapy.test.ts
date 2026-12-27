@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { utworzBitmapy, type PobierzObraz } from "./bitmapy";
 import { Elementy } from "./elementy";
 import type { Obraz } from "./rodzaje/obraz";
+import { LIMIT_PIKSELI } from "./wielkoscBitmap";
 
 /** Plik 1600×1200. */
 const dekoduj = vi.fn(async (_zrodlo: unknown, opcje?: ImageBitmapOptions) => ({
@@ -136,4 +137,40 @@ it("podanego pliku nie pobiera", async () => {
   podaj(a, new Blob());
   await gotowa(a, 400);
   expect(pobierz).not.toHaveBeenCalled();
+});
+
+it("bitmapy wielu dużych plików nigdy nie przekraczają razem limitu, a zwykły obraz obok nich jest ostry", async () => {
+  const otwarte = new Set<unknown>();
+  // Plik ma wymiary zapisane w treści.
+  vi.stubGlobal("createImageBitmap", async (zrodlo: unknown, opcje?: ImageBitmapOptions) => {
+    const [width, height] = zrodlo instanceof Blob
+      ? (await zrodlo.text()).split("x").map(Number)
+      : [opcje!.resizeWidth!, opcje!.resizeHeight!];
+    const bitmapa = { width, height, close: () => otwarte.delete(bitmapa) };
+    otwarte.add(bitmapa);
+    return bitmapa;
+  });
+  const zwykly = { ...obraz("zwykly"), skrot: "1600x1200" };
+  const wielki = (i: number, szerokosc: number): Obraz =>
+    ({ ...obraz(`${szerokosc}-${i}`, 0, szerokosc), skrot: `${8000 - i}x${szerokosc === 1 ? 6249 : 6250}`, wysokosc: 1_000_000 });
+  const szerokie = Array.from({ length: 12 }, (_, i) => wielki(i, 1_000_000));
+  const waskie = Array.from({ length: 12 }, (_, i) => wielki(i, 1));
+  const { znajdz, pobierz, odswiez, idz } = przygotuj(...szerokie, zwykly, ...waskie);
+  pobierz.mockImplementation(async (skrot) => new Blob([skrot]));
+
+  let naEkranie = [...szerokie, zwykly, ...waskie];
+  const trzymane = () => naEkranie.flatMap((element) => znajdz(element) ?? []);
+  const sumy: number[] = [];
+  odswiez.mockImplementation(() => sumy.push(trzymane().reduce((razem, { width, height }) => razem + width * height, 0)));
+  trzymane();
+  await vi.waitFor(() => expect(trzymane()).toHaveLength(25));
+  await vi.waitFor(() => expect(otwarte).toEqual(new Set(trzymane())));
+  expect(znajdz(zwykly)!.width, "na ekranie ma 320 px").toBe(400);
+  const przedtem = znajdz(szerokie[0])!.width;
+
+  naEkranie = szerokie; // wąskie i zwykły zostają z lewej, więc szerokie dostają ich miejsce
+  idz(100_000);
+  await vi.waitFor(() => expect(szerokie.every((element) => znajdz(element)!.width > przedtem)).toBe(true));
+  await vi.waitFor(() => expect(otwarte).toEqual(new Set(trzymane())));
+  expect(Math.max(...sumy)).toBeLessThanOrEqual(LIMIT_PIKSELI);
 });

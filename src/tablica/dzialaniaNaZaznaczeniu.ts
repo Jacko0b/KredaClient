@@ -14,6 +14,7 @@ export interface OtoczenieDzialan {
   elementy: Elementy;
   /** Od najniższego do najwyższego. */
   zaznaczone(): ElementTablicy[];
+  /** Pomija te, których nie ma na tablicy. */
   zaznacz(identyfikatory: string[]): void;
   widocznyObszar(): Obrys;
   dlugoscNaTablicy(piksele: number): number;
@@ -50,6 +51,7 @@ export function utworzDzialaniaNaZaznaczeniu({
    * nie mieści się w wiadomości. Zaznaczenie zostaje wtedy bez zmian.
    */
   function wstawKopie(wzory: ElementTablicy[], { dx, dy }: Odcinek): ElementTablicy[] | null {
+    // Wzór z serwera ma też pola spoza typu, np. kolejność i wersję. Mogą zostać w kopii, bo serwer nadaje własne.
     const kopie = wzory.map((wzor) => ({ ...rodzajElementu(wzor).przesun(wzor, dx, dy), id: crypto.randomUUID() }));
     wykonaj([kopie.map((element) => ({ operacja: "dodaj", element }))]);
     if (!kopie.every(({ id }) => elementy.znajdz(id))) return null;
@@ -59,8 +61,10 @@ export function utworzDzialaniaNaZaznaczeniu({
 
   return {
     usunZaznaczone() {
-      const usuwane = zaznaczone();
-      if (usuwane.length > 0) wykonaj([usuwane.map(({ id }) => ({ operacja: "usun", id }))]);
+      const usuwane = zaznaczone().map(({ id }) => id);
+      if (usuwane.length === 0) return false;
+      wykonaj([usuwane.map((id) => ({ operacja: "usun", id }))]);
+      zaznacz(usuwane); // za duża lista została od razu odrzucona, więc elementy wróciły, ale już niezaznaczone
       return false;
     },
     kopiuj() {

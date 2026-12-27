@@ -5,6 +5,7 @@ import { Elementy } from "./elementy";
 import { WSZYSTKO, type Obrys } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
+import { utworzZaznaczenie } from "./zaznaczenie";
 
 const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 
@@ -15,25 +16,30 @@ function przygotuj() {
     operacja: "dodaj",
     element: { ...kreskaZPunktow(id, STYL, [{ x: 100 + 100 * i, y: 100 }]), kolejnosc: i + 1 },
   })));
-  let zaznaczone = ["dol", "gora"];
+  const dlugoscNaTablicy = (piksele: number) => piksele / 0.7; // odstęp kopii 34,28…
+  const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy);
+  elementy.poZmianie = () => zaznaczenie.nadaz();
+  zaznaczenie.zaznacz(["dol", "gora"]);
   let ekran: Obrys = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
   let miesciSie = true;
   const wykonaj = vi.fn(([zmiany]: Dzialanie) => {
-    if (miesciSie) elementy.wykonaj({ id: crypto.randomUUID(), zmiany });
+    const lista = { id: crypto.randomUUID(), zmiany };
+    elementy.wykonaj(lista);
+    if (!miesciSie) elementy.wycofaj(lista);
   });
   const dzialania = utworzDzialaniaNaZaznaczeniu({
     elementy,
-    zaznaczone: () => zaznaczone.map((id) => elementy.znajdz(id)!.element),
-    zaznacz: (identyfikatory) => (zaznaczone = identyfikatory),
+    zaznaczone: zaznaczenie.zaznaczone,
+    zaznacz: zaznaczenie.zaznacz,
     widocznyObszar: () => ekran,
-    dlugoscNaTablicy: (piksele) => piksele / 0.7, // odstęp 34,28…
+    dlugoscNaTablicy,
     wykonaj,
   });
   return {
     ...dzialania,
     wykonaj,
-    zaznaczone: () => zaznaczone,
-    odznacz: () => (zaznaczone = []),
+    zaznaczone: () => zaznaczenie.zaznaczone().map(({ id }) => id),
+    odznacz: () => zaznaczenie.zaznacz([]),
     miejsca: () => elementy.wObszarze(WSZYSTKO).map(({ x, y }) => [x, y]),
     przejdz: (x: number) => (ekran = { x0: x, y0: x, x1: x + 1000, y1: x + 1000 }),
     odrzucaj: () => (miesciSie = false),
@@ -51,10 +57,10 @@ it("powiela nad resztą w tej samej kolejności, z nowymi identyfikatorami, i za
 });
 
 it("wkleja obok ostatniego wklejenia, także po usunięciu wzorów, a poza ekranem na jego środek", () => {
-  const { kopiuj, usunZaznaczone, wklej, odznacz, miejsca, przejdz } = przygotuj();
+  const { kopiuj, usunZaznaczone, wklej, zaznaczone, miejsca, przejdz } = przygotuj();
   kopiuj();
   usunZaznaczone();
-  odznacz();
+  expect(zaznaczone()).toEqual([]);
   kopiuj(); // bez zaznaczenia schowek zostaje
 
   wklej();
@@ -77,6 +83,17 @@ it("po odrzuconej liście zostawia zaznaczone wzory, a następne wklejenie lądu
   expect(zaznaczone()).toEqual(["dol", "gora"]);
   const [drugie, trzecie] = wykonaj.mock.calls.slice(1).map(([[zmiany]]) => zmiany.map((zmiana) => (zmiana as { element: Kreska }).element.x));
   expect(trzecie).toEqual(drugie);
+});
+
+it("po odrzuconym usunięciu elementy wracają zaznaczone", () => {
+  const { usunZaznaczone, zaznaczone, miejsca, odrzucaj, wykonaj } = przygotuj();
+  odrzucaj();
+
+  usunZaznaczone();
+
+  expect(wykonaj).toHaveBeenCalledTimes(1);
+  expect(miejsca()).toEqual([[100, 100], [200, 100]]);
+  expect(zaznaczone()).toEqual(["dol", "gora"]);
 });
 
 it("bez zaznaczenia i z pustym schowkiem niczego nie wykonuje", () => {

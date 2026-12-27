@@ -2,22 +2,24 @@
  * Życie otwartej tablicy: tworzy i sprząta elementy, rozmowę z serwerem, historię i płótno, łączy je ze sobą i podpina
  * skróty. Ekran dostaje to, co ma pokazać, i funkcje dla przycisków.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pobierzObraz } from "../polaczenie/obrazy";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
+import type { WspolneGroty } from "../tablica/groty";
 import { Historia } from "../tablica/historia";
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/styl";
+import type { Groty } from "../tablica/rodzaje/strzalka";
 import { sluchajSchowka } from "../tablica/schowek";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
 import { useDodawanieObrazow } from "./useDodawanieObrazow";
 
-interface OpcjeTablicy {
+export interface OpcjeTablicy {
   id: string;
   nick: string;
   /** Od niego zaczyna płótno. Musi być stały między odświeżeniami. */
@@ -52,12 +54,15 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
   const [zaznaczono, setZaznaczono] = useState(false);
+  const [groty, setGroty] = useState<WspolneGroty>(null);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
   }, [zamknijOtwarte]);
 
-  useEffect(() => {
+  // `useLayoutEffect`, bo sprząta, gdy płótno jest jeszcze na stronie. Później miałoby rozmiar 0 i zdążyłoby ogłosić
+  // serwerowi zły środek widoku, do którego osoba potem wraca.
+  useLayoutEffect(() => {
     const elementy = new Elementy();
     const rozmowa = utworzRozmowe(id, nick, elementy, {
       poStanie: (nowy) => {
@@ -97,6 +102,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poCzyZaznaczono: setZaznaczono,
+      poGrotach: setGroty,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -133,6 +139,8 @@ export function useTablica(opcje: OpcjeTablicy) {
   const naZaznaczeniu = useCallback((dzialanie: DzialanieNaZaznaczeniu) => {
     if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
   }, [poZaznaczeniu]);
+
+  const zmienGroty = (nowe: Groty) => plotnoRef.current!.zmienGroty(nowe);
 
   useEffect(() => {
     const sluchanie = new AbortController();
@@ -177,10 +185,10 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaCofnac,
     moznaPonowic,
     moznaWrocic,
-    zaznaczono,
+    /** Tylko gdy coś jest zaznaczone. */
+    zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty } : undefined,
     cofnij,
     ponow,
-    naZaznaczeniu,
     obrazy,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,

@@ -4,6 +4,7 @@ import { Elementy } from "./elementy";
 import { utworzPlotno } from "./plotno";
 import { ctx, przygotuj, STYL, udawajPrzegladarke, zmienRozmiar } from "./plotno.atrapa";
 import { kreskaZPunktow } from "./rodzaje/kreska";
+import { strzalkaMiedzy, type Groty } from "./rodzaje/strzalka";
 
 udawajPrzegladarke();
 
@@ -493,5 +494,33 @@ it("o zaznaczeniu słychać tylko przy zmianie: po puszczeniu ramki, raz przy pr
 
   plotno.naZaznaczeniu("usunZaznaczone");
   expect(poCzyZaznaczono.mock.calls).toEqual([[true], [false]]);
+  plotno.usun();
+});
+
+it("o grotach zaznaczonej strzałki słychać też po cudzej zmianie, a wybór tych samych niczego nie wysyła", () => {
+  const { plotno, elementy, wykonaj, poGrotach, wskaznik } = przygotuj();
+  const zGrotami = (groty: Groty) => ({
+    ...strzalkaMiedzy("s", groty, STYL, { x: 500, y: 500 }, { x: 1500, y: 500 }), kolejnosc: 1,
+  });
+  elementy.przyjmij([{ operacja: "dodaj", element: zGrotami("koniec") }]);
+  plotno.wybierz("zaznaczanie", STYL);
+
+  wskaznik("pointerdown", 100, 50);
+  wskaznik("pointerup", 100, 50);
+  wskaznik("pointerdown", 100, 50);
+  wskaznik("pointermove", 100, 80);
+  plotno.zmienGroty("brak");
+  expect(wykonaj, "w trakcie ruchu").not.toHaveBeenCalled();
+  wskaznik("pointermove", 100, 50);
+  wskaznik("pointerup", 100, 50);
+  elementy.przyjmij([{ operacja: "zmien", element: zGrotami("poczatek") }]); // obrys się nie zmienia
+  expect(poGrotach.mock.calls).toEqual([["koniec"], ["poczatek"]]);
+
+  plotno.zmienGroty("poczatek");
+  expect(wykonaj).not.toHaveBeenCalled();
+  plotno.zmienGroty("oba");
+  expect(wykonaj.mock.calls).toEqual([[[[{ operacja: "zmien", element: zGrotami("oba") }]]]]);
+  plotno.odznacz();
+  expect(poGrotach).toHaveBeenLastCalledWith(null);
   plotno.usun();
 });

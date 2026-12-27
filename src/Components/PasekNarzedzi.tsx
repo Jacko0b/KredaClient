@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
 import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
-import { PanelZaznaczenia, type NaZaznaczeniu } from "./PanelZaznaczenia";
+import { PanelZaznaczenia, type StanZaznaczenia } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { PrzyciskObrazu, type DodawanieZPaska } from "./PrzyciskObrazu";
 import { NARZEDZIA, zKryciem, type NazwaPanelu } from "./wygladKresek";
@@ -36,12 +36,12 @@ type Props = DodawanieZPaska & {
   pokazPanel: (otwarty: boolean) => void;
   /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
   kolorLasera?: string;
-  /** Działania dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
-  naZaznaczeniu?: NaZaznaczeniu;
+  /** Dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
+  zaznaczenie?: StanZaznaczenia;
 };
 
 export function PasekNarzedzi({
-  wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, naZaznaczeniu, dodajObrazy, obrazRef,
+  wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie, dodajObrazy, obrazRef,
 }: Props) {
   /** Wybrany przycisk, jeśli ma panel. */
   const otwierajacyRef = useRef<HTMLButtonElement>(null);
@@ -88,9 +88,7 @@ export function PasekNarzedzi({
             />
             {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
             {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
-            {zaznacza && naZaznaczeniu && (
-              <PanelZaznaczenia naZaznaczeniu={naZaznaczeniu} powrotFokusu={zaznaczanieRef} />
-            )}
+            {zaznacza && zaznaczenie && <PanelZaznaczenia {...zaznaczenie} powrotFokusu={zaznaczanieRef} />}
           </Fragment>
         );
       })}

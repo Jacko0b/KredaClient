@@ -16,6 +16,10 @@ $szerokosc-listy-osob: 328px;
   --dol-panelu-przy-pasku: 140px; // nad przybliżaniem, które stoi nad paskiem
   @media #{$pasek-w-dwoch-rzedach} { --dol-panelu-przy-pasku: 164px; }
   @media #{$przyblizanie-obok} { --dol-panelu-przy-pasku: 84px; }
+  // Na tyle miejsca nad paskiem liczy panel osób. W niskim oknie oba panele mają dwa rzędy.
+  --wysokosc-panelu-przy-pasku: #{$wysokosc-panelu-rysowania};
+  &:has(.panel-ksztaltow) { --wysokosc-panelu-przy-pasku: #{$wysokosc-panelu-ksztaltow}; }
+  @media #{$okno-niskie} { &:has(.panel-ksztaltow) { --wysokosc-panelu-przy-pasku: #{$wysokosc-panelu-rysowania}; } }
 
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
@@ -137,8 +141,8 @@ $szerokosc-listy-osob: 328px;
     flex-direction: column;
     align-items: flex-end;
     gap: 8px;
-    // Kończy się 8 px nad panelem rysowania.
-    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-przy-pasku) - #{$wysokosc-panelu-rysowania + 8px});
+    // Kończy się 8 px nad panelem przy pasku.
+    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-przy-pasku) - var(--wysokosc-panelu-przy-pasku) - 8px);
     pointer-events: none;
     > * { pointer-events: auto; }
 
@@ -468,12 +472,13 @@ $szerokosc-listy-osob: 328px;
 
     &.zaznaczanie { cursor: default; }
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
-    &.prostokat, &.kolo { cursor: crosshair; }
+    &.prostokat, &.kolo, &.linia, &.strzalka, &.strzalkaWstecz, &.strzalkaObustronna { cursor: crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
     // Przed przesuwaniem, bo grab i grabbing mają pierwszeństwo.
     &[data-mozna-zlapac="element"] { cursor: move; }
+    &[data-mozna-zlapac="koniecLinii"] { cursor: crosshair; }
     @each $kierunek in nwse, nesw, ns, ew {
       &[data-mozna-zlapac="#{$kierunek}"] { cursor: #{$kierunek}-resize; }
     }
@@ -600,6 +605,20 @@ $szerokosc-listy-osob: 328px;
   .panel-rysowania {
     width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     flex-direction: column;
+  }
+  // Sześć narzędzi zajmuje cały rząd, więc suwak przechodzi do następnego. W niskim oknie obie części stoją obok siebie.
+  .panel-ksztaltow {
+    .rzad { flex-wrap: wrap; }
+    .rozdzielnik { display: none; }
+    @media #{$okno-niskie} {
+      width: 480px;
+      .suwak { margin-left: 8px; }
+    }
+  }
+  // Groty stoją od strony tablicy, więc „Usuń” jest zawsze w tym samym miejscu.
+  .panel-zaznaczenia {
+    flex-direction: column-reverse;
+    @media #{$pasek-pionowy} { flex-direction: column; }
   }
   .rzad, .kolory {
     display: flex;

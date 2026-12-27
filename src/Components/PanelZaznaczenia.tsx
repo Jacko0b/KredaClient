@@ -1,18 +1,35 @@
-/** Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty. Istnieje tylko, gdy coś jest zaznaczone. */
+/**
+ * Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty, a same linie i strzałki mają też wybór grotów.
+ * Istnieje tylko, gdy coś jest zaznaczone.
+ */
 import type { KeyboardEvent, RefObject } from "react";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
+import type { WspolneGroty } from "../tablica/groty";
+import type { Groty } from "../tablica/rodzaje/strzalka";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { useOddanieFokusu } from "./useOddanieFokusu";
+import { NARZEDZIA } from "./wygladKresek";
 
-export type NaZaznaczeniu = (dzialanie: DzialanieNaZaznaczeniu) => void;
+const GROTY: { groty: Groty; nazwa: string; ikona: string }[] = [
+  { groty: "brak", nazwa: "Bez grotu", ikona: NARZEDZIA.linia.ikona },
+  { groty: "koniec", nazwa: "Grot na końcu", ikona: NARZEDZIA.strzalka.ikona },
+  { groty: "poczatek", nazwa: "Grot na początku", ikona: NARZEDZIA.strzalkaWstecz.ikona },
+  { groty: "oba", nazwa: "Groty na obu końcach", ikona: NARZEDZIA.strzalkaObustronna.ikona },
+];
 
-type Props = {
-  naZaznaczeniu: NaZaznaczeniu;
+/** Co panel wie o zaznaczeniu i co może z nim zrobić. */
+export type StanZaznaczenia = {
+  naZaznaczeniu: (dzialanie: DzialanieNaZaznaczeniu) => void;
+  groty: WspolneGroty;
+  zmienGroty: (groty: Groty) => void;
+};
+
+type Props = StanZaznaczenia & {
   /** Przycisk, który dostaje fokus, gdy panel znika, mając fokus w środku. */
   powrotFokusu: RefObject<HTMLButtonElement | null>;
 };
 
-export function PanelZaznaczenia({ naZaznaczeniu, powrotFokusu }: Props) {
+export function PanelZaznaczenia({ naZaznaczeniu, groty, zmienGroty, powrotFokusu }: Props) {
   const panelRef = useOddanieFokusu(powrotFokusu);
 
   // Przytrzymany Enter naciskałby przycisk raz za razem, a skróty powielania i zmiany kolejności też się nie powtarzają.
@@ -23,41 +40,57 @@ export function PanelZaznaczenia({ naZaznaczeniu, powrotFokusu }: Props) {
   return (
     <div
       ref={panelRef}
-      className="panel panel-przy-pasku"
+      className="panel panel-przy-pasku panel-zaznaczenia"
       role="group"
       aria-label="Zaznaczenie"
       onKeyDown={zatrzymajPowtarzanie}
     >
-      <PrzyciskNarzedzia
-        nazwa="Powiel"
-        title="Powiel (Ctrl+D)"
-        skroty="Control+D Meta+D"
-        ikona="/powiel.svg"
-        onClick={() => naZaznaczeniu("powiel")}
-      />
-      <PrzyciskNarzedzia
-        nazwa="Na wierzch"
-        title="Na wierzch (Ctrl+])"
-        skroty="Control+] Meta+]"
-        ikona="/na-wierzch.svg"
-        onClick={() => naZaznaczeniu("naWierzch")}
-      />
-      <PrzyciskNarzedzia
-        nazwa="Pod spód"
-        title="Pod spód (Ctrl+[)"
-        skroty="Control+[ Meta+["
-        ikona="/pod-spod.svg"
-        onClick={() => naZaznaczeniu("podSpod")}
-      />
-      {/* Żeby palec celujący w „Pod spód” nie usuwał. */}
-      <span className="rozdzielnik" aria-hidden="true" />
-      <PrzyciskNarzedzia
-        nazwa="Usuń"
-        title="Usuń (Delete)"
-        skroty="Delete Backspace"
-        ikona="/usun.svg"
-        onClick={() => naZaznaczeniu("usunZaznaczone")}
-      />
+      <div className="rzad">
+        <PrzyciskNarzedzia
+          nazwa="Powiel"
+          title="Powiel (Ctrl+D)"
+          skroty="Control+D Meta+D"
+          ikona="/powiel.svg"
+          onClick={() => naZaznaczeniu("powiel")}
+        />
+        <PrzyciskNarzedzia
+          nazwa="Na wierzch"
+          title="Na wierzch (Ctrl+])"
+          skroty="Control+] Meta+]"
+          ikona="/na-wierzch.svg"
+          onClick={() => naZaznaczeniu("naWierzch")}
+        />
+        <PrzyciskNarzedzia
+          nazwa="Pod spód"
+          title="Pod spód (Ctrl+[)"
+          skroty="Control+[ Meta+["
+          ikona="/pod-spod.svg"
+          onClick={() => naZaznaczeniu("podSpod")}
+        />
+        {/* Żeby palec celujący w „Pod spód” nie usuwał. */}
+        <span className="rozdzielnik" aria-hidden="true" />
+        <PrzyciskNarzedzia
+          nazwa="Usuń"
+          title="Usuń (Delete)"
+          skroty="Delete Backspace"
+          ikona="/usun.svg"
+          onClick={() => naZaznaczeniu("usunZaznaczone")}
+        />
+      </div>
+      {groty && (
+        <div className="rzad" role="group" aria-label="Groty">
+          {GROTY.map((wybor) => (
+            <PrzyciskNarzedzia
+              key={wybor.groty}
+              nazwa={wybor.nazwa}
+              title={wybor.nazwa}
+              ikona={wybor.ikona}
+              wybrany={wybor.groty === groty}
+              onClick={() => zmienGroty(wybor.groty)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

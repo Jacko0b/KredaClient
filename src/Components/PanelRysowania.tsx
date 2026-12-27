@@ -21,13 +21,15 @@ export type StanPanelu = {
 export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: StanPanelu & { panel: NazwaPanelu }) {
   const nazwaStylu = NARZEDZIA[wybrane].styl;
   const czego = CZEGO[nazwaStylu];
+  const uklad = panel === "ksztalty" ? "panel-rysowania panel-ksztaltow" : "panel-rysowania";
   return (
-    <div className="panel panel-przy-pasku panel-rysowania" role="group" aria-label={PANELE[panel].etykieta}>
+    <div className={`panel panel-przy-pasku ${uklad}`} role="group" aria-label={PANELE[panel].etykieta}>
       <div className="rzad">
         {PANELE[panel].narzedzia.map((narzedzie) => (
           <PrzyciskNarzedzia
             key={narzedzie}
             nazwa={NARZEDZIA[narzedzie].nazwa}
+            title={NARZEDZIA[narzedzie].nazwa}
             ikona={NARZEDZIA[narzedzie].ikona}
             wybrany={narzedzie === wybrane}
             onClick={() => wybierz(narzedzie)}

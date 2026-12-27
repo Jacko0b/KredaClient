@@ -101,6 +101,20 @@ export function odleglosc(a: Punkt, b: Punkt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+export function odlegloscOdOdcinka(punkt: Punkt, od: Punkt, cel: Punkt): number {
+  return odleglosc(punkt, punktPomiedzy(od, cel, najblizszaCzesc(punkt, od, cel)));
+}
+
+/** Rzut punktu na najbliższy z ośmiu kierunków, co 45 stopni, od miejsca `od`. Od całkowitych miejsc jest całkowity. */
+export function wyprostowany(od: Punkt, punkt: Punkt): Punkt {
+  const [dx, dy] = [punkt.x - od.x, punkt.y - od.y];
+  const kat = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI) / 4;
+  // Składowe kierunku to -1, 0 albo 1, więc skos ma obie drogi dokładnie równe.
+  const [kierunekX, kierunekY] = [Math.round(Math.cos(kat)), Math.round(Math.sin(kat))];
+  const droga = Math.round((dx * kierunekX + dy * kierunekY) / (kierunekX ** 2 + kierunekY ** 2));
+  return { x: od.x + droga * kierunekX, y: od.y + droga * kierunekY };
+}
+
 export function srodek({ x0, y0, x1, y1 }: Obrys): Punkt {
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }

@@ -2,6 +2,12 @@
 import type { Obrys, Punkt } from "../geometria";
 import type { ZnajdzBitmape } from "./obraz";
 
+/** Końce elementu, który jest prostą linią. */
+export interface Konce {
+  poczatek: Punkt;
+  koniec: Punkt;
+}
+
 /** Elementy się nie zmieniają: przesunięcie lub nowy wygląd to nowy obiekt z tym samym `id`. */
 export interface Rodzaj<Element> {
   /**
@@ -20,4 +26,9 @@ export interface Rodzaj<Element> {
   skaluj(element: Element, skalaX: number, skalaY: number, wzgledem: Punkt): Element;
   /** Zmiana rozmiaru zaznaczenia z tym elementem zawsze zachowuje proporcje. */
   trzymaProporcje?: true;
+  /** Ma je rodzaj, który zaznaczony sam zamiast ramki dostaje uchwyty na dwóch końcach. */
+  konce?: {
+    podaj(element: Element): Konce;
+    zmien(element: Element, konce: Konce): Element;
+  };
 }

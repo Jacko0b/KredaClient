@@ -12,8 +12,7 @@ import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Czesci } from "./rodzaje/ksztalt";
-import type { Styl } from "./rodzaje/styl";
+import type { Czesci, StylKsztaltu } from "./rodzaje/ksztalt";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
@@ -28,7 +27,7 @@ export interface Plotno {
    * Wybiera narzędzie i styl tego, co nim powstanie. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
    * płótno nie reaguje na wskaźnik.
    */
-  wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
+  wybierz(narzedzie: NazwaNarzedzia, styl: StylKsztaltu): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
   /** Numer koloru, którym świeci mój laser. Do pierwszego wywołania 0. */

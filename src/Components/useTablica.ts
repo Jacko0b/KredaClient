@@ -9,8 +9,7 @@ import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Czesci } from "../tablica/rodzaje/ksztalt";
-import type { Styl } from "../tablica/rodzaje/styl";
+import type { Czesci, StylKsztaltu } from "../tablica/rodzaje/ksztalt";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
 
@@ -26,7 +25,7 @@ interface OpcjeTablicy {
   /** Skrót albo przycisk zaznaczył elementy, więc ekran ma przejść na zaznaczanie. Musi być stała między odświeżeniami. */
   poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
-  styl: Styl;
+  styl: StylKsztaltu;
   /** Zamyka to, co ekran ma otwarte nad płótnem, i mówi, czy coś zamknął. */
   zamknijOtwarte: () => boolean;
 }

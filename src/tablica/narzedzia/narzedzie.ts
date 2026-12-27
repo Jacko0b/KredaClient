@@ -3,7 +3,7 @@ import type { MojaZmiana, Polozony } from "../elementy";
 import type { Obrys, Odcinek, Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { PunktKreski } from "../rodzaje/kreska";
-import type { Styl } from "../rodzaje/styl";
+import type { StylKsztaltu } from "../rodzaje/ksztalt";
 import type { ZmianaRozmiaru } from "../skalowanie";
 import type { Uchwyt } from "../uchwyty";
 
@@ -32,7 +32,8 @@ export interface Narzedzie {
 }
 
 export interface Otoczenie {
-  styl: Styl;
+  /** Kreski biorą z niego kolor, grubość i krycie. Pola wypełnienia i braku obrysu dotyczą tylko kształtów. */
+  styl: StylKsztaltu;
   /** Zamienia długość w pikselach CSS na długość na tablicy. */
   dlugoscNaTablicy(piksele: number): number;
   trafione(punkt: Punkt, promien: number): ElementTablicy[];

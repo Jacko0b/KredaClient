@@ -53,7 +53,6 @@ export function WyborKoloru(props: Props) {
           ref={oknoRef}
           type="color"
           aria-label="Własny kolor"
-          defaultValue={wOknie}
           onClick={(zdarzenie) => {
             // Zapamiętany, a niewybrany kolor wybieramy od razu. W innym razie przeglądarka otwiera okno wyboru.
             if (!wlasny || jestWybrany(wlasny)) return;

@@ -84,6 +84,8 @@ export function utworzZaznaczenie(
       ogloszone = czyZaznaczono;
       poCzyZaznaczono(czyZaznaczono);
     }
+    // Ruch nie zmienia kolorów, a zbieranie ich w każdej klatce kosztuje. Zmianę innej osoby ogłasza koniec ruchu.
+    if (ruszane) return;
     const ksztalty = rozneCzesci(polozone());
     const zapis = JSON.stringify(ksztalty);
     if (zapis !== ogloszoneKsztalty) {

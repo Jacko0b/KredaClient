@@ -2,7 +2,7 @@
  * Życie otwartej tablicy: tworzy i sprząta elementy, rozmowę z serwerem, historię i płótno, łączy je ze sobą i podpina
  * skróty. Ekran dostaje to, co ma pokazać, i funkcje dla przycisków.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
@@ -15,7 +15,7 @@ import type { Groty } from "../tablica/rodzaje/strzalka";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
 
-interface OpcjeTablicy {
+export interface OpcjeTablicy {
   id: string;
   nick: string;
   /** Od niego zaczyna płótno. Musi być stały między odświeżeniami. */
@@ -53,7 +53,9 @@ export function useTablica(opcje: OpcjeTablicy) {
     zamknijRef.current = zamknijOtwarte;
   }, [zamknijOtwarte]);
 
-  useEffect(() => {
+  // `useLayoutEffect`, bo sprząta, gdy płótno jest jeszcze na stronie. Później miałoby rozmiar 0 i zdążyłoby ogłosić
+  // serwerowi zły środek widoku, do którego osoba potem wraca.
+  useLayoutEffect(() => {
     const elementy = new Elementy();
     const rozmowa = utworzRozmowe(id, nick, elementy, {
       poStanie: (nowy) => {

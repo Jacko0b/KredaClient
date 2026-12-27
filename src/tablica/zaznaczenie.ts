@@ -54,6 +54,8 @@ export function utworzZaznaczenie(
     /** Czy nic nie jest zaznaczone ani wybierane. */
     puste: () => zaznaczone.size === 0 && !wybieranie,
     zaznaczony: (id: string) => zaznaczone.has(id),
+    /** Od najniższego do najwyższego. */
+    zaznaczone: () => polozone().map(({ element }) => element),
     /** Zastępuje całe zaznaczenie. */
     zaznacz,
     /** Dodaje element do zaznaczenia, a zaznaczony odejmuje. */

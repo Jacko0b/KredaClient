@@ -349,6 +349,18 @@ it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
   expect(wykonaj).not.toHaveBeenCalled();
 });
 
+it("skrót na zaznaczeniu działa dopiero po puszczeniu przenoszonych", () => {
+  const { plotno, wykonaj, wskaznik } = przygotujPrzenoszenie();
+
+  plotno.naZaznaczeniu("usunZaznaczone");
+  expect(wykonaj).not.toHaveBeenCalled();
+  wskaznik("pointerup", 60, 20, 1, "touch");
+  wykonaj.mockClear(); // samo przesunięcie
+
+  plotno.naZaznaczeniu("usunZaznaczone");
+  expect(wykonaj.mock.calls).toEqual([[[[{ operacja: "usun", id: "a" }]]]]);
+});
+
 it("ruch przenoszonych przesuwa gotowy obraz i dorysowuje tylko to, co wychodzi zza ekranu", () => {
   const { poKlatce, dodajKropke, wskaznik } = przygotujPrzenoszenie();
   poKlatce();

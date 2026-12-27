@@ -2,6 +2,7 @@
  * Płótno tablicy: składa warstwy, cudze kursory, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta
  * ani serwera.
  */
+import { utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
 import { nachodza, suma, type Obrys, type Odcinek, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
@@ -35,8 +36,8 @@ import { utworzZaznaczenie } from "./zaznaczenie";
 
 export interface Plotno {
   /**
-   * Wybiera narzędzie i wygląd następnych kresek, a zaznaczone elementy odznacza. Do pierwszego wywołania płótno nie
-   * reaguje na wskaźnik.
+   * Wybiera narzędzie i wygląd następnych kresek. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
+   * płótno nie reaguje na wskaźnik.
    */
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
@@ -73,6 +74,8 @@ export interface Plotno {
   przerwijZmienianie(): void;
   /** Odznacza elementy, a gdy właśnie je przenoszę albo wybieram ramką, tylko to przerywa. Bez zaznaczenia nic nie robi. */
   odznacz(): void;
+  /** Zwraca, czy zaznaczyło elementy. W trakcie ruchu wskaźnikiem nic nie robi. */
+  naZaznaczeniu(dzialanie: DzialanieNaZaznaczeniu): boolean;
   usun(): void;
 }
 
@@ -173,6 +176,15 @@ export function utworzPlotno(
     Object.assign(widok, posredni);
     nadazWarstwami();
   }, () => oglosWidok());
+
+  const dzialania = utworzDzialaniaNaZaznaczeniu({
+    elementy,
+    zaznaczone: zaznaczenie.zaznaczone,
+    zaznacz: zaznaczenie.zaznacz,
+    widocznyObszar: () => widziany(widok),
+    dlugoscNaTablicy: naTablicy,
+    wykonaj: (listy) => sluchacze.wykonaj(listy),
+  });
 
   function zatrzymajPrzejscie() {
     if (przejscie.zatrzymaj()) oglosWidok();
@@ -302,8 +314,10 @@ export function utworzPlotno(
 
   return {
     wybierz(nazwa, styl) {
-      if (!zaznaczenie.puste()) wskaznik.przerwijZmienianie();
-      zaznaczenie.zaznacz([]);
+      if (nazwa !== "zaznaczanie") {
+        if (!zaznaczenie.puste()) wskaznik.przerwijZmienianie();
+        zaznaczenie.zaznacz([]);
+      }
       narzedzie = narzedzia[nazwa]({
         styl,
         dlugoscNaTablicy: naTablicy,
@@ -367,6 +381,7 @@ export function utworzPlotno(
       if (wskaznik.trwaZmienianie()) wskaznik.przerwijZmienianie();
       else zaznaczenie.zaznacz([]);
     },
+    naZaznaczeniu: (dzialanie) => !wskaznik.trwaRuch() && dzialania[dzialanie](),
     usun() {
       elementy.poZmianie = undefined;
       przejscie.zatrzymaj();

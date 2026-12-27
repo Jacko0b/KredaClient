@@ -45,6 +45,11 @@ export class Kawalki {
     return true;
   }
 
+  /** False, dopóki nie wiadomo, na co karta patrzy. */
+  jestOCoProsic(): boolean {
+    return this.prosba.length > 0;
+  }
+
   /** Wiadomość z prośbą o oglądane kawałki. Od tej chwili każdy z nich czeka na odpowiedź. */
   popros(): DoSerwera {
     for (const kawalek of this.znane.values()) kawalek.ogladany = false;

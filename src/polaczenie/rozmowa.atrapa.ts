@@ -7,11 +7,12 @@ import { Elementy, type MojaZmiana } from "../tablica/elementy";
 import { WSZYSTKO } from "../tablica/geometria";
 import type { CudzyKursor } from "../tablica/kursory";
 import { kreskaZPunktow } from "../tablica/rodzaje/kreska";
+import type { Ogladany } from "../tablica/widok";
 import { zapomnijUtrate } from "./niewyslane";
 import { utworzRozmowe, type StanRozmowy } from "./rozmowa";
 
 export const STYL = { kolor: "#f76c00", grubosc: 40, krycie: 100 };
-const EKRAN = { x0: 0, y0: 0, x1: 100, y1: 100, przyblizenie: 1 }; // z zapasem 9 kawałków
+export const EKRAN = { x0: 0, y0: 0, x1: 100, y1: 100, przyblizenie: 1 }; // z zapasem 9 kawałków
 export const kreska = (id: string) => kreskaZPunktow(id, STYL, [{ x: 0, y: 0 }]);
 
 export class AtrapaGniazda {
@@ -83,7 +84,8 @@ export function przygotujRozmowe() {
 
 export const wykonaj = (zmiana: MojaZmiana) => rozmowa.wykonaj({ id: crypto.randomUUID(), zmiany: [zmiana] });
 
-export function zacznij() {
+/** Bez `ekran` płótno jeszcze nie wie, na co patrzy. */
+export function zacznij(ekran: Ogladany | null = EKRAN) {
   const elementy = new Elementy();
   const stany: StanRozmowy[] = [];
   const poKoncu = vi.fn();
@@ -104,7 +106,7 @@ export function zacznij() {
     },
     poOdrzuceniu,
   });
-  rozmowa.patrzNa(EKRAN);
+  if (ekran) rozmowa.patrzNa(ekran);
   return {
     stany,
     stan: () => stany.at(-1),

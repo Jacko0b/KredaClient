@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import {
   AtrapaGniazda,
+  EKRAN,
   fetchMock,
   gniazdo,
   minelo,
@@ -26,6 +27,18 @@ it("dopiero po pierwszej liście osób jest połączenie: ja pierwszy, każda os
   expect(gniazdo().wyslane).toMatchObject([{ typ: "kawalki", kawalki: expect.objectContaining({ length: 9 }) }]);
   await minelo(100);
   expect(gniazdo().wyslane.slice(1)).toEqual([{ typ: "widok", x: 0, y: 0, szerokosc: 100, wysokosc: 100, przyblizenie: 1, temu: 100 }]);
+});
+
+it("gdy serwer odpowie, zanim wiadomo, na co patrzę, o kawałki prosi dopiero po pierwszym widoku", () => {
+  zacznij(null);
+  gniazdo().wpusc();
+  expect(gniazdo().wyslane).toEqual([]);
+
+  rozmowa.patrzNa(EKRAN);
+
+  expect(gniazdo().wyslane.filter(({ typ }) => typ === "kawalki")).toMatchObject([
+    { kawalki: expect.objectContaining({ length: 9 }) },
+  ]);
 });
 
 it("o wczytywaniu mówi po 400 ms, raz przy pojawieniu i raz przy zniknięciu, a zmiana widoku nie zaczyna odliczania od nowa", async () => {

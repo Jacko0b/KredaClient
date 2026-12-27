@@ -144,7 +144,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   function poEtapie(etap: EtapLacza) {
     if (etap === "polaczono") {
       zmienStan({ etap });
-      wyslij(kawalki.popros());
+      if (kawalki.jestOCoProsic()) wyslij(kawalki.popros()); // serwer może odpowiedzieć, zanim płótno pozna swój rozmiar
       mojWidok.wyslijObecny();
       kolejka.wyslijOdNowa();
     } else {

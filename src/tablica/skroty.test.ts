@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { sluchajSkrotow } from "./skroty";
 
-const skroty = { cofnij: vi.fn(), ponow: vi.fn() };
+const skroty = { cofnij: vi.fn(), ponow: vi.fn(), odznacz: vi.fn() };
 sluchajSkrotow(skroty, new AbortController().signal);
 
 afterEach(() => {
@@ -15,7 +15,7 @@ function nacisnij(opis: KeyboardEventInit, html = "<button></button>") {
   document.body.innerHTML = html;
   const zdarzenie = new KeyboardEvent("keydown", { ...opis, bubbles: true, cancelable: true });
   document.body.firstElementChild!.dispatchEvent(zdarzenie);
-  const zrobione = [...skroty.cofnij.mock.calls.map(() => "cofnij"), ...skroty.ponow.mock.calls.map(() => "ponow")];
+  const zrobione = Object.entries(skroty).flatMap(([nazwa, skrot]) => skrot.mock.calls.map(() => nazwa));
   return { zrobione, zatrzymane: zdarzenie.defaultPrevented };
 }
 
@@ -39,9 +39,14 @@ it.each([
   expect(nacisnij(opis)).toEqual({ zrobione: [], zatrzymane: false });
 });
 
+it("Escape odznacza, ale nadal działa też w przeglądarce", () => {
+  expect(nacisnij({ key: "Escape" })).toEqual({ zrobione: ["odznacz"], zatrzymane: false });
+});
+
 it.each(["<input>", "<textarea></textarea>", "<div contenteditable></div>", "<p></p><dialog open></dialog>"])(
   "przy %s skrót należy do przeglądarki",
   (html) => {
     expect(nacisnij({ key: "z", ctrlKey: true }, html)).toEqual({ zrobione: [], zatrzymane: false });
+    expect(nacisnij({ key: "Escape" }, html)).toEqual({ zrobione: [], zatrzymane: false });
   },
 );

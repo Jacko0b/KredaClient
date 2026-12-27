@@ -89,6 +89,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   /** Punkt dla narzędzia, które zmienia tablicę. */
   function punkt(zdarzenie: PointerEvent, mierzyNacisk: boolean): PunktWskaznika {
     const naTablicy = punktNaTablicy(widok, naPlotnie({ x: zdarzenie.clientX, y: zdarzenie.clientY }));
+    if (zdarzenie.pointerType === "touch") return { ...naTablicy, palec: true };
     return mierzyNacisk ? { ...naTablicy, nacisk: Math.round(zdarzenie.pressure * 1000) } : naTablicy;
   }
 

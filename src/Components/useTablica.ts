@@ -9,7 +9,7 @@ import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Styl } from "../tablica/rodzaje/kreska";
+import type { Styl } from "../tablica/rodzaje/styl";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
 

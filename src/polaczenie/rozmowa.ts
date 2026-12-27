@@ -6,7 +6,7 @@ import type { Elementy, Lista } from "../tablica/elementy";
 import type { Obrys, Punkt } from "../tablica/geometria";
 import { kawalkiZZapasem } from "../tablica/kawalki";
 import type { ElementTablicy } from "../tablica/rodzaje";
-import { punktyKreski } from "../tablica/rodzaje/kreska";
+import { punktyKreski, type Kreska } from "../tablica/rodzaje/kreska";
 import type { Ogladany } from "../tablica/widok";
 import { Kawalki } from "./kawalki";
 import { Kolejka } from "./kolejka";
@@ -75,7 +75,7 @@ export interface SluchaczeRozmowy {
 export interface Rozmowa {
   /** Pokazuje moje zmiany od razu i wysyła je w tle. */
   wykonaj(lista: Lista): void;
-  /** Co właśnie rysuję. Pusta lista, gdy nic. */
+  /** Co właśnie rysuję. Pusta lista, gdy nic. Inni widzą na żywo tylko kreski. */
   pokazRuch(elementy: ElementTablicy[]): void;
   /** Zrezygnowałem z tego, co rysowałem, więc inni mają to usunąć. */
   porzucRuch(elementy: ElementTablicy[]): void;
@@ -332,11 +332,11 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       kolejka.dodaj(lista, odwrotne);
       mojWidok.poDzialaniu();
     },
-    pokazRuch([kreska]) {
-      wyslijRuch(kreska);
+    pokazRuch(elementy) {
+      wyslijRuch(elementy.find(jestKreska));
     },
     porzucRuch(elementy) {
-      elementy.forEach(({ id }) => wyslij({ typ: "porzuc", id }));
+      elementy.filter(jestKreska).forEach(({ id }) => wyslij({ typ: "porzuc", id }));
     },
     swiec: wyslijSlad,
     patrzNa(widziany) {
@@ -360,6 +360,10 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
       zamknijGdySkonczone();
     },
   };
+}
+
+function jestKreska(element: ElementTablicy): element is Kreska {
+  return element.rodzaj === "kreska";
 }
 
 /** Łączy karty jednej osoby. Ja pierwszy, pozostali w kolejności wejścia. */

@@ -89,6 +89,14 @@ export function punktPomiedzy(od: Punkt, cel: Punkt, czesc: number): Punkt {
   return { x: pomiedzy(od.x, cel.x, czesc), y: pomiedzy(od.y, cel.y, czesc) };
 }
 
+/** Punkt po zmianie skali względem miejsca, które się nie rusza, zaokrąglony, bo elementy mają całkowite współrzędne. */
+export function przeskalowany({ x, y }: Punkt, skalaX: number, skalaY: number, wzgledem: Punkt): Punkt {
+  return {
+    x: wzgledem.x + Math.round((x - wzgledem.x) * skalaX),
+    y: wzgledem.y + Math.round((y - wzgledem.y) * skalaY),
+  };
+}
+
 export function odleglosc(a: Punkt, b: Punkt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }

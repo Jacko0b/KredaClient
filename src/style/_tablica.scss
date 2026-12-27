@@ -2,6 +2,9 @@
 @use "sass:color";
 @use "zmienne" as *;
 
+// Przy tej szerokości cały nick „Aleksandra_Wisniewska” mieści się na liście osób obok trzech przycisków.
+$szerokosc-listy-osob: 328px;
+
 #Board{
   position: relative;
   height: 100%;
@@ -138,7 +141,7 @@
 
     @media #{$pasek-pionowy} {
       left: auto;
-      width: min(240px, 100vw - 408px); // obok panelu rysowania, który sięga do 384 px
+      width: min($szerokosc-listy-osob, 100vw - 408px); // obok panelu rysowania, który sięga do 384 px
       max-height: calc(100dvh - 152px);
     }
     @media #{$okno-niskie} { --gora: 16px; }
@@ -151,9 +154,9 @@
     overflow: hidden; // wtedy pod nagłówkiem wystawałby dolny odstęp listy
 
     &.rozwinieta {
-      width: min(240px, 100%);
+      width: min($szerokosc-listy-osob, 100%);
       @media #{$pasek-pionowy} { width: 100%; }
-      @media #{$okno-niskie} { width: min(240px, 100vw - 432px); }
+      @media #{$okno-niskie} { width: min($szerokosc-listy-osob, 100vw - 432px); }
     }
   }
   .naglowek-osob {
@@ -222,9 +225,13 @@
         }
       }
 
-      // W wąskiej liście nick ze strzałką zajmuje cały rząd, a przyciski następny.
-      @container (max-width: 215px) {
-        &:has(> .do-osoby) { flex-wrap: wrap; }
+      // W wąskiej liście nick ze strzałką zajmuje cały rząd, a przyciski następny. Linia nad wierszem pokazuje,
+      // czyje są te przyciski.
+      @container (max-width: 275px) {
+        &:has(> .do-osoby) {
+          flex-wrap: wrap;
+          border-top: 2px solid $color-border;
+        }
         > .do-osoby { flex-basis: 100%; }
         > .do-osoby + .przycisk-narzedzia { margin-left: auto; }
         > .przycisk-narzedzia + .usun-osobe { margin-left: 0; }
@@ -333,6 +340,11 @@
   .osoby > .polaczenie, .osoby > .komunikat {
     align-self: stretch;
     flex-shrink: 0;
+    // Obok panelu rysowania kolumna ma szerokość listy, a węższa karta zasłania mniej tablicy.
+    @media #{$pasek-pionowy} {
+      align-self: flex-end;
+      width: min(240px, 100%);
+    }
   }
   .osoby > .komunikat {
     background-color: $color-bg;

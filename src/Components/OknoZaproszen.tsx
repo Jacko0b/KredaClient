@@ -62,21 +62,23 @@ export function OknoZaproszen({ tablica, poZamknieciu }: OknoZaproszenProps) {
             <h2 id={idNaglowka}>Zaproś na tablicę</h2>
             <button className="przycisk zamknij" aria-label="Zamknij" onClick={zamknij}>×</button>
           </header>
-          {blad && <Komunikat ref={komunikatBledu} rodzaj="blad">{blad}</Komunikat>}
-          <TworzenieLinku nowyLink={nowyLink} utworz={utworz} />
-          {pobrane.etap === "ladowanie" && <p className="stan-list">Wczytywanie…</p>}
-          {pobrane.etap === "blad" && (
-            <div className="stan-list">
-              <Komunikat rodzaj="blad">Nie udało się wczytać zaproszeń i osób.</Komunikat>
-              <button className="przycisk" onClick={sprobujPonownie}>Spróbuj ponownie</button>
-            </div>
-          )}
-          {pobrane.etap === "gotowe" && (
-            <>
-              <ListaZaproszen zaproszenia={pobrane.dane.zaproszenia} cofnij={cofnij} />
-              <ListaCzlonkow czlonkowie={pobrane.dane.czlonkowie} usun={usun} />
-            </>
-          )}
+          <div className="przewijane">
+            {blad && <Komunikat ref={komunikatBledu} rodzaj="blad">{blad}</Komunikat>}
+            <TworzenieLinku nowyLink={nowyLink} utworz={utworz} />
+            {pobrane.etap === "ladowanie" && <p className="stan-list">Wczytywanie…</p>}
+            {pobrane.etap === "blad" && (
+              <div className="stan-list">
+                <Komunikat rodzaj="blad">Nie udało się wczytać zaproszeń i osób.</Komunikat>
+                <button className="przycisk" onClick={sprobujPonownie}>Spróbuj ponownie</button>
+              </div>
+            )}
+            {pobrane.etap === "gotowe" && (
+              <>
+                <ListaZaproszen zaproszenia={pobrane.dane.zaproszenia} cofnij={cofnij} />
+                <ListaCzlonkow czlonkowie={pobrane.dane.czlonkowie} usun={usun} />
+              </>
+            )}
+          </div>
         </div>
       )}
     </Okno>

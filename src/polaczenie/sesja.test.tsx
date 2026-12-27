@@ -14,6 +14,8 @@ beforeEach(async () => {
 afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 const odpowiedzi = (...statusy: number[]) =>
@@ -58,4 +60,67 @@ it("wylogowanie kończy sesję dopiero po zgodzie serwera i nie wygląda jak wyg
   await act(modul.wyloguj);
   await act(zapytaj);
   expect(result.current).toBe("brak");
+});
+
+/** Sesja trwa, a kończy ją coś, o czym ta karta dowiaduje się z następnej odpowiedzi 401. */
+async function powodKonca(przedtem: () => unknown) {
+  const { result } = renderHook(() => modul.useSesja());
+  odpowiedzi(200);
+  await act(zapytaj);
+  await act(async () => void (await przedtem()));
+  odpowiedzi(401);
+  await act(zapytaj);
+  return result.current;
+}
+
+const wylogujZOdpowiedzia = (status: number) => () => {
+  odpowiedzi(status);
+  return modul.wyloguj().catch(() => {});
+};
+
+it("znacznik wylogowania jest zapisany, zanim żądanie wyjdzie do serwera", async () => {
+  let przyWysylaniu: string | null = null;
+  fetchMock.mockImplementationOnce(async () => {
+    przyWysylaniu = localStorage.getItem("kreda.wylogowano");
+    return new Response(null, { status: 204 });
+  });
+
+  await act(modul.wyloguj);
+
+  expect(przyWysylaniu).not.toBeNull();
+});
+
+it("401 po wylogowaniu w innej karcie to nie wygaśnięcie", async () => {
+  expect(await powodKonca(() => localStorage.setItem("kreda.wylogowano", "tak"))).toBe("wylogowana");
+});
+
+it.each([
+  { po: "nieudanym wylogowaniu", przedtem: () => wylogujZOdpowiedzia(500)() },
+  {
+    po: "ponownym zalogowaniu",
+    przedtem: async () => {
+      await wylogujZOdpowiedzia(204)();
+      odpowiedzi(204);
+      await modul.zaloguj("ola", "dobre");
+    },
+  },
+])("po $po następne 401 to znów wygaśnięcie", async ({ przedtem }) => {
+  expect(await powodKonca(przedtem)).toBe("wygasla");
+});
+
+it("wyłączona pamięć przeglądarki nie przeszkadza w logowaniu i wylogowaniu", async () => {
+  for (const metoda of ["getItem", "setItem", "removeItem"] as const) {
+    vi.spyOn(Storage.prototype, metoda).mockImplementation(() => {
+      throw new DOMException("SecurityError");
+    });
+  }
+  const { result } = renderHook(() => modul.useSesja());
+  odpowiedzi(204, 204, 204, 401);
+
+  await act(() => modul.zaloguj("ola", "dobre"));
+  await act(modul.wyloguj);
+  expect(result.current).toBe("brak");
+  await act(() => modul.zaloguj("ola", "dobre"));
+  await act(zapytaj);
+  expect(result.current).toBe("wygasla");
 });

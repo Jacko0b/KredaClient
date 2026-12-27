@@ -49,10 +49,10 @@ export function utworzZaznaczenie(
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
-    const cos = zaznaczone.size > 0;
-    if (wybieranie || cos === ogloszone) return;
-    ogloszone = cos;
-    poCzyZaznaczono(cos);
+    const czyZaznaczono = zaznaczone.size > 0;
+    if (wybieranie || czyZaznaczono === ogloszone) return;
+    ogloszone = czyZaznaczono;
+    poCzyZaznaczono(czyZaznaczono);
   }
 
   function zaznacz(identyfikatory: Iterable<string>) {

@@ -14,7 +14,7 @@ type Props = {
 export function PanelZaznaczenia({ naZaznaczeniu, powrotFokusu }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Układu, a nie zwykły: sprząta, gdy panel jest jeszcze na stronie i widać, czy ma w sobie fokus.
+  // `useLayoutEffect`, bo sprząta, gdy panel jest jeszcze na stronie i widać, czy ma w sobie fokus.
   useLayoutEffect(() => {
     const panel = panelRef.current!;
     const powrot = powrotFokusu.current!;

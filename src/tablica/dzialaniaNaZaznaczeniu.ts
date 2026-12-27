@@ -1,6 +1,6 @@
 /**
- * To, co skróty robią z zaznaczeniem: usuwanie, kopiowanie, wklejanie, powielanie i zaznaczanie tego, co widać. Schowek
- * to pamięć otwartej tablicy, a nie schowek systemu.
+ * Działania na zaznaczeniu, wspólne dla skrótów i panelu zaznaczenia: usuwanie, kopiowanie, wklejanie, powielanie
+ * i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
  */
 import type { Elementy } from "./elementy";
 import { otoczenie, suma, zawiera, type Obrys, type Odcinek, type Punkt } from "./geometria";

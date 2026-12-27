@@ -49,7 +49,7 @@ export interface Polozony {
 interface Wpis {
   zSerwera: Polozony | null;
   /** Od najstarszej. */
-  moje: { lista: Lista; stan: Polozony | null }[];
+  moje: { lista: Lista; zmiana: MojaZmiana; stan: Polozony | null }[];
 }
 
 /** Od tej liczby w górę idą kolejności moich nowych elementów, dopóki nie poda ich serwer. Jego liczby są dużo mniejsze. */
@@ -81,7 +81,7 @@ export class Elementy {
       const stan = this.poMojej(zmiana, przed);
       const doZapamietania = stan ?? przed;
       if (doZapamietania) this.zapamietane.set(idZmiany(zmiana), doZapamietania);
-      wpis.moje.push({ lista, stan });
+      wpis.moje.push({ lista, zmiana, stan });
     }]));
   }
 
@@ -141,6 +141,7 @@ export class Elementy {
     }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
+      przeniesNaNowyWyglad(wpis);
     }]));
   }
 
@@ -265,6 +266,15 @@ function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
 
 function wMiejscu({ element, kolejnosc }: Polozony, { x, y }: Punkt): Polozony {
   return poloz(rodzajElementu(element).przesun(element, x - element.x, y - element.y), kolejnosc);
+}
+
+/** Serwer zapisze moje przesunięcie po cudzej zmianie i ruszy samo położenie, więc element zachowa wygląd z tej zmiany. */
+function przeniesNaNowyWyglad({ zSerwera, moje }: Wpis) {
+  let podSpodem = zSerwera;
+  for (const moja of moje) {
+    if (moja.zmiana.operacja === "przesun" && moja.stan && podSpodem) moja.stan = wMiejscu(podSpodem, moja.zmiana);
+    podSpodem = moja.stan;
+  }
 }
 
 function stanySerwera(wpisy: Set<Wpis>): Polozony[] {

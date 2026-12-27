@@ -1,5 +1,5 @@
 /** Moje listy zmian, które czekają na potwierdzenie z serwera. Po powrocie połączenia idą od nowa, w tej samej kolejności. */
-import type { Lista } from "../tablica/elementy";
+import type { Lista, MojaZmiana } from "../tablica/elementy";
 import { najwyzejCo } from "./odstep";
 import { MAKS_ROZMIAR, type DoSerwera } from "./protokol";
 
@@ -9,7 +9,7 @@ const ODSTEP = 20;
 export interface Wysylka {
   jestPolaczenie(): boolean;
   wyslij(tekst: string): void;
-  /** Lista nie mieści się w jednej wiadomości, więc serwer nigdy jej nie przyjmie. Trzeba ją zdjąć z kolejki. */
+  /** Lista albo jej cofnięcie nie mieści się w jednej wiadomości, więc nic nie zostanie wysłane. Trzeba ją zdjąć z kolejki. */
   zaDuza(lista: Lista): void;
 }
 
@@ -24,10 +24,12 @@ export class Kolejka {
     this.wysylka = wysylka;
   }
 
-  dodaj(lista: Lista) {
+  /** `odwrotne` cofają listę. Bywają od niej dłuższe, a działania, którego nie da się cofnąć, lepiej nie zaczynać. */
+  dodaj(lista: Lista, odwrotne: MojaZmiana[]) {
     this.listy.push(lista);
-    if (naTekst(lista).length > MAKS_ROZMIAR) this.wysylka.zaDuza(lista); // także bez połączenia, żeby nikt na nią nie czekał
-    else this.wyslijNastepna();
+    const miesciSie = [lista, { ...lista, zmiany: odwrotne }].every((jedna) => naTekst(jedna).length <= MAKS_ROZMIAR);
+    if (miesciSie) this.wyslijNastepna();
+    else this.wysylka.zaDuza(lista); // także bez połączenia, żeby nikt na nią nie czekał
   }
 
   /** Nowe połączenie: nie wiadomo, co z poprzedniego dotarło, więc wszystko idzie jeszcze raz. */

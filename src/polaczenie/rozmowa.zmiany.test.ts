@@ -115,6 +115,28 @@ it("za dużą listę odrzuca od razu także bez połączenia, a gdy odrzuci ją 
   expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
 });
 
+it("przesunięcie, którego cofnięcie nie zmieściłoby się w wiadomości, odrzuca od razu, a trochę mniejsze wysyła", async () => {
+  const { stan } = zacznij();
+  gniazdo().wpusc();
+  const daleko = { x: -100_000_000, y: -100_000_000 };
+  const kreski = Array.from({ length: 800 }, () => kreskaZPunktow(crypto.randomUUID(), STYL, [daleko]));
+  gniazdo().dajKawalki(1, kreski.map((element, i) => ({ ...element, kolejnosc: i + 1 })));
+  const przesun = (ile: number) =>
+    rozmowa.wykonaj({
+      id: crypto.randomUUID(),
+      zmiany: kreski.slice(0, ile).map(({ id }) => ({ operacja: "przesun", id, x: 0, y: 0 })),
+    });
+
+  przesun(700); // samo zajmuje około 57 KB, a cofnięcie około 70 KB
+  await minelo(100);
+  expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
+  expect(gniazdo().listy()).toEqual([]);
+
+  przesun(600);
+  await minelo(100);
+  expect(gniazdo().listy()).toHaveLength(1);
+});
+
 it("wiele zmian naraz mieści się w limicie wiadomości na sekundę", async () => {
   const { dodaj } = zacznij();
   gniazdo().wpusc();

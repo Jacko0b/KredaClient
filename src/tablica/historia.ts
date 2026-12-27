@@ -61,11 +61,15 @@ export class Historia {
     this.odwrocPierwszeDzialanie(this.czesci.filter((czesc) => this.moznaPonowic(czesc)));
   }
 
-  /** Serwer nie przyjął listy. Bez pierwszej części w ogóle nie było, a bez późniejszej jest taka jak przed nią. */
+  /**
+   * Serwer nie przyjął listy. Bez pierwszego kroku części w ogóle nie było, a bez późniejszego jest taka jak przed nim. Gdy
+   * krok zmieniał element, powtórka też by się nie udała, bo tego elementu już nie ma, więc część znika z historii.
+   */
   odrzucono(idListy: string) {
     const czesc = this.czesci.find(({ kroki }) => kroki.some((krok) => krok.idListy === idListy));
     if (!czesc) return;
-    if (czesc.kroki[0].idListy === idListy) this.czesci = this.czesci.filter((inna) => inna !== czesc);
+    const numer = czesc.kroki.findIndex((krok) => krok.idListy === idListy);
+    if (numer === 0 || zmienialElement(czesc.kroki[numer])) this.czesci = this.czesci.filter((inna) => inna !== czesc);
     else czesc.kroki = czesc.kroki.filter((krok) => krok.idListy !== idListy);
     this.zglos();
   }
@@ -79,11 +83,12 @@ export class Historia {
     this.zglos();
   }
 
+  /** Krok, w którym nie ma już czego zmienić, zostaje w historii, ale niczego nie wysyła. */
   private zrobKrok(czesc: Czesc, zmiany: MojaZmiana[], cofa: boolean) {
-    const lista = { id: crypto.randomUUID(), zmiany };
-    const odwrotne = this.elementy.odwroc(zmiany); // przed wykonaniem, bo zależy od obecnego stanu
+    const lista = { id: crypto.randomUUID(), zmiany: this.elementy.wykonalne(zmiany) };
+    const odwrotne = this.elementy.odwroc(lista.zmiany); // przed wykonaniem, bo zależy od obecnego stanu
     czesc.kroki.push({ idListy: lista.id, odwrotne, cofa, najnowsze: this.najnowsze });
-    this.otoczenie.wykonaj(lista);
+    if (lista.zmiany.length > 0) this.otoczenie.wykonaj(lista);
   }
 
   private moznaPonowic(czesc: Czesc): boolean {
@@ -103,6 +108,11 @@ export class Historia {
 
 function ostatniKrok({ kroki }: Czesc): Krok {
   return kroki[kroki.length - 1];
+}
+
+/** Odwrotnością zmiany elementu jest jego zmiana. */
+function zmienialElement({ odwrotne }: Krok): boolean {
+  return odwrotne.some(({ operacja }) => operacja === "zmien");
 }
 
 function moznaCofnac(czesc: Czesc): boolean {

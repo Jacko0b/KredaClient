@@ -9,6 +9,7 @@ const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 function atrapaPlotna() {
   const funkcje = [
     "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect", "drawImage", "resetTransform",
+    "roundRect", "stroke",
   ] as const;
   const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
@@ -59,7 +60,7 @@ function przygotuj() {
     elementy.przyjmij([
       { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
     ]);
-  return { kontener, ...sluchacze, plotno, wskaznik, dodajKropke };
+  return { kontener, elementy, ...sluchacze, plotno, wskaznik, dodajKropke };
 }
 
 it("zostawiony widok jest od pierwszej chwili na środku okna, w którym się teraz otwiera", () => {
@@ -293,6 +294,76 @@ it("przesuwanie widoku nie jest zmienianiem tablicy, więc nie da się go tak pr
   expect(plotno.trwaZmienianie()).toBe(false);
   plotno.przerwijZmienianie();
   expect(vi.mocked(requestAnimationFrame)).not.toHaveBeenCalled();
+});
+
+/** Kropka „a” na płótnie 100×100 px, którą narzędzie „Zaznaczanie” właśnie przenosi o 40 px w prawo. */
+function przygotujPrzenoszenie() {
+  const przygotowane = przygotuj();
+  const { kontener, plotno, wskaznik, dodajKropke } = przygotowane;
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+  dodajKropke("a", 200, 200);
+  plotno.wybierz("zaznaczanie", STYL);
+  wskaznik("pointerdown", 20, 20, 1, "touch");
+  wskaznik("pointermove", 60, 20, 1, "touch");
+  /** Miejsca, w których następna klatka rysuje kropkę, i lewy brzeg ramki. */
+  const poKlatce = () => {
+    ctx.arc.mockClear();
+    ctx.roundRect.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    const kropki = ctx.arc.mock.calls.filter(([, , promien]) => promien === STYL.grubosc / 2);
+    return { kropki: [...new Set(kropki.map(([x]) => x))], ramka: ctx.roundRect.mock.lastCall?.[0] };
+  };
+  return { ...przygotowane, poKlatce };
+}
+
+it("przenoszony element widać tylko w nowym miejscu, razem z ramką, i tylko na tym ekranie", () => {
+  const { poKlatce, poRuchu, wykonaj, wskaznik } = przygotujPrzenoszenie();
+
+  expect(poKlatce()).toEqual({ kropki: [600], ramka: 51 });
+  expect(poRuchu).not.toHaveBeenCalled();
+  expect(wykonaj).not.toHaveBeenCalled();
+  wskaznik("pointerup", 60, 20, 1, "touch");
+
+  expect(wykonaj.mock.calls).toEqual([[[[{ operacja: "zmien", element: expect.objectContaining({ id: "a", x: 600 }) }]]]]);
+  expect(poRuchu).not.toHaveBeenCalled();
+});
+
+it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
+  ["Escape", ({ plotno }) => plotno.odznacz()],
+  ["„Cofnij”", ({ plotno }) => plotno.przerwijZmienianie()],
+  ["drugi palec", ({ wskaznik }) => wskaznik("pointerdown", 90, 90, 2, "touch")],
+])("%s w trakcie przenoszenia oddaje element tam, gdzie ktoś go tymczasem przesunął, a ramka zostaje", (_, przerwij) => {
+  const przygotowane = przygotujPrzenoszenie();
+  const { poKlatce, dodajKropke, wykonaj, wskaznik } = przygotowane;
+  dodajKropke("a", 400, 200);
+  poKlatce();
+
+  przerwij(przygotowane);
+
+  expect(poKlatce()).toEqual({ kropki: [400], ramka: 31 });
+  wskaznik("pointerup", 60, 20, 1, "touch");
+  expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("Escape poza przenoszeniem i wybór innego narzędzia odznaczają, a w trakcie rysowania Escape nic nie robi", () => {
+  const { poKlatce, plotno, wykonaj, wskaznik, elementy } = przygotujPrzenoszenie();
+  plotno.wybierz("olowek", STYL); // zmiana narzędzia w trakcie ruchu
+  expect(poKlatce()).toEqual({ kropki: [200], ramka: undefined });
+  wskaznik("pointerup", 60, 20, 1, "touch");
+  expect(wykonaj).not.toHaveBeenCalled();
+
+  wskaznik("pointerdown", 50, 50);
+  plotno.odznacz();
+  wskaznik("pointerup", 50, 50);
+  expect(wykonaj, "kreska powstała mimo Escape").toHaveBeenCalledTimes(1);
+
+  plotno.wybierz("zaznaczanie", STYL);
+  wskaznik("pointerdown", 20, 20);
+  wskaznik("pointerup", 20, 20);
+  expect(poKlatce().ramka).toBe(11);
+  plotno.odznacz();
+  expect(poKlatce().ramka).toBeUndefined();
+  expect(elementy.znajdz("a")).not.toBeNull();
 });
 
 /** Płótno 100×100 px z zegarem, który przesuwa też klatki. */

@@ -62,6 +62,8 @@ export class Elementy {
    * kawałka nie ma już w pamięci.
    */
   private zapamietane = new Map<string, Polozony>();
+  /** Zapomnianych po odejściu daleko tu nie ma, bo serwer nadal je ma. */
+  private usunietePrzezInnych = new Set<string>();
   private najwyzszaZSerwera = -Infinity;
   private mojaNajwyzsza = NAD_WSZYSTKIM;
 
@@ -81,6 +83,11 @@ export class Elementy {
     if (zmiana.operacja === "usun") return null;
     if ("id" in zmiana) return this.zapamietane.get(zmiana.id) ?? null;
     return poloz(zmiana.element, przed?.kolejnosc ?? ++this.mojaNajwyzsza);
+  }
+
+  /** Zmiany bez tych, które serwer na pewno odrzuci, bo ktoś usunął zmieniany element. */
+  wykonalne(zmiany: MojaZmiana[]): MojaZmiana[] {
+    return zmiany.filter((zmiana) => zmiana.operacja !== "zmien" || !this.usunietePrzezInnych.has(idZmiany(zmiana)));
   }
 
   /** Lista, która wykonana zaraz po podanej przywróci obecny stan. */
@@ -117,6 +124,10 @@ export class Elementy {
 
   /** Zmiany zapisane na serwerze przez innych. */
   przyjmij(zmiany: Zmiana<ElementZSerwera>[]) {
+    for (const zmiana of zmiany) {
+      if (zmiana.operacja === "usun") this.usunietePrzezInnych.add(zmiana.id);
+      else this.usunietePrzezInnych.delete(zmiana.element.id);
+    }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
     }]));
@@ -138,7 +149,15 @@ export class Elementy {
   /** Usuwa z pamięci podane stany z serwera, oprócz tych, które zastąpił już nowszy. Moich niepotwierdzonych zmian nie rusza. */
   zapomnij(stany: Polozony[]) {
     const aktualne = stany.filter((stan) => this.wpisy.get(stan.element.id)?.zSerwera === stan);
-    this.przyjmij(aktualne.map(({ element }) => ({ operacja: "usun", id: element.id })));
+    this.popraw(aktualne.map(({ element }) => [element.id, (wpis) => {
+      wpis.zSerwera = null;
+    }]));
+  }
+
+  /** Element w miejscu, w którym go widać. Null, gdy go nie ma. */
+  znajdz(id: string): Polozony | null {
+    const wpis = this.wpisy.get(id);
+    return wpis ? widoczny(wpis) : null;
   }
 
   /** Od najniższego do najwyższego. */

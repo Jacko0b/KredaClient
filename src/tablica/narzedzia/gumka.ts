@@ -1,6 +1,5 @@
 /** Gumka: usuwa w całości każdy element, którego dotknie. Jedno przeciągnięcie to jedna zmiana, wysłana po puszczeniu. */
 import { odleglosc, punktPomiedzy, type Punkt } from "../geometria";
-import type { ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie } from "./narzedzie";
 
 // W pikselach ekranu, więc gumka jest tak samo duża przy każdym przybliżeniu. Promień kółka kursora w
@@ -15,15 +14,15 @@ export const NAJWIECEJ_ELEMENTOW = 1000;
 
 export function gumka(otoczenie: Otoczenie): Narzedzie {
   let ostatni: Punkt;
-  let zebrane = new Map<string, ElementTablicy>();
+  let zebrane = new Set<string>();
 
   function promien() {
     return otoczenie.dlugoscNaTablicy(PROMIEN);
   }
 
   function zbierz(punkt: Punkt) {
-    for (const element of otoczenie.trafione(punkt, promien())) {
-      if (zebrane.size < NAJWIECEJ_ELEMENTOW) zebrane.set(element.id, element);
+    for (const { id } of otoczenie.trafione(punkt, promien())) {
+      if (zebrane.size < NAJWIECEJ_ELEMENTOW) zebrane.add(id);
     }
   }
 
@@ -36,18 +35,18 @@ export function gumka(otoczenie: Otoczenie): Narzedzie {
 
   return {
     nacisnieto(punkt) {
-      zebrane = new Map();
+      zebrane = new Set();
       ostatni = punkt;
       zbierz(punkt);
-      otoczenie.ukryj([...zebrane.values()]);
+      otoczenie.ukryj([...zebrane]);
     },
     przesunieto(punkty) {
       punkty.forEach(zbierzDo);
-      otoczenie.ukryj([...zebrane.values()]);
+      otoczenie.ukryj([...zebrane]);
     },
     puszczono() {
       if (zebrane.size === 0) return;
-      otoczenie.wykonaj([[...zebrane.keys()].map((id) => ({ operacja: "usun", id }))]);
+      otoczenie.wykonaj([[...zebrane].map((id) => ({ operacja: "usun", id }))]);
       otoczenie.ukryj([]); // dopiero po usunięciu, bo inaczej elementy mogłyby mignąć
     },
   };

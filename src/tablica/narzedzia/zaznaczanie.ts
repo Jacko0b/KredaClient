@@ -2,15 +2,14 @@
  * Zaznaczanie: kliknięcie zaznacza element, przeciągnięcie przesuwa zaznaczone, a z pustego miejsca albo z Shiftem ciągnie
  * ramkę wybierania. Inni widzą nowe miejsce po puszczeniu.
  */
-import { odleglosc, prostokat, type Odcinek } from "../geometria";
+import { prostokat, type Odcinek } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
+import { przeciagnieto } from "./przeciaganie";
 
 // W pikselach ekranu.
 const PROMIEN = 6;
 const PROMIEN_PALCA = 22;
-/** Dopóki wskaźnik nie odejdzie dalej, to jeszcze kliknięcie. */
-const PROG_PRZESUWANIA = 5;
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   /** Miejsce naciśnięcia. Ono też mówi, czy liczy się Shift. */
@@ -52,8 +51,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     przesunieto(punkty) {
       const teraz = punkty.at(-1);
       if (!teraz) return;
-      const prog = otoczenie.dlugoscNaTablicy(PROG_PRZESUWANIA);
-      if (!droga && punkty.every((punkt) => odleglosc(poczatek, punkt) <= prog)) return;
+      if (!droga && !przeciagnieto(poczatek, punkty, otoczenie.dlugoscNaTablicy)) return;
       droga = { dx: teraz.x - poczatek.x, dy: teraz.y - poczatek.y };
       if (przesuwa) otoczenie.przenies(droga);
       else otoczenie.wybieraj(prostokat(poczatek, teraz), poczatek.shift);

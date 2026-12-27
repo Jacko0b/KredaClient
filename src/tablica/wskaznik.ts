@@ -1,9 +1,11 @@
 /**
  * Mysz, palec, pen i kółko: decyduje, czy ruch należy do wybranego narzędzia, czy przesuwa lub przybliża tablicę,
- * i podaje narzędziu punkty tablicy.
+ * i podaje narzędziu punkty tablicy. Kliknięcie, które coś zamknęło, do narzędzia nie dociera.
  */
 import { odleglosc, type Punkt } from "./geometria";
 import type { Narzedzie, PunktWskaznika } from "./narzedzia/narzedzie";
+import { dopieroPoPrzeciagnieciu } from "./narzedzia/przeciaganie";
+import { wPolu } from "./pole";
 import { pilnujSpacji } from "./spacja";
 import { dlugoscNaTablicy, miejsceNaTablicy, punktNaTablicy, type Widok } from "./widok";
 
@@ -18,6 +20,8 @@ const BEZCZYNNE: Narzedzie = { nacisnieto() {}, przesunieto() {}, puszczono() {}
 
 export interface Sterowanie {
   wybraneNarzedzie(): Narzedzie | null;
+  /** Płótno naciśnięto: zamyka to, co ekran ma nad nim otwarte, i mówi, czy coś zamknął. */
+  zamknijOtwarte(): boolean;
   /** Narzędzie do przesuwania środkowym przyciskiem, ze spacją i dwoma palcami. */
   reka: Narzedzie;
   /** Usuwa to, co przerwane narzędzie zdążyło pokazać na żywo. */
@@ -62,7 +66,8 @@ function rozstaw(wskazniki: Map<number, Punkt>): number {
 }
 
 export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie: Sterowanie) {
-  const { wybraneNarzedzie, reka, przerwij, zatrzymajPrzejscie, poGescie, przesunWidok, przyblizDo, wskazano } = sterowanie;
+  const { wybraneNarzedzie, zamknijOtwarte, reka, przerwij } = sterowanie;
+  const { zatrzymajPrzejscie, poGescie, przesunWidok, przyblizDo, wskazano } = sterowanie;
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
@@ -133,7 +138,9 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     else delete kontener.dataset.przesuwanie;
   }
 
+  /** Pole do pisania traci fokus, a z nim się zapisuje, dopiero po tym zdarzeniu. */
   function nacisnieto(zdarzenie: PointerEvent) {
+    const zamyka = zamknijOtwarte() || wPolu(document.activeElement);
     if (ruch) {
       if (ruch.palce && zdarzenie.pointerType === "touch") dolozPalec(ruch, zdarzenie);
       return;
@@ -142,8 +149,11 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     const wybrane = wybraneNarzedzie();
     if (!wybrane || (button !== 0 && button !== SRODKOWY)) return;
     zatrzymajPrzejscie();
+    const narzedzie = button === SRODKOWY || spacja ? reka : wybrane;
     ruch = {
-      narzedzie: button === SRODKOWY || spacja ? reka : wybrane,
+      narzedzie: zamyka && !narzedzie.przesuwaWidok
+        ? dopieroPoPrzeciagnieciu(narzedzie, (piksele) => dlugoscNaTablicy(widok, piksele))
+        : narzedzie,
       przycisk: button === SRODKOWY ? 4 : 1,
       palce: zdarzenie.pointerType === "touch",
       // Mysz i palec też podają jakiś nacisk, ale nic on nie znaczy.

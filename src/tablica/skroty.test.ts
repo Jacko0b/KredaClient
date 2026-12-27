@@ -4,7 +4,8 @@ import { sluchajSkrotow } from "./skroty";
 
 const skroty = {
   cofnij: vi.fn(), ponow: vi.fn(), odznacz: vi.fn(),
-  usunZaznaczone: vi.fn(), kopiuj: vi.fn(), wklej: vi.fn(), powiel: vi.fn(), zaznaczWidoczne: vi.fn(),
+  usunZaznaczone: vi.fn(), kopiuj: vi.fn(), wklej: vi.fn(), powiel: vi.fn(), naWierzch: vi.fn(), podSpod: vi.fn(),
+  zaznaczWidoczne: vi.fn(),
 };
 sluchajSkrotow(skroty, new AbortController().signal);
 
@@ -39,6 +40,8 @@ it.each([
   ["kopiuj", { key: "c", ctrlKey: true }, false],
   ["wklej", { key: "V", metaKey: true }, false], // Caps Lock
   ["powiel", { key: "d", ctrlKey: true }, true],
+  ["naWierzch", { key: "]", ctrlKey: true }, true],
+  ["podSpod", { key: "[", metaKey: true }, true],
   ["zaznaczWidoczne", { key: "a", metaKey: true }, true],
 ])("%s: %o", (co, opis, zatrzymane) => {
   expect(nacisnij(opis)).toEqual({ zrobione: [co], zatrzymane });
@@ -47,6 +50,8 @@ it.each([
 it.each([
   [{ key: "v", ctrlKey: true, repeat: true }, false],
   [{ key: "d", ctrlKey: true, repeat: true }, true],
+  [{ key: "]", ctrlKey: true, repeat: true }, true],
+  [{ key: "[", ctrlKey: true, repeat: true }, true],
 ])("przytrzymane %o nie powtarza działania", (opis, zatrzymane) => {
   expect(nacisnij(opis)).toEqual({ zrobione: [], zatrzymane });
 });
@@ -55,6 +60,8 @@ it.each([
   { key: "C", ctrlKey: true, shiftKey: true },
   { key: "a", ctrlKey: true, altKey: true },
   { key: "d" },
+  { key: "]" },
+  { key: "[", ctrlKey: true, altKey: true },
   { key: "Delete", shiftKey: true },
   { key: "Backspace", ctrlKey: true },
   { key: "z" },

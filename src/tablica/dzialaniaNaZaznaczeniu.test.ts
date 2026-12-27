@@ -96,12 +96,25 @@ it("po odrzuconym usunięciu elementy wracają zaznaczone", () => {
   expect(zaznaczone()).toEqual(["dol", "gora"]);
 });
 
+it("przenosi zaznaczone w kolejności, która zachowa ich ułożenie, i zostawia je zaznaczone", () => {
+  const { naWierzch, podSpod, zaznaczone, wykonaj } = przygotuj();
+
+  expect([naWierzch(), podSpod()]).toEqual([false, false]);
+
+  expect(wykonaj.mock.calls).toEqual([
+    [[[{ operacja: "naWierzch", id: "dol" }, { operacja: "naWierzch", id: "gora" }]]],
+    [[[{ operacja: "podSpod", id: "gora" }, { operacja: "podSpod", id: "dol" }]]],
+  ]);
+  expect(zaznaczone()).toEqual(["dol", "gora"]);
+});
+
 it("bez zaznaczenia i z pustym schowkiem niczego nie wykonuje", () => {
-  const { usunZaznaczone, kopiuj, wklej, powiel, zaznaczWidoczne, odznacz, przejdz, zaznaczone, wykonaj } = przygotuj();
+  const { usunZaznaczone, kopiuj, wklej, powiel, naWierzch, podSpod, zaznaczWidoczne, odznacz, przejdz, zaznaczone, wykonaj } = przygotuj();
   odznacz();
   przejdz(5000);
 
-  expect([usunZaznaczone(), kopiuj(), wklej(), powiel(), zaznaczWidoczne()]).toEqual([false, false, false, false, false]);
+  const dzialania = [usunZaznaczone, kopiuj, wklej, powiel, naWierzch, podSpod, zaznaczWidoczne];
+  expect(dzialania.map((dzialanie) => dzialanie())).toEqual(dzialania.map(() => false));
 
   expect(zaznaczone()).toEqual([]);
   expect(wykonaj).not.toHaveBeenCalled();

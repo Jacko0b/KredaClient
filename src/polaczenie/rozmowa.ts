@@ -327,7 +327,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
 
   return {
     wykonaj(lista) {
-      const odwrotne = elementy.odwroc(lista.zmiany); // przed wykonaniem, bo zależy od obecnego stanu
+      const odwrotne = elementy.odwroc(lista); // przed wykonaniem, bo zależy od obecnego stanu
       elementy.wykonaj(lista);
       kolejka.dodaj(lista, odwrotne);
       mojWidok.poDzialaniu();

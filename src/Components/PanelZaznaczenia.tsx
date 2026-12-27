@@ -23,7 +23,7 @@ export function PanelZaznaczenia({ naZaznaczeniu, powrotFokusu }: Props) {
     };
   }, [powrotFokusu]);
 
-  // Przytrzymany Enter naciskałby przycisk raz za razem, a skrót powielania też się nie powtarza.
+  // Przytrzymany Enter naciskałby przycisk raz za razem, a skróty powielania i zmiany kolejności też się nie powtarzają.
   const zatrzymajPowtarzanie = (zdarzenie: KeyboardEvent) => {
     if (zdarzenie.repeat && zdarzenie.key === "Enter") zdarzenie.preventDefault();
   };
@@ -43,6 +43,22 @@ export function PanelZaznaczenia({ naZaznaczeniu, powrotFokusu }: Props) {
         ikona="/powiel.svg"
         onClick={() => naZaznaczeniu("powiel")}
       />
+      <PrzyciskNarzedzia
+        nazwa="Na wierzch"
+        title="Na wierzch (Ctrl+])"
+        skroty="Control+] Meta+]"
+        ikona="/na-wierzch.svg"
+        onClick={() => naZaznaczeniu("naWierzch")}
+      />
+      <PrzyciskNarzedzia
+        nazwa="Pod spód"
+        title="Pod spód (Ctrl+[)"
+        skroty="Control+[ Meta+["
+        ikona="/pod-spod.svg"
+        onClick={() => naZaznaczeniu("podSpod")}
+      />
+      {/* Żeby palec celujący w „Pod spód” nie usuwał. */}
+      <span className="rozdzielnik" aria-hidden="true" />
       <PrzyciskNarzedzia
         nazwa="Usuń"
         title="Usuń (Delete)"

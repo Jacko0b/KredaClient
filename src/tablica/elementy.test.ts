@@ -212,3 +212,116 @@ it("przywrócenie, którego serwer nie wykonał, znika, a pozostałe z tej samej
 
   expect(widoczne()).toEqual(["b"]);
 });
+
+const naWierzch = (id: string): MojaZmiana => ({ operacja: "naWierzch", id });
+const podSpod = (id: string): MojaZmiana => ({ operacja: "podSpod", id });
+const cofniecie = ({ id: idListy }: Lista, id: string): MojaZmiana => ({ operacja: "cofnijKolejnosc", id, lista: idListy });
+const wykonana = (...zmiany: MojaZmiana[]) => {
+  const moja = lista(...zmiany);
+  elementy.wykonaj(moja);
+  return moja;
+};
+
+it("przeniesiony element od razu leży nad albo pod wszystkim i odświeża swoje miejsce, a potwierdzenie nic nie rysuje", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2)), dodaj(zSerwera("c", 3))]);
+
+  const wierzch = wykonana(naWierzch("a"));
+  expect(widoczne()).toEqual(["b", "c", "a"]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
+  const spod = wykonana(podSpod("c"));
+  expect(widoczne()).toEqual(["c", "b", "a"]);
+  expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
+  rysuj.mockClear();
+  elementy.zatwierdz(wierzch, { a: 4 });
+  elementy.zatwierdz(spod, { c: -1 });
+
+  expect(widoczne()).toEqual(["c", "b", "a"]);
+  expect(rysuj).not.toHaveBeenCalled();
+});
+
+it("przeniesienie elementu, który niczego nie mija albo na nic nie zachodzi, nic nie rysuje", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2)), dodaj(zSerwera("obok", 3, 500))]);
+  rysuj.mockClear();
+
+  wykonana(naWierzch("b"));
+  wykonana(podSpod("obok"));
+
+  expect(widoczne()).toEqual(["obok", "a", "b"]);
+  expect(rysuj).not.toHaveBeenCalled();
+});
+
+it("bez połączenia cofa i ponawia też kolejność elementu, którego miejsca serwer jeszcze nie podał", () => {
+  const dodanie = wykonana({ operacja: "dodaj", element: kropka("a") }, { operacja: "dodaj", element: kropka("b") });
+  const wierzch = wykonana(naWierzch("a"));
+  const cofniete = wykonana(cofniecie(wierzch, "a"));
+  expect(widoczne()).toEqual(["a", "b"]);
+  const ponowione = wykonana(cofniecie(cofniete, "a"));
+  expect(widoczne()).toEqual(["b", "a"]);
+
+  elementy.zatwierdz(dodanie, { a: 1, b: 2 });
+  elementy.zatwierdz(wierzch, { a: 3 });
+  expect(widoczne()).toEqual(["b", "a"]);
+  elementy.wycofaj(ponowione);
+  expect(widoczne()).toEqual(["a", "b"]);
+  elementy.zatwierdz(cofniete, { a: 1 });
+
+  wykonana(cofniecie(cofniete, "a"));
+  expect(elementy.znajdz("a")!.kolejnosc, "miejsce podane przez serwer").toBe(3);
+});
+
+it("przesunięcie po zmianie kolejności dostaje miejsce, które serwer podał dla tej zmiany", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  const wierzch = wykonana(naWierzch("a"));
+  wykonana({ operacja: "przesun", id: "a", x: 5, y: 0 });
+
+  elementy.zatwierdz(wierzch, { a: 3 });
+
+  expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 3, element: { x: 5 } });
+});
+
+it("cudza zmiana kolejności odświeża miejsce elementu, a moja niepotwierdzona zostaje nad nią", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  rysuj.mockClear();
+  elementy.przyjmij([{ operacja: "zmien", element: zSerwera("a", 3) }]);
+  expect(widoczne()).toEqual(["b", "a"]);
+  expect(rysuj).toHaveBeenCalledOnce();
+
+  wykonana(naWierzch("b"));
+  elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera("b", -1), kolor: "#ff0000" } }]);
+
+  expect(widoczne()).toEqual(["a", "b"]);
+  expect(elementy.znajdz("b")!.element).toMatchObject({ kolor: "#ff0000" });
+});
+
+it("element usunięty przez kogoś przed zapisem mojego przeniesienia znika od razu i nie wraca, a reszta się przenosi", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2)), dodaj(zSerwera("c", 3))]);
+  const wierzch = wykonana(naWierzch("a"), naWierzch("b"));
+
+  elementy.przyjmij([{ operacja: "usun", id: "b" }]);
+  expect(widoczne()).toEqual(["c", "a"]);
+  elementy.zatwierdz(wierzch, { a: 4 });
+  expect(widoczne()).toEqual(["c", "a"]);
+  wykonana(cofniecie(wierzch, "b"), cofniecie(wierzch, "a"));
+
+  expect(widoczne()).toEqual(["a", "c"]);
+});
+
+it("po odrzuconym przeniesieniu wraca dawna kolejność", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+
+  elementy.wycofaj(wykonana(naWierzch("a")));
+
+  expect(widoczne()).toEqual(["a", "b"]);
+});
+
+it("cofnięcie, którego serwer już nie pamięta, wraca do tego, co ma serwer", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
+  const wierzch = wykonana(naWierzch("a"));
+  elementy.zatwierdz(wierzch, { a: 3 });
+  const cofniete = wykonana(cofniecie(wierzch, "a"));
+  expect(widoczne()).toEqual(["a", "b"]);
+
+  elementy.zatwierdz(cofniete, {});
+
+  expect(widoczne()).toEqual(["b", "a"]);
+});

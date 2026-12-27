@@ -86,7 +86,7 @@ export class Historia {
   /** Krok, w którym nie ma już czego zmienić, zostaje w historii, ale niczego nie wysyła. */
   private zrobKrok(czesc: Czesc, zmiany: MojaZmiana[], cofa: boolean) {
     const lista = { id: crypto.randomUUID(), zmiany: this.elementy.wykonalne(zmiany) };
-    const odwrotne = this.elementy.odwroc(lista.zmiany); // przed wykonaniem, bo zależy od obecnego stanu
+    const odwrotne = this.elementy.odwroc(lista); // przed wykonaniem, bo zależy od obecnego stanu
     czesc.kroki.push({ idListy: lista.id, odwrotne, cofa, najnowsze: this.najnowsze });
     if (lista.zmiany.length > 0) this.otoczenie.wykonaj(lista);
   }
@@ -110,7 +110,7 @@ function ostatniKrok({ kroki }: Czesc): Krok {
   return kroki[kroki.length - 1];
 }
 
-/** Odwrotnością zmiany elementu jest jego zmiana, a przesunięcia przesunięcie. */
+/** Odwrotnością zmiany elementu, który jest na tablicy, jest też taka zmiana. */
 function zmienialElement({ odwrotne }: Krok): boolean {
   return odwrotne.some(zmieniaObecny);
 }

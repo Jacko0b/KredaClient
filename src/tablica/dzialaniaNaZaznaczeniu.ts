@@ -1,6 +1,6 @@
 /**
- * Działania na zaznaczeniu, wspólne dla skrótów i panelu zaznaczenia: usuwanie, kopiowanie, wklejanie, powielanie
- * i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
+ * Działania na zaznaczeniu, wspólne dla skrótów i panelu zaznaczenia: usuwanie, kopiowanie, wklejanie, powielanie, zmiana
+ * kolejności i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
  */
 import type { Elementy } from "./elementy";
 import { otoczenie, suma, zawiera, type Obrys, type Odcinek, type Punkt } from "./geometria";
@@ -59,6 +59,11 @@ export function utworzDzialaniaNaZaznaczeniu({
     return kopie;
   }
 
+  /** Każdy element trafia za poprzedni, więc o wzajemnej kolejności decyduje kolejność listy. */
+  function przestaw(operacja: "naWierzch" | "podSpod", przestawiane: ElementTablicy[]) {
+    if (przestawiane.length > 0) wykonaj([przestawiane.map(({ id }) => ({ operacja, id }))]);
+  }
+
   return {
     usunZaznaczone() {
       const usuwane = zaznaczone().map(({ id }) => id);
@@ -81,6 +86,14 @@ export function utworzDzialaniaNaZaznaczeniu({
     powiel() {
       const wzory = zaznaczone();
       return wzory.length > 0 && wstawKopie(wzory, odstepKopii()) !== null;
+    },
+    naWierzch() {
+      przestaw("naWierzch", zaznaczone());
+      return false;
+    },
+    podSpod() {
+      przestaw("podSpod", zaznaczone().reverse());
+      return false;
     },
     zaznaczWidoczne() {
       const widoczne = elementy.wObszarze(widocznyObszar());

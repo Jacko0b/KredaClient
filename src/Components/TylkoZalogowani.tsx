@@ -6,7 +6,7 @@ import { OknoUtraty } from "./OknoUtraty";
 
 export function TylkoZalogowani() {
   const sesja = useSesja();
-  if (sesja === "brak" || sesja === "wygasla") return <Logowanie sesja={sesja} />;
+  if (sesja === "brak" || sesja === "wygasla" || sesja === "wylogowana") return <Logowanie sesja={sesja} />;
   return (
     <>
       <Outlet />

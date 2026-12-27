@@ -9,8 +9,12 @@ import { Okienko } from "./Okienko";
 import { Pole } from "./Pole";
 import { PoleHasla } from "./PoleHasla";
 
+/** Początek zdania o sesji, która skończyła się przy otwartej karcie. */
+const KONIEC_SESJI: Partial<Record<Sesja, string>> = { wygasla: "Sesja wygasła.", wylogowana: "Wylogowano." };
+
 function powodLogowania(sesja: Sesja, sciezka: string): string | null {
-  if (sesja === "wygasla") return "Sesja wygasła. Zaloguj się ponownie.";
+  const koniec = KONIEC_SESJI[sesja];
+  if (koniec) return `${koniec} Zaloguj się ponownie.`;
   return sciezka === "/" ? null : "Zaloguj się, aby otworzyć tablicę.";
 }
 
@@ -29,7 +33,7 @@ function opisBledu(blad: unknown): string {
 function NiewyslaneZmiany({ sesja, autor }: { sesja: Sesja; autor: string }) {
   return (
     <Komunikat rodzaj="informacja">
-      <strong>{sesja === "wygasla" && "Sesja wygasła. "}Masz niewysłane zmiany.</strong>
+      <strong>{KONIEC_SESJI[sesja] && `${KONIEC_SESJI[sesja]} `}Masz niewysłane zmiany.</strong>
       <br />
       Zaloguj się jako <strong>{autor}</strong>, a wyślą się same. Przepadną, gdy zaloguje się ktoś inny albo zamkniesz lub
       odświeżysz tę kartę.

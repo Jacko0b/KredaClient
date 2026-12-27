@@ -123,7 +123,10 @@ it("„Nie mam konta” wraca do zakładania konta z tego samego zaproszenia", a
   expect(fetchMock).toHaveBeenCalledWith("/api/konta", expect.objectContaining({ body }));
 });
 
-it("po wygaśnięciu sesji nie proponuje zakładania konta, także po „Mam już konto”", async () => {
+it.each([
+  { koniec: "wygaśnięciu sesji", znacznik: null, tekst: "Sesja wygasła. Zaloguj się ponownie." },
+  { koniec: "wylogowaniu w innej karcie", znacznik: "tak", tekst: "Wylogowano. Zaloguj się ponownie." },
+])("po $koniec nie proponuje zakładania konta, także po „Mam już konto”", async ({ znacznik, tekst }) => {
   fetchMock
     .mockResolvedValueOnce(status(401))
     .mockResolvedValueOnce(status(204))
@@ -135,9 +138,10 @@ it("po wygaśnięciu sesji nie proponuje zakładania konta, także po „Mam ju�
   await userEvent.type(screen.getByLabelText("Nick"), "ola");
   await userEvent.type(screen.getByLabelText("Hasło"), "tajne haslo{Enter}");
   await screen.findByText("Ola");
+  if (znacznik) localStorage.setItem("kreda.wylogowano", znacznik); // tak zostawia go druga karta
 
   await kliknij("Dołącz do tablicy");
 
-  expect(await screen.findByText("Sesja wygasła. Zaloguj się ponownie.")).toBeDefined();
+  expect(await screen.findByText(tekst)).toBeDefined();
   expect(screen.queryByRole("button", { name: "Nie mam konta" })).toBeNull();
 });

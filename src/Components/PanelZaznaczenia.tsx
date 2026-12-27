@@ -1,5 +1,4 @@
 /**
-/**
  * Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty. Same linie i strzałki mają też wybór grotów,
  * a kształty obrys i wypełnienie. Istnieje tylko, gdy coś jest zaznaczone.
  */

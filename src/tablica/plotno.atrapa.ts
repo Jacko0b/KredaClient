@@ -53,10 +53,11 @@ export function przygotuj() {
   const poWidoku = vi.fn();
   const poProcencie = vi.fn();
   const poMoznaWrocic = vi.fn();
+  const poCzyZaznaczono = vi.fn();
   const poRuszeniuWidoku = vi.fn();
   const elementy = new Elementy();
   const zamknijOtwarte = vi.fn(() => false);
-  const sluchacze = { zamknijOtwarte, wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic };
+  const sluchacze = { zamknijOtwarte, wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic, poCzyZaznaczono };
   const plotno = utworzPlotno(kontener, elementy, sluchacze);
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };

@@ -83,6 +83,8 @@ export interface Sluchacze extends SluchaczeWidoku {
   poSwieceniu?(punkty: Punkt[]): void;
   /** Wskaźnik ruszył się i wskazuje to miejsce tablicy. */
   poWskazaniu?(miejsce: Punkt): void;
+  /** Czy coś jest zaznaczone: tylko po zmianie, a w czasie ciągnięcia ramki wybierania wcale. Na początku nie jest. */
+  poCzyZaznaczono?(czy: boolean): void;
 }
 
 /** Bez `poczatek` widać początek tablicy w 100%. */
@@ -125,7 +127,9 @@ export function utworzPlotno(
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
-  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy);
+  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, (czy) =>
+    sluchacze.poCzyZaznaczono?.(czy),
+  );
   const warstwy = [warstwaTla, warstwaGotowych, warstwaPrzenoszonych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 

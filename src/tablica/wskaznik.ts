@@ -251,6 +251,13 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   kontener.addEventListener("pointerdown", zglosMiejsceWskaznika, { signal });
   kontener.addEventListener("pointermove", zglosMiejscePoRuchu, { signal });
   kontener.addEventListener("touchmove", przesunietoPalce, { signal, passive: true });
+  // Po dotyku przeglądarka tworzy `click`, który trafiłby w przycisk pojawiający się właśnie pod palcem, np. „Usuń”.
+  // Pole do pisania traci fokus dopiero razem z tym kliknięciem, więc wtedy go nie zatrzymujemy.
+  kontener.addEventListener(
+    "touchstart",
+    (zdarzenie) => !wPolu(document.activeElement) && zdarzenie.preventDefault(),
+    { signal, passive: false },
+  );
   kontener.addEventListener("pointerup", puszczono, { signal });
   kontener.addEventListener("pointercancel", puszczono, { signal }); // system przerwał ruch: to, co narysowane, zostaje
   kontener.addEventListener("lostpointercapture", puszczono, { signal });

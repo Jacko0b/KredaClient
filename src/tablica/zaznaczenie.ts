@@ -9,11 +9,15 @@ import {
 import { narysujObwodki, narysujRamke, narysujRamkeWybierania, ODSTEP_RAMKI, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
 import type { Uklad } from "./widok";
 
-/** `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej. */
+/**
+ * `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej.
+ * `poCzyZaznaczono` słyszy tylko o zmianie między „nic” a „coś”, a wynik ramki wybierania dopiero po jej puszczeniu.
+ */
 export function utworzZaznaczenie(
   elementy: Elementy,
   odswiez: (obszar: Obrys) => void,
   dlugoscNaTablicy: (piksele: number) => number,
+  poCzyZaznaczono: (czy: boolean) => void,
 ) {
   let zaznaczone = new Set<string>();
   /** Ramka, którą właśnie ciągnę, i zaznaczenie sprzed niej. */
@@ -24,6 +28,8 @@ export function utworzZaznaczenie(
   let obrysy: Obrys[] = [];
   /** Prostokąt wokół obrysów i ramki wybierania. */
   let zajete: Obrys | null = null;
+  /** To, o czym ostatnio usłyszał `poCzyZaznaczono`. */
+  let ogloszone = false;
 
   function polozone(): Polozony[] {
     return [...zaznaczone].flatMap((id) => elementy.znajdz(id) ?? []).sort(odNajnizszego);
@@ -43,6 +49,10 @@ export function utworzZaznaczenie(
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
+    const czyZaznaczono = zaznaczone.size > 0;
+    if (wybieranie || czyZaznaczono === ogloszone) return;
+    ogloszone = czyZaznaczono;
+    poCzyZaznaczono(czyZaznaczono);
   }
 
   function zaznacz(identyfikatory: Iterable<string>) {

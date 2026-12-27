@@ -439,3 +439,25 @@ it.each<[string, (p: ReturnType<typeof przygotujZamykajace>) => void]>([
 
   expect(wykonaj).not.toHaveBeenCalled();
 });
+
+it("o zaznaczeniu słychać tylko przy zmianie: po puszczeniu ramki, raz przy przenoszeniu i wcale przy powieleniu", () => {
+  const { plotno, elementy, wykonaj, poCzyZaznaczono, wskaznik, dodajKropke } = przygotuj();
+  wykonaj.mockImplementation(([zmiany]) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany }));
+  dodajKropke("a", 500, 500);
+  dodajKropke("b", 700, 500);
+  plotno.wybierz("zaznaczanie", STYL);
+
+  wskaznik("pointerdown", 10, 10);
+  wskaznik("pointermove", 90, 90);
+  expect(poCzyZaznaczono, "ramka jeszcze trwa").not.toHaveBeenCalled();
+  wskaznik("pointerup", 90, 90);
+  wskaznik("pointerdown", 60, 50);
+  wskaznik("pointermove", 60, 80);
+  wskaznik("pointerup", 60, 80);
+  plotno.naZaznaczeniu("powiel");
+  expect(poCzyZaznaczono.mock.calls).toEqual([[true]]);
+
+  plotno.naZaznaczeniu("usunZaznaczone");
+  expect(poCzyZaznaczono.mock.calls).toEqual([[true], [false]]);
+  plotno.usun();
+});

@@ -21,7 +21,7 @@ function przygotuj() {
   const ukryte: string[][] = [];
   const dlugoscNaTablicy = (piksele: number) => piksele * 10;
   const odswiez = vi.fn();
-  const zaznaczenie = utworzZaznaczenie(elementy, odswiez, dlugoscNaTablicy);
+  const zaznaczenie = utworzZaznaczenie(elementy, odswiez, dlugoscNaTablicy, vi.fn());
   elementy.poZmianie = zaznaczenie.nadaz;
   const otoczenie = {
     styl: STYL,

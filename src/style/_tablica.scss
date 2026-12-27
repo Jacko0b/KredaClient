@@ -1,4 +1,4 @@
-// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania, „Wróć” i przybliżanie.
+// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi i panele przy nim, „Wróć” i przybliżanie.
 @use "sass:color";
 @use "zmienne" as *;
 
@@ -12,9 +12,9 @@ $szerokosc-listy-osob: 328px;
   // Zaznaczone napisy przeglądarka zaczęłaby przeciągać i przerwałaby rysowanie. Pola i tak dają się zaznaczać.
   user-select: none;
 
-  // Odległość panelu rysowania od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
-  --dol-panelu-rysowania: 140px; // nad przybliżaniem, które stoi nad paskiem
-  @media #{$przyblizanie-obok} { --dol-panelu-rysowania: 84px; }
+  // Odległość paneli przy pasku od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
+  --dol-panelu-przy-pasku: 140px; // nad przybliżaniem, które stoi nad paskiem
+  @media #{$przyblizanie-obok} { --dol-panelu-przy-pasku: 84px; }
 
   // —— górny pasek ——————————————————————————————————————————————————————
   // Między panelami da się rysować, bo sam pasek przepuszcza mysz.
@@ -137,7 +137,7 @@ $szerokosc-listy-osob: 328px;
     align-items: flex-end;
     gap: 8px;
     // Kończy się 8 px nad panelem rysowania.
-    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-rysowania) - #{$wysokosc-panelu-rysowania + 8px});
+    max-height: calc(100dvh - var(--gora) - var(--dol-panelu-przy-pasku) - #{$wysokosc-panelu-rysowania + 8px});
     pointer-events: none;
     > * { pointer-events: auto; }
 
@@ -518,14 +518,13 @@ $szerokosc-listy-osob: 328px;
     }
   }
 
-  // —— panel rysowania ——————————————————————————————————————————————
-  // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
-  .panel-rysowania {
+  // —— panele przy pasku narzędzi ——————————————————————————————————————
+  // Wspólne miejsce panelu rysowania i panelu zaznaczenia, które nigdy nie są widoczne razem. Panel jest zakotwiczony
+  // od strony paska, więc nowe rzędy rosną w głąb ekranu.
+  .panel-przy-pasku {
     @include na-srodku-w-poziomie;
-    bottom: var(--dol-panelu-rysowania);
-    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
+    bottom: var(--dol-panelu-przy-pasku);
     display: flex;
-    flex-direction: column;
     gap: 4px;
     padding: 6px;
 
@@ -541,6 +540,10 @@ $szerokosc-listy-osob: 328px;
       right: 0;
       left: 0;
     }
+  }
+  .panel-rysowania {
+    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
+    flex-direction: column;
   }
   .rzad, .kolory {
     display: flex;

@@ -1,5 +1,5 @@
 /** Podział tablicy na kawałki, czyli kwadraty 1024×1024 jednostki. Taki sam podział ma serwer. */
-import type { Obrys } from "./geometria";
+import { suma, type Obrys } from "./geometria";
 
 const BOK = 10240; // w dziesiątych częściach jednostki
 
@@ -24,6 +24,12 @@ export function zakresKawalkow({ x0, y0, x1, y1 }: Obrys): Obrys {
 
 export function obrysKawalka({ x, y }: NumerKawalka): Obrys {
   return { x0: x * BOK, y0: y * BOK, x1: (x + 1) * BOK - 1, y1: (y + 1) * BOK - 1 };
+}
+
+/** Widoczne w obszarze kawałki razem z jednym rzędem zapasu, jako jeden prostokąt. */
+export function obszarZZapasem(obszar: Obrys): Obrys {
+  const { x0, y0, x1, y1 } = zakresKawalkow(obszar);
+  return suma(obrysKawalka({ x: x0 - 1, y: y0 - 1 }), obrysKawalka({ x: x1 + 1, y: y1 + 1 }));
 }
 
 /** Kawałki widoczne w obszarze i jeden rząd zapasu wokół nich. Najpierw widoczne, a w każdej grupie od środka obszaru. */

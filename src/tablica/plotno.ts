@@ -77,6 +77,11 @@ export interface Plotno {
 }
 
 export interface Sluchacze {
+  /**
+   * Płótno naciśnięto. Ekran zamyka to, co ma nad nim otwarte, i zwraca true, jeśli coś zamknął: takie naciśnięcie
+   * rusza narzędzie dopiero po przeciągnięciu.
+   */
+  zamknijOtwarte?(): boolean;
   /** Ktoś zmienił tablicę na tym płótnie. Widać to dopiero, gdy zmiany trafią do `Elementy`. */
   wykonaj(dzialanie: Dzialanie): void;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
@@ -149,6 +154,7 @@ export function utworzPlotno(
   });
   const wskaznik = sluchajWskaznika(kontener, widok, {
     wybraneNarzedzie: () => narzedzie,
+    zamknijOtwarte: () => sluchacze.zamknijOtwarte?.() ?? false,
     reka: lapka({ przesunWidok }),
     przerwij: () => {
       sluchacze.poPorzuceniu?.(mojRuch);

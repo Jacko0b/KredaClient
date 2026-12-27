@@ -36,7 +36,15 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
   const styl = style[rysujace];
   const wlasciciel = rola === "wlasciciel";
 
-  const tablica = useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl });
+  /** Przy zamkniętym panelu stanu nie ruszamy, bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */
+  const zamknijPanel = () => {
+    if (panelOtwarty) setPanelOtwarty(false);
+    return panelOtwarty;
+  };
+
+  const tablica = useTablica({
+    id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl, zamknijOtwarte: zamknijPanel,
+  });
   const { mojKolor } = tablica.stan;
 
   const zmienStyl = (nowy: Ustawienia) => {
@@ -68,13 +76,7 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
         podazajZa={tablica.podazajZa}
         polaczPonownie={tablica.polaczPonownie}
       />
-      {/* Naciśnięcie nie jest zatrzymywane, więc to samo zaczyna kreskę. Przy zamkniętym panelu stanu nie ruszamy,
-          bo nawet ustawienie tej samej wartości potrafi wyrenderować ekran od nowa. */}
-      <div
-        ref={tablica.kontenerRef}
-        className={`plotno ${narzedzie}`}
-        onPointerDown={() => panelOtwarty && setPanelOtwarty(false)}
-      />
+      <div ref={tablica.kontenerRef} className={`plotno ${narzedzie}`} />
       <PasekNarzedzi
         wybrane={wybrane}
         wybierz={setWybrane}

@@ -630,6 +630,7 @@ $szerokosc-listy-osob: 328px;
   // Sześć narzędzi zajmuje cały rząd, więc suwak przechodzi do następnego. W niskim oknie obie części stoją obok siebie.
   .panel-ksztaltow {
     > .rzad { flex-wrap: wrap; }
+    .suwak { flex-basis: 100px; } // nie wciska się w resztkę miejsca za narzędziami
     .rozdzielnik { display: none; }
     @media #{$okno-niskie} {
       width: 480px;

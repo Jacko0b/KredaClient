@@ -26,7 +26,10 @@ interface OpcjeTablicy {
   poKoncu: (koniec: KoniecRozmowy) => void;
   /** Musi być stała między odświeżeniami. */
   poNazwie: (nazwa: string) => void;
-  /** Skrót albo przycisk zaznaczył elementy albo dodaje obraz, więc ekran ma przejść na zaznaczanie. Musi być stała między odświeżeniami. */
+  /**
+   * Skrót albo przycisk zaznaczył elementy lub dodaje obraz, więc ekran ma przejść na zaznaczanie. Musi być stała między
+   * odświeżeniami.
+   */
   poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
   styl: Styl;

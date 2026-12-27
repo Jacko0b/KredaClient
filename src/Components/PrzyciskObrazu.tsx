@@ -3,7 +3,7 @@ import { useRef, type RefObject } from "react";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 
 export interface DodawanieZPaska {
-  /** Tablica nigdy nie jest pusta. */
+  /** Dostaje co najmniej jeden plik. */
   dodajObrazy: (pliki: File[]) => void;
   /** Przycisk, na który wraca fokus z karty wysyłania i z komunikatu. */
   obrazRef: RefObject<HTMLButtonElement | null>;

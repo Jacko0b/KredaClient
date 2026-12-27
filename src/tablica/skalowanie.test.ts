@@ -16,7 +16,7 @@ const calosc = (elementy: Polozony[]): Obrys => elementy.map(({ obrys }) => obry
 const LAMANA = poloz(40, { x: 0, y: 0 }, { x: 0, y: 1000 }, { x: 2000, y: 1000 });
 
 const zmien = (elementy: Polozony[], zmiana: Partial<ZmianaRozmiaru>) =>
-  przeskaluj(elementy, { uchwyt: { x: 1, y: 1 }, droga: { dx: 0, dy: 0 }, proporcje: false, najmniejszy: 80, ...zmiana });
+  przeskaluj(elementy, { uchwyt: { x: 1, y: 1 }, droga: { dx: 0, dy: 0 }, rowno: false, najmniejszy: 80, ...zmiana });
 
 it("część skalowana to obrys bez grubości linii", () => {
   expect(czescSkalowana([LAMANA])).toEqual({ x0: 0, y0: 0, x1: 2000, y1: 1000 });
@@ -28,14 +28,14 @@ it.each<[string, Partial<ZmianaRozmiaru>, Obrys]>([
   ["lewy górny róg", { uchwyt: { x: -1, y: -1 }, droga: { dx: -500, dy: 300 } }, { x0: -520, y0: 280, x1: 2020, y1: 1020 }],
   ["prawy bok", { uchwyt: { x: 1, y: 0 }, droga: { dx: 500, dy: 300 } }, { x0: -20, y0: -20, x1: 2520, y1: 1020 }],
   ["górny bok", { uchwyt: { x: 0, y: -1 }, droga: { dx: 500, dy: 300 } }, { x0: -20, y0: 280, x1: 2020, y1: 1020 }],
-  ["róg z proporcjami, ruch w bok", { proporcje: true, droga: { dx: 500, dy: 0 } }, { x0: -20, y0: -20, x1: 2420, y1: 1220 }],
+  ["róg z proporcjami, ruch w bok", { rowno: true, droga: { dx: 500, dy: 0 } }, { x0: -20, y0: -20, x1: 2420, y1: 1220 }],
   [
     "bok z proporcjami rośnie od środka",
-    { proporcje: true, uchwyt: { x: 1, y: 0 }, droga: { dx: 1000, dy: 0 } },
+    { rowno: true, uchwyt: { x: 1, y: 0 }, droga: { dx: 1000, dy: 0 } },
     { x0: -20, y0: -270, x1: 3020, y1: 1270 },
   ],
   ["daleko za przeciwległym rogiem", { droga: { dx: -9000, dy: -9000 } }, { x0: -20, y0: -20, x1: 100, y1: 100 }],
-  ["to samo z proporcjami", { proporcje: true, droga: { dx: -9000, dy: -9000 } }, { x0: -20, y0: -20, x1: 100, y1: 60 }],
+  ["to samo z proporcjami", { rowno: true, droga: { dx: -9000, dy: -9000 } }, { x0: -20, y0: -20, x1: 100, y1: 60 }],
 ])("%s", (_, zmiana, obrys) => {
   const wynik = zmien([LAMANA], zmiana);
 
@@ -52,7 +52,7 @@ it("element mniejszy niż najmniejszy rozmiar może urosnąć, ale nie zmaleć",
 
 it("prawie płaska kreska z proporcjami nie wystrzela, gdy wskaźnik idzie w poprzek", () => {
   const plaska = poloz(40, { x: 0, y: 0 }, { x: 2000, y: 1 });
-  expect(calosc(zmien([plaska], { proporcje: true, droga: { dx: 0, dy: 1000 } })).x1).toBeLessThan(2030);
+  expect(calosc(zmien([plaska], { rowno: true, droga: { dx: 0, dy: 1000 } })).x1).toBeLessThan(2030);
 });
 
 it("przy różnych grubościach linii przeciwległa krawędź stoi co do jednostki, a wszystko skaluje się razem", () => {
@@ -74,5 +74,5 @@ it("rodzaj, który trzyma proporcje, narzuca je całemu zaznaczeniu", () => {
   const wynik = zmien([LAMANA], { droga: { dx: 500, dy: 0 } });
 
   expect(wynik).not.toEqual(bezShifta);
-  expect(wynik).toEqual(zmien([LAMANA], { proporcje: true, droga: { dx: 500, dy: 0 } }));
+  expect(wynik).toEqual(zmien([LAMANA], { rowno: true, droga: { dx: 500, dy: 0 } }));
 });

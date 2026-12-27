@@ -5,6 +5,7 @@
 import { utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
 import { nachodza, suma, type Obrys, type Punkt } from "./geometria";
+import { zmianyGrotow, type WspolneGroty } from "./groty";
 import type { Dzialanie } from "./historia";
 import { kolorOsoby } from "./koloryOsob";
 import { utworzKursory, type CudzyKursor } from "./kursory";
@@ -13,6 +14,7 @@ import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Styl } from "./rodzaje/styl";
+import type { Groty } from "./rodzaje/strzalka";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
@@ -64,6 +66,8 @@ export interface Plotno {
   odznacz(): void;
   /** Zwraca, czy zaznaczyło elementy. W trakcie ruchu wskaźnikiem nic nie robi. */
   naZaznaczeniu(dzialanie: DzialanieNaZaznaczeniu): boolean;
+  /** Daje takie groty wszystkim zaznaczonym liniom i strzałkom. W trakcie ruchu wskaźnikiem nic nie robi. */
+  zmienGroty(groty: Groty): void;
   usun(): void;
 }
 
@@ -85,6 +89,11 @@ export interface Sluchacze extends SluchaczeWidoku {
   poWskazaniu?(miejsce: Punkt): void;
   /** Czy coś jest zaznaczone: tylko po zmianie, a w czasie ciągnięcia ramki wybierania wcale. Na początku nie jest. */
   poCzyZaznaczono?(czy: boolean): void;
+  /**
+   * Jakie groty mają zaznaczone linie i strzałki, a null, gdy zaznaczone jest coś innego albo nic. Przychodzi wtedy, gdy
+   * `poCzyZaznaczono`: tylko po zmianie. Na początku null.
+   */
+  poGrotach?(groty: WspolneGroty): void;
 }
 
 /** Bez `poczatek` widać początek tablicy w 100%. */
@@ -127,9 +136,7 @@ export function utworzPlotno(
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
-  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, (czy) =>
-    sluchacze.poCzyZaznaczono?.(czy),
-  );
+  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, sluchacze);
   const warstwy = [warstwaTla, warstwaGotowych, warstwaRuszanych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
@@ -284,6 +291,11 @@ export function utworzPlotno(
       else zaznaczenie.zaznacz([]);
     },
     naZaznaczeniu: (dzialanie) => !wskaznik.trwaRuch() && dzialania[dzialanie](),
+    zmienGroty(groty) {
+      if (wskaznik.trwaRuch()) return;
+      const zmiany = zmianyGrotow(zaznaczenie.zaznaczone(), groty);
+      if (zmiany.length > 0) sluchacze.wykonaj([zmiany]);
+    },
     usun() {
       elementy.poZmianie = undefined;
       ruchWidoku.usun();

@@ -1,10 +1,12 @@
 /**
- * Wygląd zaznaczenia: ramka wokół całości i jej uchwyty, obwódki pojedynczych elementów i ramka wybierania. Wymiary są
- * w pikselach ekranu, więc wszystko wygląda tak samo przy każdym przybliżeniu.
+ * Wygląd zaznaczenia: ramka wokół całości i jej uchwyty, uchwyty na końcach linii, obwódki pojedynczych elementów i ramka
+ * wybierania. Wymiary są w pikselach ekranu, więc wszystko wygląda tak samo przy każdym przybliżeniu.
  */
 import { czescWspolna, nachodza, otoczenie, powieksz, pusty, type Obrys } from "./geometria";
+import { ODSTEP_UCHWYTU, srodkiUchwytow, type KoniecLinii } from "./konceLinii";
+import type { Konce } from "./rodzaje/rodzaj";
 import { LINIA_RAMKI, liniaRamki, ODSTEP_RAMKI, srodekUchwytu, type Uchwyt } from "./uchwyty";
-import { obszarWUkladzie, type Uklad } from "./widok";
+import { obszarWUkladzie, punktWUkladzie, type Uklad } from "./widok";
 
 const KOLOR = "#f76c00"; // $color-front
 const KOLOR_TRZYMANEGO = "#ffcc00"; // $color-active
@@ -16,8 +18,11 @@ const ROGI = 4;
 const KWADRAT = { bok: 12, rogi: 3 };
 /** Uchwyt w środku boku leży wzdłuż niego. */
 const PASTYLKA = { dlugosc: 18, grubosc: 8, rogi: 4 };
-/** Tak daleko od obrysu elementów może sięgać to, co narysowano, razem z wygładzonym brzegiem. Najdalej uchwyt w rogu. */
-export const ZASIEG_RAMKI = ODSTEP_RAMKI - LINIA_RAMKI / 2 + KWADRAT.bok / 2 + BIEL + 1;
+/** Średnica uchwytu na końcu linii. */
+const KOLKO = 12;
+/** Tak daleko od obrysu elementów może sięgać to, co narysowano, razem z wygładzonym brzegiem. Najdalej uchwyt. */
+export const ZASIEG_RAMKI =
+  Math.max(ODSTEP_RAMKI - LINIA_RAMKI / 2 + KWADRAT.bok / 2, ODSTEP_UCHWYTU + KOLKO / 2) + BIEL + 1;
 
 const ODSTEP_OBWODKI = 3;
 const LINIA_OBWODKI = 1;
@@ -51,12 +56,32 @@ export function narysujUchwyty(
       // Linia leży w całości wewnątrz wymiarów uchwytu.
       const [bokX, bokY] = [(szerokosc - LINIA_RAMKI) * gestosc, (wysokosc - LINIA_RAMKI) * gestosc];
       ctx.roundRect(srodek.x - bokX / 2, srodek.y - bokY / 2, bokX, bokY, (rogi - LINIA_RAMKI / 2) * gestosc);
-      pociagnij(ctx, "#ffffff", (LINIA_RAMKI + 2 * BIEL) * gestosc);
-      ctx.fillStyle = trzymany ? KOLOR_TRZYMANEGO : "#ffffff";
-      ctx.fill();
-      pociagnij(ctx, KOLOR, LINIA_RAMKI * gestosc);
+      wypelnijUchwyt(ctx, trzymany, gestosc);
     });
   }
+}
+
+/** Kółka za końcami zaznaczonej linii, w miejscu ramki. */
+export function narysujUchwytyKoncow(
+  ctx: CanvasRenderingContext2D, konce: Konce, trzymany: KoniecLinii | null, uklad: Uklad, gestosc: number,
+) {
+  const [poczatek, koniec] = [punktWUkladzie(uklad, konce.poczatek), punktWUkladzie(uklad, konce.koniec)];
+  const srodki = srodkiUchwytow({ poczatek, koniec }, gestosc);
+  for (const ktory of ["poczatek", "koniec"] as const) {
+    const { x, y } = srodki[ktory];
+    wPikselachPlotna(ctx, () => {
+      ctx.arc(x, y, ((KOLKO - LINIA_RAMKI) / 2) * gestosc, 0, 2 * Math.PI);
+      wypelnijUchwyt(ctx, ktory === trzymany, gestosc);
+    });
+  }
+}
+
+/** Ścieżka biegnie środkiem linii uchwytu. */
+function wypelnijUchwyt(ctx: CanvasRenderingContext2D, trzymany: boolean, gestosc: number) {
+  pociagnij(ctx, "#ffffff", (LINIA_RAMKI + 2 * BIEL) * gestosc);
+  ctx.fillStyle = trzymany ? KOLOR_TRZYMANEGO : "#ffffff";
+  ctx.fill();
+  pociagnij(ctx, KOLOR, LINIA_RAMKI * gestosc);
 }
 
 function wymiaryUchwytu({ x, y }: Uchwyt) {

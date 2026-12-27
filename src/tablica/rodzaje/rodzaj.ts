@@ -1,6 +1,12 @@
 /** Co musi umieć każdy rodzaj elementu. Dzięki temu rysowanie i narzędzia działają ze wszystkimi tak samo. */
 import type { Obrys, Punkt } from "../geometria";
 
+/** Końce elementu, który jest prostą linią. */
+export interface Konce {
+  poczatek: Punkt;
+  koniec: Punkt;
+}
+
 /** Elementy się nie zmieniają: przesunięcie lub nowy wygląd to nowy obiekt z tym samym `id`. */
 export interface Rodzaj<Element> {
   /** Rysuje element na płótnie ustawionym na współrzędne tablicy. Tego, co leży poza `obszar`, i tak nie będzie widać. */
@@ -16,4 +22,9 @@ export interface Rodzaj<Element> {
   skaluj(element: Element, skalaX: number, skalaY: number, wzgledem: Punkt): Element;
   /** Zmiana rozmiaru zaznaczenia z tym elementem zawsze zachowuje proporcje. */
   trzymaProporcje?: true;
+  /** Ma je rodzaj, który zaznaczony sam zamiast ramki dostaje uchwyty na dwóch końcach. */
+  konce?: {
+    podaj(element: Element): Konce;
+    zmien(element: Element, konce: Konce): Element;
+  };
 }

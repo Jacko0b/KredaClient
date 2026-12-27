@@ -6,10 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
+import type { WspolneGroty } from "../tablica/groty";
 import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/styl";
+import type { Groty } from "../tablica/rodzaje/strzalka";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
 
@@ -45,6 +47,7 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
   const [zaznaczono, setZaznaczono] = useState(false);
+  const [groty, setGroty] = useState<WspolneGroty>(null);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
@@ -89,6 +92,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poCzyZaznaczono: setZaznaczono,
+      poGrotach: setGroty,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -117,6 +121,8 @@ export function useTablica(opcje: OpcjeTablicy) {
   const naZaznaczeniu = useCallback((dzialanie: DzialanieNaZaznaczeniu) => {
     if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
   }, [poZaznaczeniu]);
+
+  const zmienGroty = (nowe: Groty) => plotnoRef.current!.zmienGroty(nowe);
 
   useEffect(() => {
     const sluchanie = new AbortController();
@@ -158,10 +164,10 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaCofnac,
     moznaPonowic,
     moznaWrocic,
-    zaznaczono,
+    /** Tylko gdy coś jest zaznaczone. */
+    zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty } : undefined,
     cofnij,
     ponow,
-    naZaznaczeniu,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
     podazajZa: (konto: number | null) => rozmowaRef.current?.podazajZa(konto),

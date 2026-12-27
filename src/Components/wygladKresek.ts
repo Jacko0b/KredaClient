@@ -5,12 +5,14 @@ import type { Styl } from "../tablica/rodzaje/styl";
 /** Panel, w którym wybiera się narzędzie rysowania i jego styl. Otwiera go przycisk w pasku. */
 export type NazwaPanelu = "rysowanie" | "ksztalty";
 
-/** Ołówek i zakreślacz mają własny styl, a kształty jeden wspólny. */
+/** Ołówek i zakreślacz mają własny styl, a kształty razem z liniami jeden wspólny. */
 export type NazwaStylu = "olowek" | "zakreslacz" | "ksztalty";
 
 export const PANELE: Record<NazwaPanelu, { etykieta: string; narzedzia: NarzedzieRysowania[] }> = {
   rysowanie: { etykieta: "Narzędzia rysowania", narzedzia: ["olowek", "zakreslacz"] },
-  ksztalty: { etykieta: "Rodzaj i wygląd kształtu", narzedzia: ["prostokat", "kolo"] },
+  ksztalty: { etykieta: "Rodzaj i wygląd kształtu", narzedzia: [
+    "prostokat", "kolo", "linia", "strzalka", "strzalkaWstecz", "strzalkaObustronna",
+  ] },
 };
 
 export const NARZEDZIA: Record<NarzedzieRysowania, { nazwa: string; ikona: string; styl: NazwaStylu }> = {
@@ -18,6 +20,10 @@ export const NARZEDZIA: Record<NarzedzieRysowania, { nazwa: string; ikona: strin
   zakreslacz: { nazwa: "Zakreślacz", ikona: "/zakreslacz.svg", styl: "zakreslacz" },
   prostokat: { nazwa: "Prostokąt", ikona: "/prostokat.svg", styl: "ksztalty" },
   kolo: { nazwa: "Koło", ikona: "/kolo.svg", styl: "ksztalty" },
+  linia: { nazwa: "Linia", ikona: "/linia.svg", styl: "ksztalty" },
+  strzalka: { nazwa: "Strzałka", ikona: "/grot-koniec.svg", styl: "ksztalty" },
+  strzalkaWstecz: { nazwa: "Strzałka z grotem na początku", ikona: "/grot-poczatek.svg", styl: "ksztalty" },
+  strzalkaObustronna: { nazwa: "Strzałka z dwoma grotami", ikona: "/grot-oba.svg", styl: "ksztalty" },
 };
 
 const KOLORY_OLOWKA = [

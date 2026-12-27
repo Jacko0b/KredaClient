@@ -7,12 +7,13 @@ import { suma, type Obrys, type Odcinek, type Punkt } from "./geometria";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Uchwyt } from "./uchwyty";
 
-export interface ZmianaRozmiaru {
-  uchwyt: Uchwyt;
+export interface ZmianaRozmiaru<KtoryUchwyt = Uchwyt> {
+  uchwyt: KtoryUchwyt;
   /** Droga wskaźnika od naciśnięcia uchwytu. */
   droga: Odcinek;
-  proporcje: boolean;
-  /** Dłuższy bok części skalowanej nie zmaleje poniżej tej długości, a bez zachowania proporcji żaden. */
+  /** Ramka zachowuje proporcje, a linia biegnie w kierunku co 45 stopni. */
+  rowno: boolean;
+  /** Dłuższy bok części skalowanej ani linia nie zmaleje poniżej tej długości, a bez zachowania proporcji żaden bok. */
   najmniejszy: number;
 }
 
@@ -36,7 +37,7 @@ export function przeskaluj(elementy: Polozony[], zmiana: ZmianaRozmiaru): Polozo
   const przed = elementy.map(({ obrys }) => obrys).reduce(suma);
   const skala = skalaZmiany(czescSkalowana(elementy), {
     ...zmiana,
-    proporcje: zmiana.proporcje || elementy.some(({ element }) => rodzajElementu(element).trzymaProporcje),
+    rowno: zmiana.rowno || elementy.some(({ element }) => rodzajElementu(element).trzymaProporcje),
   });
   const skalowane = elementy.map(({ element }) =>
     rodzajElementu(element).skaluj(element, skala.x, skala.y, { x: przed.x0, y: przed.y0 }),
@@ -62,10 +63,10 @@ function powrot(ciagnieta: Uchwyt["x"], przed0: number, przed1: number, po0: num
   return Math.round((przed0 + przed1 - po0 - po1) / 2);
 }
 
-function skalaZmiany(skalowana: Obrys, { uchwyt, droga, proporcje, najmniejszy }: ZmianaRozmiaru): Punkt {
+function skalaZmiany(skalowana: Obrys, { uchwyt, droga, rowno, najmniejszy }: ZmianaRozmiaru): Punkt {
   const szerokosc = skalowana.x1 - skalowana.x0;
   const wysokosc = skalowana.y1 - skalowana.y0;
-  if (!proporcje) {
+  if (!rowno) {
     return {
       x: ograniczona(droga.dx * uchwyt.x, szerokosc, szerokosc, najmniejszy),
       y: ograniczona(droga.dy * uchwyt.y, wysokosc, wysokosc, najmniejszy),

@@ -5,7 +5,7 @@ import type { ElementTablicy } from "../rodzaje";
 import type { PunktKreski } from "../rodzaje/kreska";
 import type { Styl } from "../rodzaje/styl";
 import type { ZmianaRozmiaru } from "../skalowanie";
-import type { Uchwyt } from "../uchwyty";
+import type { DowolnyUchwyt } from "../uchwyty";
 
 /** Miejsce na tablicy i nacisk, jeśli to pen. */
 export interface PunktWskaznika extends PunktKreski {
@@ -15,8 +15,11 @@ export interface PunktWskaznika extends PunktKreski {
   shift?: true;
 }
 
-/** Co złapie naciśnięcie: element do przesunięcia albo uchwyt, który ciągnie się w podanym kierunku, nazwanym jak w CSS. */
-export type Zlapane = "element" | "nwse" | "nesw" | "ns" | "ew";
+/**
+ * Co złapie naciśnięcie: element do przesunięcia, koniec linii albo uchwyt ramki, który ciągnie się w podanym kierunku,
+ * nazwanym jak w CSS.
+ */
+export type Zlapane = "element" | "koniecLinii" | "nwse" | "nesw" | "ns" | "ew";
 
 export interface Narzedzie {
   /** Narzędzie przesuwa tablicę, zamiast ją zmieniać: dostaje jeden punkt na ruch i ma inny kursor. */
@@ -51,22 +54,22 @@ export interface Otoczenie {
   /** Dodaje element do zaznaczenia, a zaznaczony odejmuje. */
   przelacz(id: string): void;
   zaznaczony(id: string): boolean;
-  /** Czy punkt leży w ramce zaznaczenia. */
+  /** Czy punkt leży w ramce zaznaczenia. Zaznaczona sama linia jej nie ma. */
   wRamce(punkt: Punkt): boolean;
   /**
    * Pokazuje ramkę wybierania i zaznacza to, co leży w niej w całości. Z `przelacza` zaznaczone odejmuje, niezaznaczone
    * dodaje, a resztę zostawia. Zawsze liczy od zaznaczenia sprzed ramki. Null kończy wybieranie i zostawia jego wynik.
    */
   wybieraj(ramka: Obrys | null, przelacza?: boolean): void;
-  /** Uchwyt ramki zaznaczenia, w którego pole o tym promieniu na tablicy trafia punkt. */
-  uchwytPod(punkt: Punkt, promien: number): Uchwyt | undefined;
+  /** Uchwyt ramki zaznaczenia albo końca linii, w którego pole o tym promieniu na tablicy trafia punkt. */
+  uchwytPod(punkt: Punkt, promien: number): DowolnyUchwyt | undefined;
   /**
    * Pokazuje zaznaczone elementy przesunięte o tyle od miejsc, w których były przy pierwszym wywołaniu, tylko na tym
    * ekranie.
    */
   przenies(droga: Odcinek): void;
   /** Tak samo pokazuje je w nowym rozmiarze, liczonym od tego, który miały przy pierwszym wywołaniu. */
-  zmienRozmiar(zmiana: ZmianaRozmiaru): void;
+  zmienRozmiar(zmiana: ZmianaRozmiaru<DowolnyUchwyt>): void;
   /**
    * Przenoszone albo skalowane elementy bez tych, które ktoś w tym czasie usunął: `zlapane` sprzed ruchu, a `rysowane`
    * w tej samej kolejności i w nowym rozmiarze.

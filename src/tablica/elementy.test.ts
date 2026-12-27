@@ -1,14 +1,16 @@
 /** Testy pamięci elementów: moje niepotwierdzone zmiany nad stanem serwera, kolejność i to, co trzeba narysować od nowa. */
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmiana } from "./elementy";
 import { WSZYSTKO } from "./geometria";
 import { kreska, kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
+import { ksztaltMiedzy } from "./rodzaje/ksztalt";
+import { strzalkaMiedzy } from "./rodzaje/strzalka";
 
 const BOK = 10240; // kawałka
 const kropka = (id: string, x = 0) =>
   kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, [{ x, y: 0 }]);
 const OBRYS_KROPKI = { x0: -10, y0: -10, x1: 10, y1: 10 }; // w punkcie 0,0
-const zSerwera = (id: string, kolejnosc: number, x = 0): Kreska & ElementZSerwera => ({ ...kropka(id, x), kolejnosc });
+const zSerwera = (id: string, kolejnosc: number, x = 0): Kreska & ElementZSerwera => ({ ...kropka(id, x), kolejnosc, wersja: 0 });
 const dodaj = (element: ElementZSerwera): Zmiana<ElementZSerwera> => ({ operacja: "dodaj", element });
 const lista = (...zmiany: MojaZmiana[]): Lista => ({ id: crypto.randomUUID(), zmiany });
 
@@ -55,7 +57,7 @@ it("potwierdzona zmiana wygląda tak samo, więc niczego nie rysuje od nowa", ()
   elementy.wykonaj(moja);
   rysuj.mockClear();
 
-  elementy.zatwierdz(moja, { a: 5 });
+  elementy.zatwierdz(moja, { a: 5 }, 1);
   expect(rysuj).not.toHaveBeenCalled();
 
   elementy.przyjmij([dodaj(zSerwera("nad", 6)), dodaj(zSerwera("pod", 4))]);
@@ -68,7 +70,7 @@ it("moja kreska, która po potwierdzeniu trafia pod cudzą, rysuje się od nowa"
   elementy.przyjmij([dodaj(zSerwera("cudza", 6))]);
   expect(widoczne()).toEqual(["cudza", "moja"]);
 
-  elementy.zatwierdz(moja, { moja: 5 });
+  elementy.zatwierdz(moja, { moja: 5 }, 1);
 
   expect(widoczne()).toEqual(["moja", "cudza"]);
   expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
@@ -124,7 +126,7 @@ it("poza podanymi kawałkami leży to, co nie zachodzi na żaden z nich, także 
   const poza = (x: number) => elementy.zSerweraPoza([{ x, y: 0 }, { x, y: -1 }]).map(({ element }) => element.id).sort();
 
   expect(poza(0), "serwer ma jeszcze stare miejsce").toEqual(["obok"]);
-  elementy.zatwierdz(przesuniecie, { przesuwany: 3 });
+  elementy.zatwierdz(przesuniecie, { przesuwany: 3 }, 1);
   expect(poza(0)).toEqual(["obok", "przesuwany"]);
   expect(poza(200)).toHaveLength(4);
 });
@@ -144,7 +146,7 @@ it("moje niepotwierdzone przesunięcie zachowuje wygląd, który ktoś zmienił 
 
   elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera("a", 1, 500), kolor: "#ff0000" } }]);
   expect(elementy.znajdz("a")!.element).toMatchObject({ x: 100, kolor: "#ff0000" });
-  elementy.zatwierdz(przesuniecie, { a: 1 });
+  elementy.zatwierdz(przesuniecie, { a: 1 }, 1);
 
   expect(elementy.znajdz("a")!.element).toMatchObject({ x: 100, kolor: "#ff0000" });
 });
@@ -183,7 +185,7 @@ it("przywrócony element od razu leży na dawnym miejscu, także gdy serwer poda
   elementy.wykonaj(lista({ operacja: "usun", id: "a" }));
   elementy.wykonaj(lista({ operacja: "dodaj", id: "a" }));
   elementy.przyjmij([dodaj(zSerwera("nad", 6))]);
-  elementy.zatwierdz(dodanie, { a: 5 });
+  elementy.zatwierdz(dodanie, { a: 5 }, 1);
 
   expect(widoczne()).toEqual(["a", "nad"]);
 });
@@ -203,12 +205,12 @@ it("przywrócenie, którego serwer nie wykonał, znika, a pozostałe z tej samej
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
   const usuniecie = lista({ operacja: "usun", id: "a" }, { operacja: "usun", id: "b" });
   elementy.wykonaj(usuniecie);
-  elementy.zatwierdz(usuniecie, {});
+  elementy.zatwierdz(usuniecie, {}, 1);
   const powrot = lista({ operacja: "dodaj", id: "b" }, { operacja: "dodaj", id: "a" });
   elementy.wykonaj(powrot);
   expect(widoczne()).toEqual(["a", "b"]);
 
-  elementy.zatwierdz(powrot, { b: 2 });
+  elementy.zatwierdz(powrot, { b: 2 }, 1);
 
   expect(widoczne()).toEqual(["b"]);
 });
@@ -232,8 +234,8 @@ it("przeniesiony element od razu leży nad albo pod wszystkim i odświeża swoje
   expect(widoczne()).toEqual(["c", "b", "a"]);
   expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI] });
   rysuj.mockClear();
-  elementy.zatwierdz(wierzch, { a: 4 });
-  elementy.zatwierdz(spod, { c: -1 });
+  elementy.zatwierdz(wierzch, { a: 4 }, 1);
+  elementy.zatwierdz(spod, { c: -1 }, 1);
 
   expect(widoczne()).toEqual(["c", "b", "a"]);
   expect(rysuj).not.toHaveBeenCalled();
@@ -258,12 +260,12 @@ it("bez połączenia cofa i ponawia też kolejność elementu, którego miejsca 
   const ponowione = wykonana(cofniecie(cofniete, "a"));
   expect(widoczne()).toEqual(["b", "a"]);
 
-  elementy.zatwierdz(dodanie, { a: 1, b: 2 });
-  elementy.zatwierdz(wierzch, { a: 3 });
+  elementy.zatwierdz(dodanie, { a: 1, b: 2 }, 1);
+  elementy.zatwierdz(wierzch, { a: 3 }, 1);
   expect(widoczne()).toEqual(["b", "a"]);
   elementy.wycofaj(ponowione);
   expect(widoczne()).toEqual(["a", "b"]);
-  elementy.zatwierdz(cofniete, { a: 1 });
+  elementy.zatwierdz(cofniete, { a: 1 }, 1);
 
   wykonana(cofniecie(cofniete, "a"));
   expect(elementy.znajdz("a")!.kolejnosc, "miejsce podane przez serwer").toBe(3);
@@ -274,7 +276,7 @@ it("przesunięcie po zmianie kolejności dostaje miejsce, które serwer podał d
   const wierzch = wykonana(naWierzch("a"));
   wykonana({ operacja: "przesun", id: "a", x: 5, y: 0 });
 
-  elementy.zatwierdz(wierzch, { a: 3 });
+  elementy.zatwierdz(wierzch, { a: 3 }, 1);
 
   expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 3, element: { x: 5 } });
 });
@@ -299,7 +301,7 @@ it("element usunięty przez kogoś przed zapisem mojego przeniesienia znika od r
 
   elementy.przyjmij([{ operacja: "usun", id: "b" }]);
   expect(widoczne()).toEqual(["c", "a"]);
-  elementy.zatwierdz(wierzch, { a: 4 });
+  elementy.zatwierdz(wierzch, { a: 4 }, 1);
   expect(widoczne()).toEqual(["c", "a"]);
   wykonana(cofniecie(wierzch, "b"), cofniecie(wierzch, "a"));
 
@@ -317,11 +319,11 @@ it("po odrzuconym przeniesieniu wraca dawna kolejność", () => {
 it("cofnięcie, którego serwer już nie pamięta, wraca do tego, co ma serwer", () => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
   const wierzch = wykonana(naWierzch("a"));
-  elementy.zatwierdz(wierzch, { a: 3 });
+  elementy.zatwierdz(wierzch, { a: 3 }, 1);
   const cofniete = wykonana(cofniecie(wierzch, "a"));
   expect(widoczne()).toEqual(["a", "b"]);
 
-  elementy.zatwierdz(cofniete, {});
+  elementy.zatwierdz(cofniete, {}, 1);
 
   expect(widoczne()).toEqual(["b", "a"]);
 });
@@ -332,12 +334,12 @@ it.each<[string, MojaZmiana]>([
   ["przeniesienie na wierzch", naWierzch("a")],
 ])("%s wycofane po niepotwierdzonym przywróceniu nie zostawia śladu", (_, zmiana) => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
-  elementy.zatwierdz(wykonana({ operacja: "usun", id: "a" }), {});
+  elementy.zatwierdz(wykonana({ operacja: "usun", id: "a" }), {}, 1);
   const przywrocenie = wykonana({ operacja: "dodaj", id: "a" });
 
   elementy.wycofaj(wykonana(zmiana));
   expect(elementy.znajdz("a")).toMatchObject({ kolejnosc: 1, element: { x: 0 } });
-  elementy.zatwierdz(przywrocenie, { a: 1 });
+  elementy.zatwierdz(przywrocenie, { a: 1 }, 1);
 
   const naSerwerze = elementy.zSerwera(WSZYSTKO).find(({ element }) => element.id === "a");
   expect(naSerwerze).toMatchObject({ kolejnosc: 1, element: { x: 0 } });
@@ -346,7 +348,7 @@ it.each<[string, MojaZmiana]>([
 it("zmiana elementu zapomnianego po odejściu daleko zaczyna się od jego ostatniego stanu z serwera", () => {
   elementy.przyjmij([dodaj(zSerwera("a", 1)), dodaj(zSerwera("b", 2))]);
   const wierzch = wykonana(naWierzch("a"));
-  elementy.zatwierdz(wierzch, { a: 3 });
+  elementy.zatwierdz(wierzch, { a: 3 }, 1);
   elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
 
   elementy.wycofaj(wykonana({ operacja: "przesun", id: "a", x: 500, y: 0 }));
@@ -382,4 +384,84 @@ it("zmiany elementu, którego dodanie serwer odrzucił, są niewykonalne", () =>
 
   expect(widoczne()).toEqual([]);
   expect(elementy.wykonalne(przesuniecie.zmiany)).toEqual([]);
+});
+
+describe("strzałka przypięta końcem do lewego boku kształtu", () => {
+  const STYL = { kolor: "#000000", grubosc: 20, krycie: 100 };
+  const cel = ksztaltMiedzy("cel", "prostokat", STYL, { x: 1000, y: 0 }, { x: 1200, y: 200 });
+  const strzalka = strzalkaMiedzy("s", "koniec", STYL, { x: 0, y: 100 }, { x: 1000, y: 100 }, {
+    koniec: { element: "cel", x: 0, y: 0.5 },
+  });
+  const przesunCel = (x: number) => lista({ operacja: "przesun", id: "cel", x, y: 0 });
+  const koniec = () => {
+    const widoczna = elementy.znajdz("s")!.element as typeof strzalka;
+    return widoczna.x + widoczna.dx;
+  };
+  /** Strzałka tak, jak ją przysyła serwer po dopasowaniu do celu. */
+  const dopasowana = (dx: number, wersja: number): Zmiana<ElementZSerwera> =>
+    ({ operacja: "zmien", element: { ...strzalka, dx, kolejnosc: 1, wersja } });
+
+  beforeEach(() => {
+    elementy.przyjmij([
+      dodaj({ ...strzalka, kolejnosc: 1, wersja: 1 }),
+      dodaj({ ...cel, kolejnosc: 2, wersja: 1 }),
+    ]);
+  });
+
+  it("idzie za nim przed odpowiedzią serwera i nie wraca ani na chwilę, gdy ta przyjdzie", () => {
+    const moja = przesunCel(1500);
+    elementy.wykonaj(moja);
+    expect(koniec()).toBe(1500);
+
+    rysuj.mockClear();
+    elementy.przyjmij([dopasowana(1500, 2)]);
+    expect(koniec()).toBe(1500);
+    elementy.zatwierdz(moja, { cel: 2 }, 2);
+    expect(koniec()).toBe(1500);
+  });
+
+  it("widać ją w nowym miejscu, a w dawnym nie", () => {
+    elementy.wykonaj(lista({ operacja: "przesun", id: "cel", x: -2000, y: 0 }));
+
+    expect(elementy.wObszarze({ x0: -900, y0: 90, x1: -700, y1: 110 }).map(({ id }) => id)).toEqual(["s"]);
+    expect(elementy.wObszarze({ x0: 700, y0: 90, x1: 900, y1: 110 })).toEqual([]);
+  });
+
+  it("wraca razem z nim, gdy serwer odrzuci listę", () => {
+    const moja = przesunCel(1500);
+    elementy.wykonaj(moja);
+    elementy.wycofaj(moja);
+
+    expect(koniec()).toBe(1000);
+  });
+
+  it("jej własna zmiana z tej samej listy nie nadpisuje poprawki z serwera", () => {
+    const moja = lista({ operacja: "naWierzch", id: "s" }, { operacja: "przesun", id: "cel", x: 1500, y: 0 });
+    elementy.wykonaj(moja);
+    elementy.przyjmij([dopasowana(1500, 2)]);
+    elementy.zatwierdz(moja, { s: 1, cel: 2 }, 2);
+
+    expect(koniec()).toBe(1500);
+  });
+
+  it("bez połączenia liczy się po każdej liście osobno, więc odpięta zostaje tam, gdzie wtedy była", () => {
+    elementy.wykonaj(przesunCel(1500));
+    elementy.wykonaj(lista({ operacja: "naWierzch", id: "s" }));
+    elementy.wykonaj(lista({ operacja: "usun", id: "cel" }));
+    expect(koniec()).toBe(1500);
+    expect(elementy.znajdz("s")!.element).not.toHaveProperty("przypiecia");
+
+    elementy.wykonaj(lista({ operacja: "przesun", id: "s", x: 10, y: 100 }));
+    expect(koniec()).toBe(1510);
+  });
+
+  it("po cofnięciu usunięcia celu znów jest przypięta", () => {
+    const usuniecie = lista({ operacja: "usun", id: "cel" });
+    const powrot = elementy.odwroc(usuniecie);
+    elementy.wykonaj(usuniecie);
+    elementy.wykonaj(lista(...powrot));
+    elementy.wykonaj(przesunCel(1700));
+
+    expect(koniec()).toBe(1700);
+  });
 });

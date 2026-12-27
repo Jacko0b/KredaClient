@@ -1,11 +1,14 @@
 /**
  * Jedyne miejsce ze stanem elementów tablicy. O każdym pamięta, co ma serwer i co zmieniłem ja, a serwer jeszcze tego nie
- * potwierdził. Na ekranie wygrywa moja zmiana, więc nie czeka na sieć, a po odrzuceniu wraca stan serwera.
+ * potwierdził. Na ekranie wygrywa moja zmiana, więc nie czeka na sieć, a po odrzuceniu wraca stan serwera. Strzałki
+ * przypięte do elementów, które ruszyłem, do potwierdzenia idą za nimi tutaj, a potem przesuwa je serwer.
  */
 import { nachodza, otoczenie, type Obrys, type Punkt } from "./geometria";
 import { obrysKawalka, type NumerKawalka } from "./kawalki";
+import { dociagniety } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import { SpisKawalkow } from "./spisKawalkow";
+import { SpisPrzypiec } from "./spisPrzypiec";
 
 /** Jedna operacja z listy zmian opisanej w PROTOKOL.md serwera. */
 export type Zmiana<Element = ElementTablicy> =
@@ -29,8 +32,8 @@ export interface Lista {
   zmiany: MojaZmiana[];
 }
 
-/** `kolejnosc` mówi, co leży wyżej. Ustala ją serwer. */
-export type ElementZSerwera = ElementTablicy & { kolejnosc: number };
+/** `kolejnosc` mówi, co leży wyżej, a `wersja`, po której liście element jest taki. Ustala je serwer. */
+export type ElementZSerwera = ElementTablicy & { kolejnosc: number; wersja: number };
 
 /** Co po zmianach trzeba narysować. */
 export interface DoNarysowania {
@@ -51,17 +54,23 @@ export interface Polozony {
 interface Moja {
   lista: Lista;
   zmiana: MojaZmiana;
+  /** Późniejsza lista ma większy. */
+  numerListy: number;
   /** Miejsce w kolejności, jeśli ta zmiana daje elementowi nowe. Prawdziwe poda dopiero serwer. */
   tymczasowe: number;
-  /** Co widać po tej zmianie. */
+  /** Element po tej zmianie. */
   stan: Polozony | null;
 }
 
 /** `null` w miejscu elementu znaczy, że go nie ma. */
 interface Wpis {
   zSerwera: Polozony | null;
+  /** Wersja ostatniego stanu, który przysłał serwer. */
+  wersja: number;
   /** Od najstarszej. */
   moje: Moja[];
+  /** To, co widać: ostatnia moja zmiana albo stan z serwera, z końcami na celach, które ruszyłem. */
+  widoczny: Polozony | null;
 }
 
 /** Dalej od zera niż wszystkie miejsca z serwera leżą tymczasowe: dodatnie nad nimi, a ujemne pod nimi. */
@@ -74,7 +83,9 @@ export class Elementy {
   private wpisy = new Map<string, Wpis>();
   /** Te same wpisy według miejsca. Każdy leży tam, gdzie go widać, i tam, gdzie ma go serwer. */
   private wKawalkach = new SpisKawalkow<Wpis>();
+  private przypiecia = new SpisPrzypiec();
   private niepotwierdzone = new Set<Lista>();
+  private ostatniNumerListy = 0;
   /**
    * Ostatni stan z serwera tych elementów, które sam zmieniałem, bez moich niepotwierdzonych zmian. Zostaje po usunięciu
    * i po odejściu daleko, więc przywrócony element widać od razu.
@@ -95,9 +106,10 @@ export class Elementy {
   /** Moja zmiana: widać ją od razu, a na odpowiedź serwera czeka do `zatwierdz` albo `wycofaj`. */
   wykonaj(lista: Lista) {
     this.niepotwierdzone.add(lista);
+    const numerListy = ++this.ostatniNumerListy;
     this.popraw(lista.zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       const tymczasowe = zmiana.operacja === "podSpod" ? --this.mojaNajnizsza : ++this.mojaNajwyzsza;
-      wpis.moje.push({ lista, zmiana, tymczasowe, stan: null });
+      wpis.moje.push({ lista, zmiana, numerListy, tymczasowe, stan: null });
     }]));
   }
 
@@ -110,11 +122,32 @@ export class Elementy {
     let ostatni = this.zapamietane.get(id);
     let jest = wpis.zSerwera !== null;
     for (const moja of wpis.moje) {
-      if (ostatni) this.zapamietajMiejsce(moja, ostatni);
+      if (ostatni) {
+        ostatni = this.zaMoimiCelami(ostatni, moja.numerListy);
+        this.zapamietajMiejsce(moja, ostatni);
+      }
       moja.stan = this.poMojej(moja, ostatni, jest);
       ostatni = moja.stan ?? ostatni;
       jest = moja.stan !== null;
     }
+    const surowy = bezDociagania(wpis);
+    wpis.widoczny = surowy && this.zaMoimiCelami(surowy, Infinity);
+  }
+
+  /** Strzałka z końcami tam, gdzie dopasowałby je serwer po moich listach wcześniejszych niż podana. */
+  private zaMoimiCelami(polozony: Polozony, przedLista: number): Polozony {
+    const element = dociagniety(polozony.element, (id) => this.mojCel(id, przedLista));
+    return element === polozony.element ? polozony : poloz(element, polozony.kolejnosc);
+  }
+
+  /**
+   * Null, gdy celu już nie ma. Undefined, gdy go nie ruszałem: strzałka z serwera jest wtedy dopasowana, a zapamiętany cel, na
+   * który nie patrzę, może być nieaktualny.
+   */
+  private mojCel(id: string, przedLista: number): ElementTablicy | null | undefined {
+    const moja = this.wpisy.get(id)?.moje.filter(({ numerListy }) => numerListy < przedLista).pop();
+    if (moja) return moja.stan?.element ?? null;
+    return this.usunietePrzezInnych.has(id) ? null : undefined;
   }
 
   private zapamietajMiejsce({ lista, zmiana }: Moja, { kolejnosc }: Polozony) {
@@ -160,12 +193,15 @@ export class Elementy {
     return this.znajdz(id) ?? this.zapamietane.get(id);
   }
 
-  /** Serwer zapisał moją listę i podał miejsca w kolejności tych jej elementów, które zmienił i które są na tablicy. */
-  zatwierdz(lista: Lista, kolejnosc: Record<string, number>) {
+  /**
+   * Serwer zapisał moją listę jako podaną wersję tablicy i podał miejsca w kolejności tych jej elementów, które zmienił i które
+   * są na tablicy. Strzałkę, którą sam dopasował do celu, przysłał wcześniej w tej samej wersji, więc ta zostaje.
+   */
+  zatwierdz(lista: Lista, kolejnosc: Record<string, number>, wersja: number) {
     this.zdejmij(lista, (wpis, id, stan) => {
       if (!stan) {
         wpis.zSerwera = null;
-      } else if (id in kolejnosc) {
+      } else if (id in kolejnosc && wpis.wersja < wersja) {
         wpis.zSerwera = { ...stan, kolejnosc: kolejnosc[id] };
         this.zapamietane.set(id, wpis.zSerwera);
       }
@@ -194,7 +230,12 @@ export class Elementy {
       else this.usunietePrzezInnych.delete(zmiana.element.id);
     }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
-      wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
+      if (zmiana.operacja === "usun") {
+        wpis.zSerwera = null;
+        return;
+      }
+      wpis.zSerwera = poloz(zmiana.element, zmiana.element.kolejnosc);
+      wpis.wersja = zmiana.element.wersja;
     }]));
   }
 
@@ -221,8 +262,12 @@ export class Elementy {
 
   /** Element w miejscu, w którym go widać. Null, gdy go nie ma. */
   znajdz(id: string): Polozony | null {
-    const wpis = this.wpisy.get(id);
-    return wpis ? widoczny(wpis) : null;
+    return this.wpisy.get(id)?.widoczny ?? null;
+  }
+
+  /** Strzałki przypięte do któregokolwiek z podanych elementów, w miejscach, w których je widać. */
+  przypieteDo(cele: string[]): Polozony[] {
+    return [...this.przypiecia.przypieteDo(cele)].flatMap((id) => this.znajdz(id) ?? []);
   }
 
   /** Od najniższego do najwyższego. */
@@ -233,9 +278,8 @@ export class Elementy {
   /** To samo co `wObszarze`, razem z miejscami. */
   polozoneW(obszar: Obrys): Polozony[] {
     const wynik: Polozony[] = [];
-    for (const wpis of this.wKawalkach.wPoblizu(obszar)) {
-      const polozony = widoczny(wpis);
-      if (polozony && nachodza(polozony.obrys, obszar)) wynik.push(polozony);
+    for (const { widoczny } of this.wKawalkach.wPoblizu(obszar)) {
+      if (widoczny && nachodza(widoczny.obrys, obszar)) wynik.push(widoczny);
     }
     return wynik.sort(odNajnizszego);
   }
@@ -259,15 +303,19 @@ export class Elementy {
   private popraw(poprawki: [id: string, poprawka: (wpis: Wpis) => void][]) {
     const nowe = new Set<ElementTablicy>();
     const zmienione: Obrys[] = [];
-    for (const [id, poprawka] of poprawki) {
+    const popraw = (id: string, poprawka?: (wpis: Wpis) => void) => {
       const znany = this.wpisy.get(id);
-      const wpis = znany ?? { zSerwera: null, moje: [] };
-      const przed = widoczny(wpis);
+      const wpis = znany ?? { zSerwera: null, wersja: 0, moje: [], widoczny: null };
+      const przed = wpis.widoczny;
+      const surowyPrzed = bezDociagania(wpis);
+      if (surowyPrzed) this.przypiecia.usun(surowyPrzed.element);
       miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
-      poprawka(wpis);
+      poprawka?.(wpis);
       this.przelicz(id, wpis);
       miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
-      const po = widoczny(wpis);
+      const surowyPo = bezDociagania(wpis);
+      if (surowyPo) this.przypiecia.dodaj(surowyPo.element);
+      const po = wpis.widoczny;
       if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
       else this.wpisy.delete(id);
 
@@ -280,7 +328,10 @@ export class Elementy {
         zmienione.push(po.obrys);
       }
       if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
-    }
+    };
+    for (const [id, poprawka] of poprawki) popraw(id, poprawka);
+    // Dopiero po wszystkich, bo cel mógł być na liście za swoją strzałką.
+    this.przypiecia.przypieteDo(poprawki.map(([id]) => id)).forEach((id) => popraw(id));
     if (nowe.size > 0 || zmienione.length > 0) {
       this.poZmianie?.({ nowe, zmienione });
     }
@@ -290,10 +341,10 @@ export class Elementy {
   private mijaInny(przed: Polozony, po: Polozony): boolean {
     if (przed.kolejnosc === po.kolejnosc) return false;
     const [nizej, wyzej] = [przed, po].sort(odNajnizszego);
-    return [...this.wKawalkach.wPoblizu(po.obrys)].some((wpis) => {
-      const inny = widoczny(wpis);
-      return inny && inny.kolejnosc > nizej.kolejnosc && inny.kolejnosc < wyzej.kolejnosc && nachodza(inny.obrys, po.obrys);
-    });
+    return [...this.wKawalkach.wPoblizu(po.obrys)].some(
+      ({ widoczny: inny }) =>
+        inny && inny.kolejnosc > nizej.kolejnosc && inny.kolejnosc < wyzej.kolejnosc && nachodza(inny.obrys, po.obrys),
+    );
   }
 
   private naWierzchu({ kolejnosc }: Polozony): boolean {
@@ -336,9 +387,10 @@ function stanySerwera(wpisy: Set<Wpis>): Polozony[] {
 }
 
 function miejsca(wpis: Wpis): Obrys[] {
-  return [wpis.zSerwera, widoczny(wpis)].flatMap((stan) => stan?.obrys ?? []);
+  return [wpis.zSerwera, wpis.widoczny].flatMap((stan) => stan?.obrys ?? []);
 }
 
-function widoczny({ zSerwera, moje }: Wpis): Polozony | null {
+/** Ostatni stan, w którym końce strzałki jeszcze nie idą za celami. */
+function bezDociagania({ zSerwera, moje }: Wpis): Polozony | null {
   return moje.length > 0 ? moje[moje.length - 1].stan : zSerwera;
 }

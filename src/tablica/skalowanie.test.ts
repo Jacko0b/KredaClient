@@ -17,7 +17,7 @@ const calosc = (elementy: Polozony[]): Obrys => elementy.map(({ obrys }) => obry
 const LAMANA = poloz(40, { x: 0, y: 0 }, { x: 0, y: 1000 }, { x: 2000, y: 1000 });
 
 const zmien = (elementy: Polozony[], zmiana: Partial<ZmianaRozmiaru>) =>
-  przeskaluj(elementy, { uchwyt: { x: 1, y: 1 }, droga: { dx: 0, dy: 0 }, rowno: false, najmniejszy: 80, ...zmiana });
+  przeskaluj(elementy, { uchwyt: { x: 1, y: 1 }, droga: { dx: 0, dy: 0 }, rowno: false, najmniejszy: 80, zasieg: 100, ...zmiana });
 
 it("część skalowana to obrys bez grubości linii", () => {
   expect(czescSkalowana([LAMANA])).toEqual({ x0: 0, y0: 0, x1: 2000, y1: 1000 });

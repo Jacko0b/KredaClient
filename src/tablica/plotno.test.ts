@@ -355,7 +355,7 @@ it.each<[string, (p: ReturnType<typeof przygotuj>) => void]>([
   for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 200;
   // Łamana od (10, 10) do (110, 110) px. Prawy dolny uchwyt stoi 7 px od obrysu.
   const lamana = kreskaZPunktow("lamana", STYL, [{ x: 100, y: 100 }, { x: 1100, y: 1100 }]);
-  elementy.przyjmij([{ operacja: "dodaj", element: { ...lamana, kolejnosc: 1 } }]);
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...lamana, kolejnosc: 1, wersja: 0 } }]);
   plotno.wybierz("zaznaczanie", STYL);
   wskaznik("pointerdown", 60, 60, 1, "touch");
   wskaznik("pointerup", 60, 60, 1, "touch");
@@ -500,7 +500,7 @@ it("o zaznaczeniu słychać tylko przy zmianie: po puszczeniu ramki, raz przy pr
 it("o grotach zaznaczonej strzałki słychać też po cudzej zmianie, a wybór tych samych niczego nie wysyła", () => {
   const { plotno, elementy, wykonaj, poGrotach, wskaznik } = przygotuj();
   const zGrotami = (groty: Groty) => ({
-    ...strzalkaMiedzy("s", groty, STYL, { x: 500, y: 500 }, { x: 1500, y: 500 }), kolejnosc: 1,
+    ...strzalkaMiedzy("s", groty, STYL, { x: 500, y: 500 }, { x: 1500, y: 500 }), kolejnosc: 1, wersja: 0,
   });
   elementy.przyjmij([{ operacja: "dodaj", element: zGrotami("koniec") }]);
   plotno.wybierz("zaznaczanie", STYL);

@@ -1,17 +1,14 @@
 /** Kształt: obrys prostokąta albo koła, pusty w środku. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, odleglosc, powieksz, prostokat, przeskalowany, type Punkt } from "../geometria";
+import {
+  czescProstokata, czescWspolna, odleglosc, powieksz, prostokat, przeskalowany, punktWProstokacie, type Punkt, type Wymiary,
+} from "../geometria";
 import { narysujZKryciem } from "../krycie";
 import type { Rodzaj } from "./rodzaj";
 import type { Styl } from "./styl";
 
 export type Figura = "prostokat" | "kolo";
 
-/** `x` i `y` to lewy górny róg. Położenie i rozmiar dotyczą środka linii. */
-interface Wymiary extends Punkt {
-  szerokosc: number;
-  wysokosc: number;
-}
-
+/** Położenie i rozmiar dotyczą środka linii. */
 export interface Ksztalt extends Styl, Wymiary {
   id: string;
   rodzaj: "ksztalt";
@@ -45,8 +42,7 @@ export const ksztalt: Rodzaj<Ksztalt> = {
   },
 
   trafiony(element, punkt, promien) {
-    const odLinii = element.figura === "kolo" ? odElipsy(element, punkt) : odBokow(element, punkt);
-    return odLinii <= promien + element.grubosc / 2;
+    return odleglosc(punkt, najblizszyNaObrysie(element, punkt)) <= promien + element.grubosc / 2;
   },
 
   przesun(element, dx, dy) {
@@ -57,6 +53,14 @@ export const ksztalt: Rodzaj<Ksztalt> = {
     // Zaokrągla rogi, a nie boki, żeby kształty stykające się przed zmianą stykały się i po niej.
     const [a, b] = [element, przeciwleglyRog(element)].map((rog) => przeskalowany(rog, skalaX, skalaY, wzgledem));
     return { ...element, ...wymiary(a, b) };
+  },
+
+  cel: {
+    najblizszeMiejsce: (element, punkt) => czescProstokata(element, najblizszyNaObrysie(element, punkt)),
+    punkt: punktWProstokacie,
+    dodajObrys(ctx, { figura }, { x0, y0, x1, y1 }) {
+      dodajFigure(ctx, { figura, ...wymiary({ x: x0, y: y0 }, { x: x1, y: y1 }) });
+    },
   },
 };
 
@@ -69,7 +73,7 @@ function przeciwleglyRog({ x, y, szerokosc, wysokosc }: Wymiary): Punkt {
   return { x: x + szerokosc, y: y + wysokosc };
 }
 
-function dodajFigure(ctx: CanvasRenderingContext2D, { figura, x, y, szerokosc, wysokosc }: Ksztalt) {
+function dodajFigure(ctx: CanvasRenderingContext2D, { figura, x, y, szerokosc, wysokosc }: Wymiary & Pick<Ksztalt, "figura">) {
   if (figura === "prostokat") {
     ctx.rect(x, y, szerokosc, wysokosc);
     return;
@@ -79,21 +83,24 @@ function dodajFigure(ctx: CanvasRenderingContext2D, { figura, x, y, szerokosc, w
   ctx.closePath(); // zaokrągla koniec płaskiej elipsy
 }
 
-/** Odległość punktu od boków prostokąta, także z jego wnętrza. */
-function odBokow(element: Wymiary, { x, y }: Punkt): number {
+/** Najbliższy punktowi punkt środka linii, także od jej wewnętrznej strony. */
+function najblizszyNaObrysie(element: Ksztalt, punkt: Punkt): Punkt {
+  return element.figura === "kolo" ? najblizszyNaElipsie(element, punkt) : najblizszyNaBokach(element, punkt);
+}
+
+function najblizszyNaBokach(element: Wymiary, { x, y }: Punkt): Punkt {
   const rog = przeciwleglyRog(element);
-  // O ile punkt wystaje poza prostokąt na każdej osi. Wewnątrz to liczby ujemne.
-  const dx = Math.max(element.x - x, x - rog.x);
-  const dy = Math.max(element.y - y, y - rog.y);
-  if (dx <= 0 && dy <= 0) return -Math.max(dx, dy);
-  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+  const wGranicach = { x: Math.min(rog.x, Math.max(element.x, x)), y: Math.min(rog.y, Math.max(element.y, y)) };
+  if (wGranicach.x !== x || wGranicach.y !== y) return wGranicach;
+  const boki = [{ x: element.x, y }, { x: rog.x, y }, { x, y: element.y }, { x, y: rog.y }];
+  return boki.reduce((a, b) => (odleglosc(b, { x, y }) < odleglosc(a, { x, y }) ? b : a));
 }
 
 /**
- * Odległość punktu od elipsy, także z jej wnętrza. Wzoru na nią nie ma. Wystarczy jednak ćwiartka, w której leży punkt: jest na
- * niej jedno najbliższe miejsce, a odległość maleje aż do niego i potem rośnie, więc da się je znaleźć połowieniem.
+ * Wzoru na najbliższy punkt elipsy nie ma. Wystarczy jednak ćwiartka, w której leży podany: jest na niej jedno najbliższe
+ * miejsce, a odległość maleje aż do niego i potem rośnie, więc da się je znaleźć połowieniem.
  */
-function odElipsy({ x, y, szerokosc, wysokosc }: Wymiary, punkt: Punkt): number {
+function najblizszyNaElipsie({ x, y, szerokosc, wysokosc }: Wymiary, punkt: Punkt): Punkt {
   const [a, b] = [szerokosc / 2, wysokosc / 2];
   const wCwiartce = { x: Math.abs(punkt.x - x - a), y: Math.abs(punkt.y - y - b) };
   const naElipsie = (kat: number): Punkt => ({ x: a * Math.cos(kat), y: b * Math.sin(kat) });
@@ -107,5 +114,9 @@ function odElipsy({ x, y, szerokosc, wysokosc }: Wymiary, punkt: Punkt): number 
     if (oddalaSie) cel = kat;
     else od = kat;
   }
-  return odleglosc(wCwiartce, naElipsie(od));
+  const najblizszy = naElipsie(od);
+  return {
+    x: x + a + (punkt.x < x + a ? -najblizszy.x : najblizszy.x),
+    y: y + b + (punkt.y < y + b ? -najblizszy.y : najblizszy.y),
+  };
 }

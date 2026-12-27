@@ -5,6 +5,7 @@
 import type { Elementy } from "./elementy";
 import { otoczenie, srodek, suma, zawiera, type Obrys, type Odcinek } from "./geometria";
 import type { Dzialanie } from "./historia";
+import { zInnymiCelami } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 
 /** O tyle pikseli ekranu w prawo i w dół od wzoru leży kopia. */
@@ -48,11 +49,16 @@ export function utworzDzialaniaNaZaznaczeniu({
 
   /**
    * Dodaje nad resztą kopie w tej samej kolejności co wzory i je zaznacza. Null, gdy lista została od razu odrzucona, bo
-   * nie mieści się w wiadomości. Zaznaczenie zostaje wtedy bez zmian.
+   * nie mieści się w wiadomości. Zaznaczenie zostaje wtedy bez zmian. Kopia strzałki jest przypięta do kopii swojego celu,
+   * a gdy tej nie ma, jej koniec jest wolny.
    */
   function wstawKopie(wzory: ElementTablicy[], { dx, dy }: Odcinek): ElementTablicy[] | null {
     // Wzór z serwera ma też pola spoza typu, np. kolejność i wersję. Mogą zostać w kopii, bo serwer nadaje własne.
-    const kopie = wzory.map((wzor) => ({ ...rodzajElementu(wzor).przesun(wzor, dx, dy), id: crypto.randomUUID() }));
+    const idKopii = new Map(wzory.map(({ id }) => [id, crypto.randomUUID()]));
+    const kopie = wzory.map((wzor) => {
+      const przypieta = zInnymiCelami(wzor, (cel) => idKopii.get(cel));
+      return { ...rodzajElementu(wzor).przesun(przypieta, dx, dy), id: idKopii.get(wzor.id)! };
+    });
     wykonaj([kopie.map((element) => ({ operacja: "dodaj", element }))]);
     if (!kopie.every(({ id }) => elementy.znajdz(id))) return null;
     zaznacz(kopie.map(({ id }) => id));

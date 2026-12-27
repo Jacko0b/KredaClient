@@ -14,6 +14,7 @@ const B = { x: 1, y: 0 };
 const element = (id: string, ...xy: number[]): ElementZSerwera => ({
   ...kreskaZPunktow(id, { kolor: "#000000", grubosc: 20, krycie: 100 }, xy.map((x) => ({ x, y: 5000 }))),
   kolejnosc: 1,
+  wersja: 0,
 });
 const calosc = (numer: typeof A, wersja: number, ...elementy: ElementZSerwera[]): PorcjaKawalka =>
   ({ ...numer, wersja, odNowa: true, dalej: false, elementy, usuniete: [] });
@@ -113,7 +114,7 @@ it("po ostatniej porcji całego kawałka zostaje to, co przyszło w porcjach, w 
 
   const moja: Lista = { id: "lista", zmiany: [{ operacja: "zmien", element: element("moj", 450) }] };
   elementy.wykonaj(moja);
-  elementy.zatwierdz(moja, { moj: 1 });
+  elementy.zatwierdz(moja, { moj: 1 }, 1);
   elementy.przyjmij([{ operacja: "zmien", element: element("zmieniony", 350) }]);
   kawalki.przyjmij(roznice(A, 9, { elementy: [element("w porcji", 200)] }));
 
@@ -176,7 +177,7 @@ it("moja zmiana przeżywa zapomnienie kawałka, a potwierdzona później znika z
   wczytaj(rzad(1));
   wczytaj(rzad(2));
   expect(widoczne()).toEqual(["moja"]);
-  elementy.zatwierdz(moja, { moja: 2 });
+  elementy.zatwierdz(moja, { moja: 2 }, 1);
   expect(widoczne()).toEqual(["moja"]);
 
   wczytaj(rzad(3));

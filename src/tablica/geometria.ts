@@ -105,6 +105,26 @@ export function odlegloscOdOdcinka(punkt: Punkt, od: Punkt, cel: Punkt): number 
   return odleglosc(punkt, punktPomiedzy(od, cel, najblizszaCzesc(punkt, od, cel)));
 }
 
+/** Prostokąt, którego lewy górny róg leży w `x` i `y`. */
+export interface Wymiary extends Punkt {
+  szerokosc: number;
+  wysokosc: number;
+}
+
+/**
+ * Punkt w podanej części szerokości i wysokości prostokąta (0–1). Serwer zaokrągla tak samo, więc przypięty koniec strzałki
+ * trafia u wszystkich w to samo miejsce.
+ */
+export function punktWProstokacie({ x, y, szerokosc, wysokosc }: Wymiary, czesc: Punkt): Punkt {
+  return { x: x + Math.round(czesc.x * szerokosc), y: y + Math.round(czesc.y * wysokosc) };
+}
+
+/** Odwrotność `punktWProstokacie`, bez zaokrąglania. Płaski prostokąt daje na zerowym boku zero. */
+export function czescProstokata({ x, y, szerokosc, wysokosc }: Wymiary, punkt: Punkt): Punkt {
+  const czesc = (droga: number, bok: number) => (bok === 0 ? 0 : Math.min(1, Math.max(0, droga / bok)));
+  return { x: czesc(punkt.x - x, szerokosc), y: czesc(punkt.y - y, wysokosc) };
+}
+
 /** Rzut punktu na najbliższy z ośmiu kierunków, co 45 stopni, od miejsca `od`. Od całkowitych miejsc jest całkowity. */
 export function wyprostowany(od: Punkt, punkt: Punkt): Punkt {
   const [dx, dy] = [punkt.x - od.x, punkt.y - od.y];

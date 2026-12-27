@@ -21,7 +21,7 @@ const obraz = (id: string, x = 0, szerokosc = 3200): Obraz =>
 /** Ekran 1000×1000 jednostek w 100%, z obrazami na tablicy. */
 function przygotuj(...obrazy: Obraz[]) {
   const elementy = new Elementy();
-  elementy.przyjmij(obrazy.map((element, i) => ({ operacja: "dodaj", element: { ...element, kolejnosc: i + 1 } })));
+  elementy.przyjmij(obrazy.map((element, i) => ({ operacja: "dodaj", element: { ...element, kolejnosc: i + 1, wersja: 0 } })));
   const widok = { x: 0, skala: 0.1 };
   const pobierz = vi.fn<PobierzObraz>(async () => new Blob());
   const odswiez = vi.fn();

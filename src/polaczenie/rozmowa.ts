@@ -216,7 +216,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
         ruchInnych.usun(wiadomosc.zmiany.flatMap((zmiana) => (zmiana.operacja === "usun" ? [] : [zmiana.element.id])));
         break;
       case "potwierdzenie":
-        potwierdz(wiadomosc.id, wiadomosc.kolejnosc);
+        potwierdz(wiadomosc);
         kawalki.podniesWersje(wiadomosc.wersja);
         break;
       case "blad":
@@ -267,12 +267,12 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     zmienStan({ podazaZa });
   }
 
-  function potwierdz(id: string, kolejnosc?: Record<string, number>) {
+  function potwierdz({ id, kolejnosc, wersja }: Extract<OdSerwera, { typ: "potwierdzenie" }>) {
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
     zmienStan({ odrzucono: null });
     if (kolejnosc) {
-      elementy.zatwierdz(lista, kolejnosc);
+      elementy.zatwierdz(lista, kolejnosc, wersja);
     } else {
       bezKolejnosci.push(lista);
       zdejmijBezKolejnosci();

@@ -2,16 +2,16 @@
  * Przeciąganie, które tworzy element między miejscem naciśnięcia a wskaźnikiem. Wspólne dla kształtów i strzałek. Inni widzą
  * element po puszczeniu.
  */
-import { suma, type Punkt } from "../geometria";
+import { suma } from "../geometria";
 import { rodzajElementu, type ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
 import { przeciagnieto } from "./przeciaganie";
 
 export function rozciaganie(
   otoczenie: Otoczenie,
-  utworz: (id: string, poczatek: Punkt, wskaznik: PunktWskaznika) => ElementTablicy,
+  utworz: (id: string, poczatek: PunktWskaznika, wskaznik: PunktWskaznika) => ElementTablicy,
 ): Narzedzie {
-  let poczatek: Punkt;
+  let poczatek: PunktWskaznika;
   let id: string;
   /** Null, dopóki wskaźnik jest tak blisko początku, że puszczenie nic nie doda. */
   let rozciagany: ElementTablicy | null;

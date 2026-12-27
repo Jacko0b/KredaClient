@@ -33,7 +33,7 @@ it("środkowa jedna trzecia krótkiej linii zostaje do przesuwania całości, ta
 function poCiagnieciu(od: Punkt, cel: Punkt, zmiana: Pick<ZmianaRozmiaru, "droga"> & Partial<ZmianaRozmiaru<"poczatek" | "koniec">>) {
   const element = strzalkaMiedzy("a", "koniec", STYL, od, cel);
   const polozony = { element, obrys: strzalka.obrys(element), kolejnosc: 3 };
-  const [po] = przesunKoniec([polozony], { uchwyt: "koniec", rowno: false, najmniejszy: 80, ...zmiana });
+  const [po] = przesunKoniec([polozony], { uchwyt: "koniec", rowno: false, najmniejszy: 80, zasieg: 100, ...zmiana }, () => []);
   expect(po).toMatchObject({ kolejnosc: 3, obrys: strzalka.obrys(po.element as Strzalka) });
   return strzalka.konce!.podaj(po.element as Strzalka);
 }

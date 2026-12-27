@@ -4,8 +4,8 @@
  */
 import { utworzBitmapy, type PobierzObraz } from "./bitmapy";
 import { ODSTEP_KOPII, utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
-import type { DoNarysowania, Elementy } from "./elementy";
-import { nachodza, suma, type Obrys, type Punkt } from "./geometria";
+import type { DoNarysowania, Elementy, Polozony } from "./elementy";
+import { nachodza, powieksz, suma, type Obrys, type Punkt } from "./geometria";
 import { zmianyGrotow, type WspolneGroty } from "./groty";
 import type { Dzialanie } from "./historia";
 import { kolorOsoby } from "./koloryOsob";
@@ -14,6 +14,8 @@ import { obrazNaSrodku, type PlikObrazu } from "./miejsceObrazu";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
+import { przypieciaElementu } from "./przypiecia";
+import { narysujKonturCelu, narysujPrzypinaneKonce, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { ZnajdzBitmape } from "./rodzaje/obraz";
 import type { Styl } from "./rodzaje/styl";
@@ -126,6 +128,8 @@ export function utworzPlotno(
   const { widok, przesunWidok } = ruchWidoku;
   let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
+  /** Element, do którego przypnie się koniec strzałki, który właśnie prowadzę. */
+  let cel: Polozony | null = null;
   /** Identyfikatory elementów, które narzędzie ukryło do końca ruchu. */
   let ukryte = new Set<string>();
   let narzedzie: Narzedzie | null = null;
@@ -145,8 +149,11 @@ export function utworzPlotno(
   });
   warstwaRuszanych.pokaz(false);
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar, uklad) => {
-    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar, bitmapy.znajdz);
+    const idace = zaznaczenie.idace().map(({ element }) => element);
+    narysuj(ctx, [...ruchInnych, ...idace, ...mojRuch], obszar, bitmapy.znajdz);
     slady.narysuj(ctx);
+    if (cel) narysujKonturCelu(ctx, cel.element, uklad, devicePixelRatio);
+    for (const element of mojRuch) narysujPrzypinaneKonce(ctx, element, uklad, devicePixelRatio);
     zaznaczenie.narysuj(ctx, obszar, uklad);
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
@@ -209,8 +216,21 @@ export function utworzPlotno(
 
   function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
     mojRuch = ruch;
-    warstwaNaZywo.odswiez(zmieniony);
+    warstwaNaZywo.odswiez(zmieniony && powieksz(zmieniony, naTablicy(ZASIEG_RAMKI))); // kółka wystają poza strzałkę
+    nadazZaCelem();
     sluchacze.poRuchu?.(ruch);
+  }
+
+  /** Do wywołania po każdej zmianie, od której może zależeć `cel`. */
+  function nadazZaCelem() {
+    const [rysowana] = mojRuch;
+    const id = rysowana ? przypieciaElementu(rysowana).koniec?.element : zaznaczenie.prowadzonyCel();
+    const nowy = id === undefined ? null : elementy.znajdz(id);
+    if (nowy === cel) return;
+    for (const polozony of [cel, nowy]) {
+      if (polozony) warstwaNaZywo.odswiez(powieksz(polozony.obrys, naTablicy(ZASIEG_RAMKI)));
+    }
+    cel = nowy;
   }
 
   function nieukryte(obszar: Obrys): ElementTablicy[] {
@@ -234,22 +254,23 @@ export function utworzPlotno(
   function pokazRuszane(rusz: () => void) {
     const przedtem = zaznaczenie.ruszane();
     rusz();
+    nadazZaCelem();
     const { rysowane, droga } = zaznaczenie.ruszane()!;
+    // Przy każdym ruchu, bo w tym czasie ktoś mógł przypiąć następną strzałkę.
+    ukryj([...rysowane, ...zaznaczenie.idace()].map(({ element }) => element.id));
     Object.assign(widokRuszanych, { ...widok, x: widok.x - droga.dx, y: widok.y - droga.dy });
     if (rysowane === przedtem?.rysowane) {
       warstwaRuszanych.nadaz();
       return;
     }
-    if (!przedtem) {
-      ukryj(rysowane.map(({ element }) => element.id));
-      warstwaRuszanych.pokaz(true);
-    }
+    if (!przedtem) warstwaRuszanych.pokaz(true);
     warstwaRuszanych.odswiez();
   }
 
   function przestanRuszac() {
     if (!zaznaczenie.ruszane()) return;
     zaznaczenie.przestanRuszac();
+    nadazZaCelem();
     ukryj([]);
     warstwaRuszanych.pokaz(false);
   }
@@ -262,6 +283,7 @@ export function utworzPlotno(
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
     zaznaczenie.nadaz().forEach((miejsce) => warstwaRuszanych.odswiez(miejsce));
+    nadazZaCelem();
     bitmapy.nadaz();
   };
 

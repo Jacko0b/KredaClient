@@ -4,17 +4,15 @@
  */
 import type { MojaZmiana, Polozony } from "../elementy";
 import { prostokat, tenSamObrys, type Odcinek } from "../geometria";
-import type { ElementTablicy } from "../rodzaje";
+import { NAJMNIEJSZY_BOK, PROMIEN_PALCA, promienLapania } from "../promienie";
+import { teSameCele } from "../przypiecia";
+import { rodzajElementu, type ElementTablicy } from "../rodzaje";
 import type { DowolnyUchwyt } from "../uchwyty";
 import type { Narzedzie, Otoczenie, PunktWskaznika, Zlapane } from "./narzedzie";
 import { przeciagnieto } from "./przeciaganie";
 
-// W pikselach ekranu.
+/** W pikselach ekranu. */
 const PROMIEN = 6;
-const PROMIEN_UCHWYTU = 10;
-const PROMIEN_PALCA = 22;
-/** Do takiego boku albo długości linii można zmniejszyć zaznaczenie, nie licząc grubości linii. */
-const NAJMNIEJSZY_BOK = 8;
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   /** Miejsce naciśnięcia. Ono też mówi, czy Shift zmienia zaznaczenie. */
@@ -32,7 +30,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   }
 
   function lap(punkt: PunktWskaznika, element: ElementTablicy | undefined): DowolnyUchwyt | "element" | null {
-    const promien = otoczenie.dlugoscNaTablicy(punkt.palec ? PROMIEN_PALCA : PROMIEN_UCHWYTU);
+    const promien = otoczenie.dlugoscNaTablicy(promienLapania(punkt));
     const uchwyt = otoczenie.uchwytPod(punkt, promien);
     if (uchwyt) return uchwyt;
     // W cienką kreskę trudno trafić drugi raz, więc zaznaczone można złapać za całe wnętrze ramki.
@@ -49,8 +47,13 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
 
   function rusz(teraz: PunktWskaznika, przebyta: Odcinek) {
     if (jestUchwytem(zlapane)) {
-      const najmniejszy = otoczenie.dlugoscNaTablicy(NAJMNIEJSZY_BOK);
-      otoczenie.zmienRozmiar({ uchwyt: zlapane, droga: przebyta, rowno: teraz.shift ?? false, najmniejszy });
+      otoczenie.zmienRozmiar({
+        uchwyt: zlapane,
+        droga: przebyta,
+        rowno: teraz.shift ?? false,
+        najmniejszy: otoczenie.dlugoscNaTablicy(NAJMNIEJSZY_BOK),
+        zasieg: otoczenie.dlugoscNaTablicy(promienLapania(teraz)),
+      });
     } else if (zlapane) otoczenie.przenies(przebyta);
     else otoczenie.wybieraj(prostokat(poczatek, teraz), poczatek.shift);
   }
@@ -59,7 +62,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     const ruszane = otoczenie.ruszane();
     if (ruszane) {
       const { zlapane: przed, rysowane: po } = ruszane;
-      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(przed, po) : przesuniecia(przed, przebyta);
+      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(przed, po) : przesuniecia(przed, po, przebyta);
       if (zmiany.length > 0) otoczenie.wykonaj([zmiany]);
     }
     otoczenie.przestanRuszac(); // dopiero po zmianie, bo inaczej elementy mignęłyby w dawnym stanie
@@ -104,14 +107,19 @@ function kierunek(uchwyt: DowolnyUchwyt): Zlapane {
   return x === y ? "nwse" : "nesw";
 }
 
-function przesuniecia(elementy: Polozony[], { dx, dy }: Odcinek): MojaZmiana[] {
+/** Strzałka, która odpięła się w ruchu, zmienia się w całości, bo samo przesunięcie nie rusza przypięć. */
+function przesuniecia(przed: Polozony[], po: Polozony[], { dx, dy }: Odcinek): MojaZmiana[] {
   if (dx === 0 && dy === 0) return [];
-  return elementy.map(({ element: { id, x, y } }) => ({ operacja: "przesun", id, x: x + dx, y: y + dy }));
+  return po.map(({ element }, i) => {
+    const { id, x, y } = element;
+    if (teSameCele(element, przed[i].element)) return { operacja: "przesun", id, x: x + dx, y: y + dy };
+    return { operacja: "zmien", element: rodzajElementu(element).przesun(element, dx, dy) };
+  });
 }
 
-/** Bez elementów, których rozmiar i miejsce się nie zmieniły. */
+/** Bez elementów, których rozmiar, miejsce i przypięcia się nie zmieniły. */
 function zmianyRozmiaru(przed: Polozony[], po: Polozony[]): MojaZmiana[] {
   return po
-    .filter(({ obrys }, i) => !tenSamObrys(obrys, przed[i].obrys))
+    .filter(({ obrys, element }, i) => !tenSamObrys(obrys, przed[i].obrys) || !teSameCele(element, przed[i].element))
     .map(({ element }) => ({ operacja: "zmien", element }));
 }

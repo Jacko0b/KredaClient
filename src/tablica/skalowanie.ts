@@ -4,6 +4,7 @@
  */
 import type { Polozony } from "./elementy";
 import { suma, type Obrys, type Odcinek, type Punkt } from "./geometria";
+import { zaCelami } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Uchwyt } from "./uchwyty";
 
@@ -15,6 +16,8 @@ export interface ZmianaRozmiaru<KtoryUchwyt = Uchwyt> {
   rowno: boolean;
   /** Dłuższy bok części skalowanej ani linia nie zmaleje poniżej tej długości, a bez zachowania proporcji żaden bok. */
   najmniejszy: number;
+  /** Z takiej odległości ciągnięty koniec linii przyciąga się do obrysu. */
+  zasieg: number;
 }
 
 /** Prostokąt wokół tego, co w elementach zmienia rozmiar. Prosta pozioma linia ma w nim zerową wysokość. */
@@ -31,7 +34,10 @@ export function czescSkalowana(elementy: Polozony[]): Obrys {
   }).reduce(suma);
 }
 
-/** Podane elementy w nowym rozmiarze. Zawsze liczy od ich stanu z chwili naciśnięcia, więc błędy się nie sumują. */
+/**
+ * Podane elementy w nowym rozmiarze, ze strzałkami na obrysach przeskalowanych celów. Zawsze liczy od ich stanu z chwili
+ * naciśnięcia, więc błędy się nie sumują.
+ */
 export function przeskaluj(elementy: Polozony[], zmiana: ZmianaRozmiaru): Polozony[] {
   if (elementy.length === 0) return [];
   const przed = elementy.map(({ obrys }) => obrys).reduce(suma);
@@ -45,10 +51,11 @@ export function przeskaluj(elementy: Polozony[], zmiana: ZmianaRozmiaru): Polozo
   const po = skalowane.map((element) => rodzajElementu(element).obrys(element)).reduce(suma);
   const dx = powrot(zmiana.uchwyt.x, przed.x0, przed.x1, po.x0, po.x1);
   const dy = powrot(zmiana.uchwyt.y, przed.y0, przed.y1, po.y0, po.y1);
-  return skalowane.map((skalowany, i) => {
+  const gotowe = skalowane.map((skalowany, i) => {
     const element = rodzajElementu(skalowany).przesun(skalowany, dx, dy);
     return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc: elementy[i].kolejnosc };
   });
+  return zaCelami(gotowe, gotowe.map(({ element }) => element));
 }
 
 function obrysPo(element: ElementTablicy, skalaX: number, skalaY: number, wzgledem: Punkt): Obrys {

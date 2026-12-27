@@ -1,9 +1,10 @@
 /**
- * Uchwyty na końcach zaznaczonej linii lub strzałki: gdzie stoją, który łapie wskaźnik i co robi ciągnięcie. Działają
- * z każdym rodzajem elementu, który podaje swoje `konce`.
+ * Uchwyty na końcach zaznaczonej linii lub strzałki: gdzie stoją, który łapie wskaźnik i co robi ciągnięcie, które koniec
+ * przesuwa, przypina albo odpina. Działają z każdym rodzajem elementu, który podaje swoje `konce`.
  */
 import type { Polozony } from "./elementy";
 import { najblizszaCzesc, odleglosc, wyprostowany, type Odcinek, type Punkt } from "./geometria";
+import { przyciagniety, type KoniecStrzalki, type Trafione } from "./przypiecia";
 import { rodzajElementu } from "./rodzaje";
 import type { Konce } from "./rodzaje/rodzaj";
 import type { ZmianaRozmiaru } from "./skalowanie";
@@ -41,27 +42,38 @@ export function koniecPod(punkt: Punkt, konce: Konce, piksel: number, promien: n
   return doPoczatku < doKonca ? "poczatek" : "koniec";
 }
 
-/** Podane linie z jednym końcem przesuniętym o drogę wskaźnika. Drugi koniec stoi. */
-export function przesunKoniec(linie: Polozony[], zmiana: ZmianaRozmiaru<KoniecLinii>): Polozony[] {
+/** Podane linie z jednym końcem przesuniętym o drogę wskaźnika. Drugi koniec stoi i zachowuje swoje przypięcie. */
+export function przesunKoniec(linie: Polozony[], zmiana: ZmianaRozmiaru<KoniecLinii>, trafione: Trafione): Polozony[] {
   return linie.map((polozony) => {
     const { konce, obrys } = rodzajElementu(polozony.element);
     if (!konce) return polozony;
     const przed = konce.podaj(polozony.element);
-    const element = konce.zmien(polozony.element, { ...przed, [zmiana.uchwyt]: noweMiejsce(przed, zmiana) });
+    const { punkt, przypiecie } = noweMiejsce(przed, zmiana, trafione);
+    const element = konce.zmien(
+      polozony.element,
+      { ...przed, [zmiana.uchwyt]: punkt },
+      { ...konce.przypiecia(polozony.element), [zmiana.uchwyt]: przypiecie },
+    );
     return { ...polozony, element, obrys: obrys(element) };
   });
 }
 
-function noweMiejsce(przed: Konce, { uchwyt, droga, rowno, najmniejszy }: ZmianaRozmiaru<KoniecLinii>): Punkt {
+function noweMiejsce(
+  przed: Konce, { uchwyt, droga, rowno, najmniejszy, zasieg }: ZmianaRozmiaru<KoniecLinii>, trafione: Trafione,
+): KoniecStrzalki {
   const ciagniety = przed[uchwyt];
   const stojacy = przed[uchwyt === "poczatek" ? "koniec" : "poczatek"];
   const wskazany = { x: ciagniety.x + droga.dx, y: ciagniety.y + droga.dy };
+  if (!rowno) {
+    const przypiety = przyciagniety(wskazany, stojacy, { trafione, zasieg, najmniejszy });
+    if (przypiety.przypiecie) return przypiety;
+  }
   const cel = rowno ? wyprostowany(stojacy, wskazany) : wskazany;
   // Linia krótsza od najmniejszej może tylko urosnąć.
   const najblizej = Math.min(najmniejszy, odleglosc(stojacy, ciagniety));
-  if (odleglosc(stojacy, cel) >= najblizej) return cel;
+  if (odleglosc(stojacy, cel) >= najblizej) return { punkt: cel };
   const [kierunekX, kierunekY] = kierunek(stojacy, cel);
-  return { x: Math.round(stojacy.x + kierunekX * najblizej), y: Math.round(stojacy.y + kierunekY * najblizej) };
+  return { punkt: { x: Math.round(stojacy.x + kierunekX * najblizej), y: Math.round(stojacy.y + kierunekY * najblizej) } };
 }
 
 /** Odcinek długości 1 w stronę `cel`, a gdy to to samo miejsce, w prawo. */

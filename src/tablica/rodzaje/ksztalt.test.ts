@@ -88,3 +88,29 @@ it("przesunięcie i skalowanie zmieniają miejsce i boki, a nie grubość", () =
     ...element, x: 150, y: 100, szerokosc: 152, wysokosc: 0,
   });
 });
+
+describe("miejsce na obrysie", () => {
+  const { najblizszeMiejsce, punkt } = ksztalt.cel!;
+
+  it.each<[string, Figura, number, number, { x: number; y: number }]>([
+    ["bok prostokąta z zewnątrz", "prostokat", 250, -30, { x: 0.25, y: 0 }],
+    ["bok prostokąta od środka", "prostokat", 980, 300, { x: 1, y: 0.5 }],
+    ["róg prostokąta", "prostokat", 1010, 640, { x: 1, y: 1 }],
+    ["skraj elipsy", "kolo", -40, 300, { x: 0, y: 0.5 }],
+    ["góra elipsy od środka", "kolo", 500, 20, { x: 0.5, y: 0 }],
+  ])("%s", (_, figura, x, y, miejsce) => {
+    const najblizsze = najblizszeMiejsce(wPoczatku(figura, 1000, 600), { x, y });
+    expect(najblizsze.x).toBeCloseTo(miejsce.x, 6);
+    expect(najblizsze.y).toBeCloseTo(miejsce.y, 6);
+  });
+
+  it("w płaskim kształcie jest liczbą, a nie dzieleniem przez zero", () => {
+    const plaski = wPoczatku("prostokat", 1000, 0);
+    const miejsce = najblizszeMiejsce(plaski, { x: 250, y: 30 });
+
+    expect(miejsce.x).toBe(0.25);
+    expect(miejsce.y).toBeGreaterThanOrEqual(0);
+    expect(miejsce.y).toBeLessThanOrEqual(1);
+    expect(punkt(plaski, miejsce)).toEqual({ x: 250, y: 0 });
+  });
+});

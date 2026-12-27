@@ -87,7 +87,7 @@ it("działanie z kilku list cofa i ponawia w całości, od ostatniej listy", () 
 });
 
 it("przywraca usunięte elementy tylko po identyfikatorze, bo wygląd i autora pamięta serwer", () => {
-  elementy.przyjmij(["a", "b"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1 } })));
+  elementy.przyjmij(["a", "b"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1, wersja: 0 } })));
   historia.wykonaj([[usuniecie("b"), usuniecie("a")]]);
 
   historia.cofnij();
@@ -109,12 +109,12 @@ it("cofa zmianę elementu do poprzedniego wyglądu", () => {
 });
 
 it("przesunięcie zachowuje wygląd i kolejność, a cofnięte oddaje miejsce, w którym element był przed nim", () => {
-  elementy.przyjmij(["a", "b"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1 } })));
+  elementy.przyjmij(["a", "b"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1, wersja: 0 } })));
 
   historia.wykonaj([[przesuniecie("a", 100)]]);
-  elementy.zatwierdz(listy[0], { a: 1 });
+  elementy.zatwierdz(listy[0], { a: 1 }, 1);
   expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ ...kropka("a"), x: 100 }, kropka("b")]);
-  elementy.przyjmij([{ operacja: "zmien", element: { ...kropka("a"), x: 300, kolejnosc: 1 } }]);
+  elementy.przyjmij([{ operacja: "zmien", element: { ...kropka("a"), x: 300, kolejnosc: 1, wersja: 0 } }]);
   historia.wykonaj([[przesuniecie("a", 400)]]);
   historia.cofnij();
 
@@ -123,7 +123,7 @@ it("przesunięcie zachowuje wygląd i kolejność, a cofnięte oddaje miejsce, w
 });
 
 it("zmianę kolejności kilku elementów cofa i ponawia naraz, podając listę zamiast miejsc", () => {
-  elementy.przyjmij(["a", "b", "c"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1 } })));
+  elementy.przyjmij(["a", "b", "c"].map((id, i) => ({ operacja: "dodaj", element: { ...kropka(id), kolejnosc: i + 1, wersja: 0 } })));
 
   historia.wykonaj([[{ operacja: "naWierzch", id: "a" }, { operacja: "naWierzch", id: "b" }]]);
   expect(widoczne()).toEqual(["c", "a", "b"]);
@@ -145,7 +145,7 @@ it("zmianę kolejności kilku elementów cofa i ponawia naraz, podając listę z
 it("cofnięcie dodania elementu, którego ktoś już usunął, nie przeszkadza następnym", () => {
   historia.wykonaj([[dodanie("a")]]);
   historia.wykonaj([[dodanie("b")]]);
-  elementy.przyjmij([{ operacja: "dodaj", element: { ...kropka("b"), kolejnosc: 2 } }]);
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...kropka("b"), kolejnosc: 2, wersja: 0 } }]);
   elementy.przyjmij([{ operacja: "usun", id: "b" }]);
 
   historia.cofnij();
@@ -260,7 +260,7 @@ function przesunDruga() {
   historia.wykonaj([[dodanie("wczesniejsza")]]);
   historia.wykonaj([[{ operacja: "dodaj", element: przesuwana }]]);
   historia.wykonaj([[przesuniecie("przesuwana", 100)]]);
-  listy.forEach((lista, i) => elementy.zatwierdz(lista, i === 0 ? { wczesniejsza: 1 } : { przesuwana: 2 }));
+  listy.forEach((lista, i) => elementy.zatwierdz(lista, i === 0 ? { wczesniejsza: 1 } : { przesuwana: 2 }, 1));
   return przesuwana;
 }
 
@@ -283,9 +283,9 @@ it("cofnięcie i ponowienie przesunięcia elementu, który ktoś usunął, nic n
 
 it("z przesunięcia kilku elementów cofa te, których nikt nie usunął", () => {
   const [a, b] = [kropka("a"), kropka("b")];
-  elementy.przyjmij([a, b].map((element, i) => ({ operacja: "dodaj", element: { ...element, kolejnosc: i + 1 } })));
+  elementy.przyjmij([a, b].map((element, i) => ({ operacja: "dodaj", element: { ...element, kolejnosc: i + 1, wersja: 0 } })));
   historia.wykonaj([[przesuniecie("a", 100), przesuniecie("b", 100)]]);
-  elementy.zatwierdz(listy[0], { a: 1, b: 2 });
+  elementy.zatwierdz(listy[0], { a: 1, b: 2 }, 1);
   elementy.przyjmij([{ operacja: "usun", id: "b" }]);
 
   historia.cofnij();
@@ -296,7 +296,7 @@ it("z przesunięcia kilku elementów cofa te, których nikt nie usunął", () =>
 it("cofa przesunięcie elementu zapomnianego po odejściu daleko i takiego, który po usunięciu ktoś przywrócił", () => {
   const przesuwana = przesunDruga();
   elementy.przyjmij([{ operacja: "usun", id: "przesuwana" }]);
-  elementy.przyjmij([{ operacja: "dodaj", element: { ...kreska.przesun(przesuwana, 100, 0), kolejnosc: 2 } }]);
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...kreska.przesun(przesuwana, 100, 0), kolejnosc: 2, wersja: 0 } }]);
   elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
   expect(widoczne()).toEqual([]);
 

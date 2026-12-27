@@ -3,7 +3,7 @@ import {
   czescWspolna, odleglosc, odlegloscOdOdcinka, powieksz, prostokat, przeskalowany, punktPomiedzy, type Punkt,
 } from "../geometria";
 import { narysujZKryciem } from "../krycie";
-import type { Konce, Rodzaj } from "./rodzaj";
+import type { Konce, Przypiecia, Rodzaj } from "./rodzaj";
 import type { Styl } from "./styl";
 
 export type Groty = "brak" | "poczatek" | "koniec" | "oba";
@@ -15,6 +15,8 @@ export interface Strzalka extends Styl, Punkt {
   dx: number;
   dy: number;
   groty: Groty;
+  /** Nie ma ich strzałka, która ma oba końce wolne. */
+  przypiecia?: Przypiecia;
 }
 
 /** Grot krótkiej strzałki zajmuje najwyżej taką część jej długości, więc dwa groty nigdy się nie stykają. */
@@ -32,9 +34,12 @@ interface Budowa {
 
 type Trojkat = [czubek: Punkt, Punkt, Punkt];
 
-export function strzalkaMiedzy(id: string, groty: Groty, styl: Styl, poczatek: Punkt, koniec: Punkt): Strzalka {
+export function strzalkaMiedzy(
+  id: string, groty: Groty, styl: Styl, poczatek: Punkt, koniec: Punkt, przypiecia: Przypiecia = {},
+): Strzalka {
   const { kolor, grubosc, krycie } = styl;
-  return { id, rodzaj: "strzalka", ...miedzy({ poczatek, koniec }), groty, kolor, grubosc, krycie };
+  const wolna: Strzalka = { id, rodzaj: "strzalka", ...miedzy({ poczatek, koniec }), groty, kolor, grubosc, krycie };
+  return zPrzypieciami(wolna, przypiecia);
 }
 
 export const strzalka: Rodzaj<Strzalka> = {
@@ -94,9 +99,16 @@ export const strzalka: Rodzaj<Strzalka> = {
 
   konce: {
     podaj: konceStrzalki,
-    zmien: (element, konce) => ({ ...element, ...miedzy(konce) }),
+    przypiecia: (element) => element.przypiecia ?? {},
+    zmien: (element, konce, przypiecia) => zPrzypieciami({ ...element, ...miedzy(konce) }, przypiecia),
   },
 };
+
+function zPrzypieciami(element: Strzalka, przypiecia: Przypiecia): Strzalka {
+  const wynik: Strzalka = { ...element, przypiecia };
+  if (!przypiecia.poczatek && !przypiecia.koniec) delete wynik.przypiecia;
+  return wynik;
+}
 
 function konceStrzalki({ x, y, dx, dy }: Strzalka): Konce {
   return { poczatek: { x, y }, koniec: { x: x + dx, y: y + dy } };

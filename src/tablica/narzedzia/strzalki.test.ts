@@ -1,13 +1,23 @@
-/** Testy narzędzi linia i strzałka: groty, kierunek i Shift. Próg i sprzątanie po ruchu sprawdza ksztalty.test.ts. */
-import { expect, it, vi } from "vitest";
-import type { Otoczenie } from "./narzedzie";
+/** Testy narzędzi linia i strzałka: groty, kierunek, Shift i przypinanie końców. Próg i sprzątanie po ruchu sprawdza ksztalty.test.ts. */
+import { describe, expect, it, vi } from "vitest";
+import type { Punkt } from "../geometria";
+import { ksztalt, ksztaltMiedzy, type Ksztalt } from "../rodzaje/ksztalt";
+import type { Strzalka } from "../rodzaje/strzalka";
+import type { Otoczenie, PunktWskaznika } from "./narzedzie";
 import { linia, strzalka, strzalkaObustronna, strzalkaWstecz } from "./strzalki";
 
 const STYL = { kolor: "#ff0000", grubosc: 20, krycie: 100 };
 
-function narysuj(narzedzie: typeof linia, wskaznik: { x: number; y: number; shift?: true }) {
+/** Od (1000, 1000) do wskaźnika, nad podanymi elementami. */
+function narysuj(narzedzie: typeof linia, wskaznik: Omit<PunktWskaznika, "nacisk">, ...elementy: Ksztalt[]) {
   const wykonaj = vi.fn<Otoczenie["wykonaj"]>();
-  const otoczenie = { styl: STYL, dlugoscNaTablicy: (piksele: number) => piksele * 10, pokazNaZywo() {}, wykonaj };
+  const otoczenie = {
+    styl: STYL,
+    dlugoscNaTablicy: (piksele: number) => piksele * 10,
+    trafione: (punkt: Punkt, promien: number) => elementy.filter((element) => ksztalt.trafiony(element, punkt, promien)),
+    pokazNaZywo() {},
+    wykonaj,
+  };
   const { nacisnieto, przesunieto, puszczono } = narzedzie(otoczenie as unknown as Otoczenie);
   nacisnieto({ x: 1000, y: 1000 });
   przesunieto([wskaznik]);
@@ -33,4 +43,33 @@ it.each([
   ["na skos, w miejsce rzutu wskaźnika", { x: 700, y: 1201 }, { dx: -251, dy: 251 }],
 ])("Shift prostuje co 45 stopni: %s", (_, wskaznik, droga) => {
   expect(narysuj(strzalka, { ...wskaznik, shift: true })).toMatchObject({ element: droga });
+});
+
+describe("przy kształcie", () => {
+  const kwadrat = (id: string, x: number) => ksztaltMiedzy(id, "prostokat", STYL, { x, y: 500 }, { x: x + 1000, y: 1500 });
+  const lewy = kwadrat("lewy", -50); // prawy bok 5 px od miejsca naciśnięcia
+  const prawy = kwadrat("prawy", 2000);
+
+  it("oba końce przypinają się do najbliższych miejsc obrysów", () => {
+    expect(narysuj(strzalka, { x: 1950, y: 1200 }, lewy, prawy)).toMatchObject({
+      element: {
+        x: 950, y: 1000, dx: 1050, dy: 200,
+        przypiecia: { poczatek: { element: "lewy", x: 1, y: 0.5 }, koniec: { element: "prawy", x: 0, y: 0.7 } },
+      },
+    });
+  });
+
+  it("z Shiftem koniec jest prosto i wolny, choć początek się przypina", () => {
+    const { element } = narysuj(strzalka, { x: 1950, y: 1050, shift: true }, lewy, prawy) as { element: Strzalka };
+
+    expect(element).toMatchObject({ x: 950, y: 1000, dx: 1000, dy: 0 });
+    expect(element.przypiecia).toEqual({ poczatek: { element: "lewy", x: 1, y: 0.5 } });
+  });
+
+  it("palec przypina z większej odległości niż mysz", () => {
+    const wskaznik = { x: 1800, y: 1000 };
+
+    expect(narysuj(strzalka, wskaznik, prawy)).not.toHaveProperty("element.przypiecia");
+    expect(narysuj(strzalka, { ...wskaznik, palec: true }, prawy)).toMatchObject({ element: { dx: 1000 } });
+  });
 });

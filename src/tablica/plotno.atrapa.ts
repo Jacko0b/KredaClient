@@ -70,7 +70,7 @@ export function przygotuj() {
   };
   const dodajKropke = (id: string, x: number, y: number) =>
     elementy.przyjmij([
-      { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc } },
+      { operacja: "dodaj", element: { ...kreskaZPunktow(id, STYL, [{ x, y }]), kolejnosc: ++ostatniaKolejnosc, wersja: 0 } },
     ]);
   return { kontener, elementy, ...sluchacze, plotno, wskaznik, dodajKropke };
 }

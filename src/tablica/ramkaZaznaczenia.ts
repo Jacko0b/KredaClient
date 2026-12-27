@@ -1,10 +1,12 @@
 /**
- * Wygląd zaznaczenia: ramka wokół całości i jej uchwyty, uchwyty na końcach linii, obwódki pojedynczych elementów i ramka
- * wybierania. Wymiary są w pikselach ekranu, więc wszystko wygląda tak samo przy każdym przybliżeniu.
+ * Wygląd zaznaczenia: ramka wokół całości i jej uchwyty, uchwyty na końcach linii, obwódki pojedynczych elementów, ramka
+ * wybierania i znaki przypinania strzałki. Wymiary są w pikselach ekranu, więc wszystko wygląda tak samo przy każdym
+ * przybliżeniu.
  */
-import { czescWspolna, nachodza, otoczenie, powieksz, pusty, type Obrys } from "./geometria";
+import { czescWspolna, nachodza, otoczenie, powieksz, prostokat, pusty, type Obrys, type Punkt } from "./geometria";
 import { ODSTEP_UCHWYTU, srodkiUchwytow, type KoniecLinii } from "./konceLinii";
-import type { Konce } from "./rodzaje/rodzaj";
+import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import type { Konce, Przypiecia } from "./rodzaje/rodzaj";
 import { LINIA_RAMKI, liniaRamki, ODSTEP_RAMKI, srodekUchwytu, type Uchwyt } from "./uchwyty";
 import { obszarWUkladzie, punktWUkladzie, type Uklad } from "./widok";
 
@@ -20,6 +22,8 @@ const KWADRAT = { bok: 12, rogi: 3 };
 const PASTYLKA = { dlugosc: 18, grubosc: 8, rogi: 4 };
 /** Średnica uchwytu na końcu linii. */
 const KOLKO = 12;
+/** Średnica kropki w uchwycie przypiętego końca. */
+const KROPKA = 5;
 /** Tak daleko od obrysu elementów może sięgać to, co narysowano, razem z wygładzonym brzegiem. Najdalej uchwyt. */
 export const ZASIEG_RAMKI =
   Math.max(ODSTEP_RAMKI - LINIA_RAMKI / 2 + KWADRAT.bok / 2, ODSTEP_UCHWYTU + KOLKO / 2) + BIEL + 1;
@@ -61,19 +65,58 @@ export function narysujUchwyty(
   }
 }
 
-/** Kółka za końcami zaznaczonej linii, w miejscu ramki. */
+/** Kółka za końcami zaznaczonej linii, w miejscu ramki. Trzymany koniec, który się przypnie, ma kółko na sobie. */
 export function narysujUchwytyKoncow(
-  ctx: CanvasRenderingContext2D, konce: Konce, trzymany: KoniecLinii | null, uklad: Uklad, gestosc: number,
+  ctx: CanvasRenderingContext2D, konce: Konce, trzymany: KoniecLinii | null, przypiecia: Przypiecia, uklad: Uklad, gestosc: number,
 ) {
-  const [poczatek, koniec] = [punktWUkladzie(uklad, konce.poczatek), punktWUkladzie(uklad, konce.koniec)];
-  const srodki = srodkiUchwytow({ poczatek, koniec }, gestosc);
+  const naPlotnie = { poczatek: punktWUkladzie(uklad, konce.poczatek), koniec: punktWUkladzie(uklad, konce.koniec) };
+  const srodki = srodkiUchwytow(naPlotnie, gestosc);
   for (const ktory of ["poczatek", "koniec"] as const) {
-    const { x, y } = srodki[ktory];
-    wPikselachPlotna(ctx, () => {
-      ctx.arc(x, y, ((KOLKO - LINIA_RAMKI) / 2) * gestosc, 0, 2 * Math.PI);
-      wypelnijUchwyt(ctx, ktory === trzymany, gestosc);
-    });
+    if (ktory === trzymany) {
+      narysujKolko(ctx, przypiecia[ktory] ? naPlotnie[ktory] : srodki[ktory], true, gestosc);
+      continue;
+    }
+    narysujKolko(ctx, srodki[ktory], false, gestosc);
+    if (przypiecia[ktory]) narysujKropke(ctx, srodki[ktory], gestosc);
   }
+}
+
+/** Kółka na końcach rysowanej strzałki, które się przypną. */
+export function narysujPrzypinaneKonce(ctx: CanvasRenderingContext2D, element: ElementTablicy, uklad: Uklad, gestosc: number) {
+  const { konce } = rodzajElementu(element);
+  if (!konce) return;
+  const miejsca = konce.podaj(element);
+  const przypiecia = konce.przypiecia(element);
+  for (const ktory of ["poczatek", "koniec"] as const) {
+    if (przypiecia[ktory]) narysujKolko(ctx, punktWUkladzie(uklad, miejsca[ktory]), true, gestosc);
+  }
+}
+
+/** Linia wzdłuż obrysu elementu, do którego przypnie się prowadzony koniec strzałki. */
+export function narysujKonturCelu(ctx: CanvasRenderingContext2D, element: ElementTablicy, uklad: Uklad, gestosc: number) {
+  const { cel } = rodzajElementu(element);
+  if (!cel) return;
+  const rogi = prostokat(cel.punkt(element, { x: 0, y: 0 }), cel.punkt(element, { x: 1, y: 1 }));
+  wPikselachPlotna(ctx, () => {
+    cel.dodajObrys(ctx, element, obszarWUkladzie(uklad, rogi));
+    pociagnij(ctx, "#ffffff", (LINIA_RAMKI + 2 * BIEL) * gestosc);
+    pociagnij(ctx, KOLOR, LINIA_RAMKI * gestosc);
+  });
+}
+
+function narysujKolko(ctx: CanvasRenderingContext2D, { x, y }: Punkt, trzymane: boolean, gestosc: number) {
+  wPikselachPlotna(ctx, () => {
+    ctx.arc(x, y, ((KOLKO - LINIA_RAMKI) / 2) * gestosc, 0, 2 * Math.PI);
+    wypelnijUchwyt(ctx, trzymane, gestosc);
+  });
+}
+
+function narysujKropke(ctx: CanvasRenderingContext2D, { x, y }: Punkt, gestosc: number) {
+  wPikselachPlotna(ctx, () => {
+    ctx.arc(x, y, (KROPKA / 2) * gestosc, 0, 2 * Math.PI);
+    ctx.fillStyle = KOLOR;
+    ctx.fill();
+  });
 }
 
 /** Ścieżka biegnie środkiem linii uchwytu. */

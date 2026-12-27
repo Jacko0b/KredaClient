@@ -8,6 +8,15 @@ export interface Konce {
   koniec: Punkt;
 }
 
+/** Miejsce na obrysie innego elementu: `x` i `y` to część jego szerokości i wysokości, od 0 do 1. */
+export interface Przypiecie extends Punkt {
+  /** Identyfikator celu. */
+  element: string;
+}
+
+/** Wolnego końca tu nie ma. */
+export type Przypiecia = Partial<Record<keyof Konce, Przypiecie>>;
+
 /** Elementy się nie zmieniają: przesunięcie lub nowy wygląd to nowy obiekt z tym samym `id`. */
 export interface Rodzaj<Element> {
   /**
@@ -29,6 +38,16 @@ export interface Rodzaj<Element> {
   /** Ma je rodzaj, który zaznaczony sam zamiast ramki dostaje uchwyty na dwóch końcach. */
   konce?: {
     podaj(element: Element): Konce;
-    zmien(element: Element, konce: Konce): Element;
+    przypiecia(element: Element): Przypiecia;
+    zmien(element: Element, konce: Konce, przypiecia: Przypiecia): Element;
+  };
+  /** Ma je rodzaj, do którego obrysu można przypiąć koniec strzałki. */
+  cel?: {
+    /** Najbliższe punktowi miejsce na środku linii obrysu. */
+    najblizszeMiejsce(element: Element, punkt: Punkt): Omit<Przypiecie, "element">;
+    /** Punkt tablicy w tym miejscu. */
+    punkt(element: Element, miejsce: Punkt): Punkt;
+    /** Dodaje do ścieżki obrys elementu wpisany w podany prostokąt. */
+    dodajObrys(ctx: CanvasRenderingContext2D, element: Element, prostokat: Obrys): void;
   };
 }

@@ -5,6 +5,8 @@ import { Elementy } from "./elementy";
 import { WSZYSTKO, type Obrys } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
+import { ksztaltMiedzy } from "./rodzaje/ksztalt";
+import { strzalkaMiedzy } from "./rodzaje/strzalka";
 import { utworzZaznaczenie } from "./zaznaczenie";
 
 const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
@@ -14,7 +16,7 @@ function przygotuj() {
   const elementy = new Elementy();
   elementy.przyjmij(["dol", "gora"].map((id, i) => ({
     operacja: "dodaj",
-    element: { ...kreskaZPunktow(id, STYL, [{ x: 100 + 100 * i, y: 100 }]), kolejnosc: i + 1 },
+    element: { ...kreskaZPunktow(id, STYL, [{ x: 100 + 100 * i, y: 100 }]), kolejnosc: i + 1, wersja: 0 },
   })));
   const dlugoscNaTablicy = (piksele: number) => piksele / 0.7; // odstęp kopii 34,28…
   const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy, {});
@@ -37,7 +39,10 @@ function przygotuj() {
   });
   return {
     ...dzialania,
+    elementy,
     wykonaj,
+    zaznacz: zaznaczenie.zaznacz,
+    zaznaczoneElementy: zaznaczenie.zaznaczone,
     zaznaczone: () => zaznaczenie.zaznaczone().map(({ id }) => id),
     odznacz: () => zaznaczenie.zaznacz([]),
     miejsca: () => elementy.wObszarze(WSZYSTKO).map(({ x, y }) => [x, y]),
@@ -118,4 +123,23 @@ it("bez zaznaczenia i z pustym schowkiem niczego nie wykonuje", () => {
 
   expect(zaznaczone()).toEqual([]);
   expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("kopia strzałki jest przypięta do kopii swojego celu, a bez niej nie jest przypięta", () => {
+  const { elementy, zaznacz, powiel, zaznaczoneElementy } = przygotuj();
+  const cel = ksztaltMiedzy("cel", "prostokat", STYL, { x: 500, y: 500 }, { x: 600, y: 600 });
+  const strzalka = strzalkaMiedzy("strzałka", "koniec", STYL, { x: 100, y: 550 }, { x: 500, y: 550 }, {
+    koniec: { element: "cel", x: 0, y: 0.5 },
+  });
+  elementy.wykonaj({ id: "lista", zmiany: [strzalka, cel].map((element) => ({ operacja: "dodaj", element })) });
+
+  zaznacz(["strzałka", "cel"]);
+  powiel();
+  const [kopiaStrzalki, kopiaCelu] = zaznaczoneElementy();
+  expect(kopiaStrzalki).toMatchObject({ x: 134, y: 584, przypiecia: { koniec: { element: kopiaCelu.id, x: 0, y: 0.5 } } });
+
+  zaznacz(["strzałka"]);
+  powiel();
+  expect(zaznaczoneElementy()).toMatchObject([{ rodzaj: "strzalka", x: 134, dx: 400 }]);
+  expect(zaznaczoneElementy()[0]).not.toHaveProperty("przypiecia");
 });

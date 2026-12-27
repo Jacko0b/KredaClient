@@ -1,7 +1,7 @@
 /**
  * Moje zaznaczenie: identyfikatory elementów, ramka, którą je wybieram, i to, jak je właśnie przenoszę albo
- * zmieniam im rozmiar. Zaznaczona sama linia ma zamiast ramki uchwyty na końcach. Miejsca bierze zawsze z `Elementy`,
- * więc ramka idzie za zmianami innych osób i za cofaniem.
+ * zmieniam im rozmiar, razem ze strzałkami, które idą za swoimi celami. Zaznaczona sama linia ma zamiast ramki uchwyty na
+ * końcach. Miejsca bierze zawsze z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
  */
 import { odNajnizszego, type Elementy, type Polozony } from "./elementy";
 import {
@@ -9,9 +9,11 @@ import {
 } from "./geometria";
 import { wspolneGroty, type WspolneGroty } from "./groty";
 import { konceJedynego, koniecPod, przesunKoniec } from "./konceLinii";
+import { przypieciaElementu, zaCelami, zInnymiCelami } from "./przypiecia";
 import {
   narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, narysujUchwytyKoncow, ZASIEG_RAMKI,
 } from "./ramkaZaznaczenia";
+import { rodzajElementu } from "./rodzaje";
 import type { Konce } from "./rodzaje/rodzaj";
 import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
 import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type DowolnyUchwyt, type Uchwyt } from "./uchwyty";
@@ -21,7 +23,7 @@ import type { Uklad } from "./widok";
 interface Ruszane {
   /** W stanie z chwili, gdy zacząłem. */
   zlapane: Polozony[];
-  /** Do narysowania, przesunięte o `droga`: przy przenoszeniu te same co złapane, a przy zmianie rozmiaru już przeskalowane. */
+  /** Do narysowania, przesunięte o `droga`: bez przypięć do niezaznaczonych elementów, a przy zmianie rozmiaru przeskalowane. */
   rysowane: Polozony[];
   droga: Odcinek;
   /** Uchwyt, którym zmieniam rozmiar. */
@@ -53,11 +55,13 @@ export function utworzZaznaczenie(
   let widziane: Polozony[] = [];
   /** Ich obrysy tam, gdzie je teraz widać. */
   let obrysy: Obrys[] = [];
+  /** Niezaznaczone strzałki przypięte do ruszanych elementów, tam, gdzie je teraz widać. */
+  let idace: Polozony[] = [];
   /** Końce linii, która jest zaznaczona sama i ma uchwyty na nich zamiast ramki. */
   let konce: Konce | null = null;
   /** Część wspólnego obrysu, którą zmieniają uchwyty. Null, gdy ich nie widać. */
   let skalowana: Obrys | null = null;
-  /** Prostokąt wokół obrysów i ramki wybierania. */
+  /** Prostokąt wokół obrysów, idących strzałek i ramki wybierania. */
   let zajete: Obrys | null = null;
   /** To, o czym ostatnio usłyszeli słuchacze. */
   let ogloszone: { czy: boolean; groty: WspolneGroty } = { czy: false, groty: null };
@@ -68,6 +72,24 @@ export function utworzZaznaczenie(
 
   function obecne(): Polozony[] {
     return ruszane?.rysowane ?? polozone();
+  }
+
+  /** Koniec przypięty do niezaznaczonego elementu się odpina, bo inaczej nie ruszyłby się razem ze strzałką. */
+  function odpiete(zlapane: Polozony[]): Polozony[] {
+    return zlapane.map((polozony) => ({
+      ...polozony,
+      element: zInnymiCelami(polozony.element, (cel) => (zaznaczone.has(cel) ? cel : undefined)),
+    }));
+  }
+
+  function strzalkiZaRuszanymi(): Polozony[] {
+    if (!ruszane) return [];
+    const { rysowane, droga } = ruszane;
+    const strzalki = elementy
+      .przypieteDo(rysowane.map(({ element }) => element.id))
+      .filter(({ element }) => !zaznaczone.has(element.id));
+    if (strzalki.length === 0) return [];
+    return zaCelami(strzalki, rysowane.map(({ element }) => rodzajElementu(element).przesun(element, droga.dx, droga.dy)));
   }
 
   /** Koniec linii, który właśnie ciągnę. */
@@ -89,7 +111,8 @@ export function utworzZaznaczenie(
     obrysy = widziane.map(({ obrys }) => przesunObrys(obrys, droga));
     konce = wybieranie ? null : konceJedynego(widziane, droga);
     skalowana = widziane.length > 0 && !konce && !wybieranie && !ruszane ? czescSkalowana(widziane) : null;
-    zajete = wspolny(wybieranie ? [...obrysy, wybieranie.ramka] : obrysy);
+    idace = strzalkiZaRuszanymi();
+    zajete = wspolny([...obrysy, ...idace.map(({ obrys }) => obrys), ...(wybieranie ? [wybieranie.ramka] : [])]);
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
@@ -139,10 +162,17 @@ export function utworzZaznaczenie(
     },
     /** To, co przenoszę albo skaluję. Null, gdy nic. */
     ruszane: (): Readonly<Ruszane> | null => ruszane,
+    /** Niezaznaczone strzałki, które idą za tym, co przenoszę albo skaluję. */
+    idace: (): readonly Polozony[] => idace,
+    /** Element, do którego przypnie się koniec linii, jeśli go teraz puszczę. */
+    prowadzonyCel(): string | undefined {
+      const koniec = trzymanyKoniec();
+      return koniec ? przypieciaElementu(widziane[0].element)[koniec]?.element : undefined;
+    },
     /** Pokazuje zaznaczone elementy przesunięte o tyle od miejsc z chwili, gdy zacząłem. */
     przenies(droga: Odcinek) {
       const zlapane = ruszane?.zlapane ?? polozone();
-      ruszane = { zlapane, rysowane: zlapane, droga };
+      ruszane = { zlapane, rysowane: ruszane?.rysowane ?? odpiete(zlapane), droga };
       przerysuj();
     },
     /** Pokazuje zaznaczone elementy w nowym rozmiarze, zawsze liczonym od tego z chwili, gdy zacząłem. */
@@ -150,8 +180,8 @@ export function utworzZaznaczenie(
       const zlapane = ruszane?.zlapane ?? polozone();
       const { uchwyt } = zmiana;
       const rysowane = typeof uchwyt === "string"
-        ? przesunKoniec(zlapane, { ...zmiana, uchwyt })
-        : przeskaluj(zlapane, { ...zmiana, uchwyt });
+        ? przesunKoniec(zlapane, { ...zmiana, uchwyt }, (punkt, promien) => elementy.trafione(punkt, promien))
+        : przeskaluj(odpiete(zlapane), { ...zmiana, uchwyt });
       ruszane = { zlapane, rysowane, droga: { dx: 0, dy: 0 }, uchwyt };
       przerysuj();
     },
@@ -174,7 +204,7 @@ export function utworzZaznaczenie(
         ruszane.rysowane = ruszane.rysowane.filter(zostaje);
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
-      if (!teSameElementy(widziane, obecne())) przerysuj();
+      if (!teSameElementy(widziane, obecne()) || !teSameElementy(idace, strzalkiZaRuszanymi())) przerysuj();
       return zniknely.map(({ obrys }) => obrys);
     },
     /** Czy punkt leży w ramce zaznaczenia. Zaznaczona sama linia jej nie ma. */
@@ -198,7 +228,10 @@ export function utworzZaznaczenie(
       }
       const wspolnyObrys = wspolny(obrysy);
       if (wybieranie) narysujRamkeWybierania(ctx, wybieranie.ramka, uklad, devicePixelRatio);
-      else if (konce) narysujUchwytyKoncow(ctx, konce, trzymanyKoniec(), uklad, devicePixelRatio);
+      else if (konce) {
+        const przypiecia = przypieciaElementu(widziane[0].element);
+        narysujUchwytyKoncow(ctx, konce, trzymanyKoniec(), przypiecia, uklad, devicePixelRatio);
+      }
       else if (wspolnyObrys) {
         narysujRamke(ctx, wspolnyObrys, obszar, uklad, devicePixelRatio);
         narysujUchwyty(ctx, widoczneUchwyty(), ruszane !== null, wspolnyObrys, obszar, uklad, devicePixelRatio);

@@ -17,6 +17,8 @@ export interface Narzedzie {
   przesuwaWidok?: true;
   /** Narzędzie tylko coś pokazuje, więc jego ruchu nie ma czego cofać ani przerywać. */
   tylkoPokazuje?: true;
+  /** Czy naciśnięcie w tym miejscu złapie element, który da się przesunąć. Niczego nie zmienia. */
+  zlapie?(punkt: PunktWskaznika): boolean;
   nacisnieto(punkt: PunktWskaznika): void;
   /** Dostaje wszystkie punkty od poprzedniego wywołania, bo przeglądarka zbiera je i oddaje raz na klatkę. */
   przesunieto(punkty: PunktWskaznika[]): void;

@@ -26,6 +26,11 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     return wPromieniu(PROMIEN) ?? (punkt.palec ? wPromieniu(PROMIEN_PALCA) : undefined);
   }
 
+  /** W cienką kreskę trudno trafić drugi raz, więc zaznaczone można złapać za całe wnętrze ramki. */
+  function lapie(punkt: PunktWskaznika, element: ElementTablicy | undefined): boolean {
+    return !punkt.shift && (element !== undefined || otoczenie.wRamce(punkt));
+  }
+
   function kliknij() {
     if (!poczatek.shift) otoczenie.zaznacz(trafiony ? [trafiony.id] : []);
     else if (trafiony) otoczenie.przelacz(trafiony.id);
@@ -40,13 +45,13 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   }
 
   return {
+    zlapie: (punkt) => lapie(punkt, najwyzszyPod(punkt)),
     nacisnieto(punkt) {
       poczatek = punkt;
       droga = null;
       trafiony = najwyzszyPod(punkt);
       if (!punkt.shift && trafiony && !otoczenie.zaznaczony(trafiony.id)) otoczenie.zaznacz([trafiony.id]);
-      // W cienką kreskę trudno trafić drugi raz, więc zaznaczone można złapać za całe wnętrze ramki.
-      przesuwa = !punkt.shift && (trafiony !== undefined || otoczenie.wRamce(punkt));
+      przesuwa = lapie(punkt, trafiony);
     },
     przesunieto(punkty) {
       const teraz = punkty.at(-1);

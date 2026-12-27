@@ -434,6 +434,7 @@ $szerokosc-listy-osob: 328px;
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
+    &[data-mozna-zlapac] { cursor: move; } // przed przesuwaniem, bo grab i grabbing mają pierwszeństwo
     // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
     &[data-przesuwanie="mozna"] { cursor: grab; }
     &[data-przesuwanie="trwa"] { cursor: grabbing; }

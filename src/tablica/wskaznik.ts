@@ -1,6 +1,7 @@
 /**
  * Mysz, palec, pen i kółko: decyduje, czy ruch należy do wybranego narzędzia, czy przesuwa lub przybliża tablicę,
- * i podaje narzędziu punkty tablicy. Kliknięcie, które coś zamknęło, do narzędzia nie dociera.
+ * i podaje narzędziu punkty tablicy. Kliknięcie, które coś zamknęło, do narzędzia nie dociera. Oznacza też na kontenerze,
+ * co ma mówić kursor.
  */
 import { odleglosc, type Punkt } from "./geometria";
 import type { Narzedzie, PunktWskaznika } from "./narzedzia/narzedzie";
@@ -71,6 +72,11 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   // Trwający ruch: zmiana narzędzia i spacja działają dopiero od następnego.
   let ruch: Ruch | null = null;
   let spacja = false;
+  /** Ostatnie zdarzenie myszy lub pena. Null po dotknięciu, bo palec nie ma kursora. */
+  let mysz: PointerEvent | null = null;
+  /** Czy naciśnięcie pod myszą złapie element, a w trakcie ruchu: czy go złapało. */
+  let moznaZlapac = false;
+  let klatka: number | null = null;
 
   function naPlotnie({ x, y }: Punkt): Punkt {
     const { left, top } = kontener.getBoundingClientRect();
@@ -136,6 +142,31 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     if (ruch?.narzedzie.przesuwaWidok) kontener.dataset.przesuwanie = "trwa";
     else if (!ruch && (spacja || wybraneNarzedzie()?.przesuwaWidok)) kontener.dataset.przesuwanie = "mozna";
     else delete kontener.dataset.przesuwanie;
+    kontener.toggleAttribute("data-mozna-zlapac", moznaZlapac);
+  }
+
+  function szukajPodMysza() {
+    klatka = null;
+    if (ruch || !mysz) return;
+    moznaZlapac = wybraneNarzedzie()?.zlapie?.(punkt(mysz, false)) ?? false;
+    pokazKursor();
+  }
+
+  /**
+   * Pokazuje kursor od razu, a elementu pod myszą szuka w następnej klatce, więc najwyżej raz na klatkę. W trakcie ruchu nie
+   * szuka wcale: obowiązuje wynik z naciśnięcia, także gdy mysz wyprzedzi element.
+   */
+  function odswiezKursor() {
+    if (!ruch) {
+      if (mysz && wybraneNarzedzie()?.zlapie) klatka ??= requestAnimationFrame(szukajPodMysza);
+      else moznaZlapac = false;
+    }
+    pokazKursor();
+  }
+
+  function zapamietajMysz(zdarzenie: PointerEvent) {
+    mysz = zdarzenie.pointerType === "touch" ? null : zdarzenie;
+    odswiezKursor();
   }
 
   /** Pole do pisania traci fokus, a z nim się zapisuje, dopiero po tym zdarzeniu. */
@@ -150,12 +181,16 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     if (!wybrane || (button !== 0 && button !== SRODKOWY)) return;
     zatrzymajPrzejscie();
     const narzedzie = button === SRODKOWY || spacja ? reka : wybrane;
+    const palce = zdarzenie.pointerType === "touch";
+    // Od razu, bo element mógł się pojawić lub zniknąć pod nieruchomą myszą. Pyta narzędzie bez nakładki czekającej
+    // na przeciągnięcie, bo ta o elementach nic nie wie.
+    moznaZlapac = !palce && (narzedzie.zlapie?.(punkt(zdarzenie, false)) ?? false);
     ruch = {
       narzedzie: zamyka && !narzedzie.przesuwaWidok
         ? dopieroPoPrzeciagnieciu(narzedzie, (piksele) => dlugoscNaTablicy(widok, piksele))
         : narzedzie,
       przycisk: button === SRODKOWY ? 4 : 1,
-      palce: zdarzenie.pointerType === "touch",
+      palce,
       // Mysz i palec też podają jakiś nacisk, ale nic on nie znaczy.
       mierzyNacisk: zdarzenie.pointerType === "pen" && zdarzenie.pressure !== NACISK_NIEZNANY,
       wskazniki: new Map(),
@@ -212,7 +247,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function zakoncz() {
     ruch?.narzedzie.puszczono();
     ruch = null;
-    pokazKursor();
+    odswiezKursor();
     poGescie();
   }
 
@@ -225,6 +260,8 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     if (!ruch || !trwaZmienianie()) return;
     przerwij();
     ruch.narzedzie = BEZCZYNNE;
+    moznaZlapac = false;
+    pokazKursor();
   }
 
   function przewinieto(zdarzenie: WheelEvent) {
@@ -240,6 +277,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
       przesunWidok(dlugoscNaTablicy(widok, deltaX), dlugoscNaTablicy(widok, deltaY));
     }
     zglosMiejsce({ x: clientX, y: clientY }); // tablica przesunęła się pod nieruchomą myszą
+    odswiezKursor();
     poGescie();
   }
 
@@ -250,6 +288,9 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   // Po narzędziach, bo mysz i pen przesuwają widok w tym samym zdarzeniu.
   kontener.addEventListener("pointerdown", zglosMiejsceWskaznika, { signal });
   kontener.addEventListener("pointermove", zglosMiejscePoRuchu, { signal });
+  // Po `nacisnieto`, żeby zaczęty ruch nie zaplanował już szukania.
+  kontener.addEventListener("pointerdown", zapamietajMysz, { signal });
+  kontener.addEventListener("pointermove", zapamietajMysz, { signal });
   kontener.addEventListener("touchmove", przesunietoPalce, { signal, passive: true });
   // Po dotyku przeglądarka tworzy `click`, który trafiłby w przycisk pojawiający się właśnie pod palcem, np. „Usuń”.
   // Pole do pisania traci fokus dopiero razem z tym kliknięciem, więc wtedy go nie zatrzymujemy.
@@ -272,10 +313,13 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
 
   return {
     /** Do wywołania po zmianie wybranego narzędzia. */
-    pokazKursor,
+    pokazKursor: odswiezKursor,
     trwaRuch: () => ruch !== null,
     trwaZmienianie,
     przerwijZmienianie,
-    usun: () => sluchanie.abort(),
+    usun() {
+      sluchanie.abort();
+      if (klatka !== null) cancelAnimationFrame(klatka);
+    },
   };
 }

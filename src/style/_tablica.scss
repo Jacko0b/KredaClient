@@ -434,7 +434,11 @@ $szerokosc-listy-osob: 328px;
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
-    &[data-mozna-zlapac] { cursor: move; } // przed przesuwaniem, bo grab i grabbing mają pierwszeństwo
+    // Przed przesuwaniem, bo grab i grabbing mają pierwszeństwo.
+    &[data-mozna-zlapac="element"] { cursor: move; }
+    @each $kierunek in nwse, nesw, ns, ew {
+      &[data-mozna-zlapac="#{$kierunek}"] { cursor: #{$kierunek}-resize; }
+    }
     // Po kursorach narzędzi, bo je zastępują. Atrybut ustawia płótno.
     &[data-przesuwanie="mozna"] { cursor: grab; }
     &[data-przesuwanie="trwa"] { cursor: grabbing; }
@@ -551,8 +555,9 @@ $szerokosc-listy-osob: 328px;
     align-items: center;
     gap: 4px;
   }
-  // Kreska oddziela narzędzia od ich grubości.
+  // Kreska oddziela narzędzia od ich grubości, a „Usuń” od pozostałych działań na zaznaczeniu.
   .rozdzielnik {
+    align-self: center;
     width: 2px;
     height: 28px;
     margin: 0 4px;

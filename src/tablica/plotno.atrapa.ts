@@ -9,7 +9,7 @@ export const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 function atrapaPlotna() {
   const funkcje = [
     "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect", "drawImage", "resetTransform",
-    "roundRect", "stroke", "setLineDash",
+    "roundRect", "stroke", "setLineDash", "quadraticCurveTo",
   ] as const;
   const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };

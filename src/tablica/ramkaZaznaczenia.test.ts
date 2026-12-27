@@ -1,7 +1,7 @@
 /** Testy ramki zaznaczenia: stały odstęp w pikselach ekranu i małe współrzędne płótna także wokół ogromnych elementów. */
 import { expect, it, vi } from "vitest";
 import type { Obrys } from "./geometria";
-import { narysujObwodki, narysujRamke } from "./ramkaZaznaczenia";
+import { narysujObwodki, narysujRamke, narysujUchwyty } from "./ramkaZaznaczenia";
 import { obszarNaTablicy, ukladWidoku, type Widok } from "./widok";
 
 /** Prostokąt przez środek linii ramki, w pikselach płótna 1000×800, albo undefined, gdy nic nie narysowano. */
@@ -47,4 +47,17 @@ it("daleko od początku tablicy kończy się tuż za ekranem, a poza nim się ni
   expect(x + szerokosc).toBeGreaterThan(1010);
   expect(x + szerokosc).toBeLessThan(1100);
   expect(ramka({ x0: 0, y0: 0, x1: 100, y1: 100 }, widok)).toBeUndefined();
+});
+
+it("uchwyty stoją na linii ramki, także gdy sama ramka jest przycięta do ekranu, a tych spoza ekranu nie ma", () => {
+  const widok = { x: 0, y: 0, przyblizenie: 1 };
+  const ekran = obszarNaTablicy(widok, 1, { x0: 0, y0: 0, x1: 1000, y1: 800 });
+  const ctx = { save() {}, restore() {}, resetTransform() {}, beginPath() {}, stroke() {}, fill() {}, roundRect: vi.fn() };
+  const uchwyty = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 0, y: -1 }, { x: -1, y: 0 }] as const;
+  const obrys = { x0: 1000, y0: 1000, x1: 15_000, y1: 3000 };
+
+  narysujUchwyty(ctx as never, [...uchwyty], false, obrys, ekran, ukladWidoku(widok, 1), 1);
+
+  // Lewy górny róg w (93, 93), środek góry w (800, 93) i środek lewego boku w (93, 200). Linia leży w środku wymiarów.
+  expect(ctx.roundRect.mock.calls).toEqual([[88, 88, 10, 10, 2], [792, 90, 16, 6, 3], [90, 192, 6, 16, 3]]);
 });

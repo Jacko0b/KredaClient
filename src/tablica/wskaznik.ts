@@ -4,7 +4,7 @@
  * co ma mówić kursor.
  */
 import { odleglosc, type Punkt } from "./geometria";
-import type { Narzedzie, PunktWskaznika } from "./narzedzia/narzedzie";
+import type { Narzedzie, PunktWskaznika, Zlapane } from "./narzedzia/narzedzie";
 import { dopieroPoPrzeciagnieciu } from "./narzedzia/przeciaganie";
 import { wPolu } from "./pole";
 import { pilnujSpacji } from "./spacja";
@@ -74,8 +74,8 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   let spacja = false;
   /** Ostatnie zdarzenie myszy lub pena. Null po dotknięciu, bo palec nie ma kursora. */
   let mysz: PointerEvent | null = null;
-  /** Czy naciśnięcie pod myszą złapie element, a w trakcie ruchu: czy go złapało. */
-  let moznaZlapac = false;
+  /** Co złapie naciśnięcie pod myszą, a w trakcie ruchu: co złapało. */
+  let moznaZlapac: Zlapane | null = null;
   let klatka: number | null = null;
 
   function naPlotnie({ x, y }: Punkt): Punkt {
@@ -142,13 +142,14 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     if (ruch?.narzedzie.przesuwaWidok) kontener.dataset.przesuwanie = "trwa";
     else if (!ruch && (spacja || wybraneNarzedzie()?.przesuwaWidok)) kontener.dataset.przesuwanie = "mozna";
     else delete kontener.dataset.przesuwanie;
-    kontener.toggleAttribute("data-mozna-zlapac", moznaZlapac);
+    if (moznaZlapac) kontener.dataset.moznaZlapac = moznaZlapac;
+    else delete kontener.dataset.moznaZlapac;
   }
 
   function szukajPodMysza() {
     klatka = null;
     if (ruch || !mysz) return;
-    moznaZlapac = wybraneNarzedzie()?.zlapie?.(punkt(mysz, false)) ?? false;
+    moznaZlapac = wybraneNarzedzie()?.zlapie?.(punkt(mysz, false)) ?? null;
     pokazKursor();
   }
 
@@ -159,7 +160,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   function odswiezKursor() {
     if (!ruch) {
       if (mysz && wybraneNarzedzie()?.zlapie) klatka ??= requestAnimationFrame(szukajPodMysza);
-      else moznaZlapac = false;
+      else moznaZlapac = null;
     }
     pokazKursor();
   }
@@ -184,7 +185,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     const palce = zdarzenie.pointerType === "touch";
     // Od razu, bo element mógł się pojawić lub zniknąć pod nieruchomą myszą. Pyta narzędzie bez nakładki czekającej
     // na przeciągnięcie, bo ta o elementach nic nie wie.
-    moznaZlapac = !palce && (narzedzie.zlapie?.(punkt(zdarzenie, false)) ?? false);
+    moznaZlapac = palce ? null : (narzedzie.zlapie?.(punkt(zdarzenie, false)) ?? null);
     ruch = {
       narzedzie: zamyka && !narzedzie.przesuwaWidok
         ? dopieroPoPrzeciagnieciu(narzedzie, (piksele) => dlugoscNaTablicy(widok, piksele))
@@ -237,6 +238,12 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     zglosMiejsce(pierwszy);
   }
 
+  /** Shift działa od razu, bez czekania na ruch: narzędzie dostaje jeszcze raz to samo miejsce. Palec go nie używa. */
+  function zmienionoShift({ key, repeat, shiftKey }: KeyboardEvent) {
+    if (key !== "Shift" || repeat || !mysz || !ruch || ruch.narzedzie.przesuwaWidok) return;
+    ruch.narzedzie.przesunieto([{ ...punkt(mysz, ruch.mierzyNacisk), shift: shiftKey || undefined }]);
+  }
+
   function puszczono(zdarzenie: PointerEvent) {
     if (!ruch?.wskazniki.delete(zdarzenie.pointerId)) return;
     // Po dwóch palcach narzędziem jest już ręka, więc ten, który został, przesuwa dalej i nie rysuje.
@@ -260,7 +267,7 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
     if (!ruch || !trwaZmienianie()) return;
     przerwij();
     ruch.narzedzie = BEZCZYNNE;
-    moznaZlapac = false;
+    moznaZlapac = null;
     pokazKursor();
   }
 
@@ -305,6 +312,8 @@ export function sluchajWskaznika(kontener: HTMLElement, widok: Widok, sterowanie
   kontener.addEventListener("wheel", przewinieto, { signal, passive: false });
   // Środkowy przycisk włączałby w Windows autoprzewijanie.
   kontener.addEventListener("mousedown", (e) => e.button === SRODKOWY && e.preventDefault(), { signal });
+  window.addEventListener("keydown", zmienionoShift, { signal });
+  window.addEventListener("keyup", zmienionoShift, { signal });
   window.addEventListener("blur", () => ruch?.narzedzie.przesuwaWidok && zakoncz(), { signal });
   pilnujSpacji((wcisnieta) => {
     spacja = wcisnieta;

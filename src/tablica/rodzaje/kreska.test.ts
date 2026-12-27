@@ -142,6 +142,27 @@ it("przesuwa całą kreskę i nie rusza pierwotnej", () => {
   expect(element.x).toBe(0);
 });
 
+describe("skalowanie", () => {
+  it("zmienia miejsca punktów, a grubość i nacisk zostawia", () => {
+    const element = kreskaZPunktow("a", STYL, [{ x: 100, y: 100, nacisk: 300 }, { x: 200, y: 140, nacisk: 700 }]);
+
+    const wieksza = kreska.skaluj(element, 2, 0.5, { x: 0, y: 100 });
+
+    expect(wieksza).toEqual(
+      kreskaZPunktow("a", STYL, [{ x: 200, y: 100, nacisk: 300 }, { x: 400, y: 120, nacisk: 700 }]),
+    );
+    expect(element.x).toBe(100);
+  });
+
+  it("błędy zaokrągleń nie sumują się wzdłuż kreski", () => {
+    const punkty = Array.from({ length: 1001 }, (_, x) => ({ x, y: 0 }));
+
+    const mniejsza = kreska.skaluj(kreskaZPunktow("a", STYL, punkty), 0.4, 1, { x: 0, y: 0 });
+
+    expect(punktyKreski(mniejsza).at(-1)).toMatchObject({ x: 400, y: 0 });
+  });
+});
+
 describe("kreska z największą liczbą punktów i skrajnymi współrzędnymi", () => {
   const DALEKO = 1_000_000_000;
   const EKRAN = { x0: -20_000, y0: -12_000, x1: 20_000, y1: 12_000 };

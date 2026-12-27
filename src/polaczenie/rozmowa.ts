@@ -286,7 +286,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
    */
   function zdejmijBezKolejnosci() {
     if (bezKolejnosci.length === 0 || !kawalki.wczytane()) return;
-    bezKolejnosci.forEach((lista) => elementy.wycofaj(lista));
+    bezKolejnosci.forEach((lista) => elementy.zatwierdzBezKolejnosci(lista));
     bezKolejnosci = [];
   }
 
@@ -327,7 +327,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
 
   return {
     wykonaj(lista) {
-      const odwrotne = elementy.odwroc(lista.zmiany); // przed wykonaniem, bo zależy od obecnego stanu
+      const odwrotne = elementy.odwroc(lista); // przed wykonaniem, bo zależy od obecnego stanu
       elementy.wykonaj(lista);
       kolejka.dodaj(lista, odwrotne);
       mojWidok.poDzialaniu();

@@ -155,6 +155,16 @@ export const kreska: Rodzaj<Kreska> = {
   przesun(element, dx, dy) {
     return { ...element, x: element.x + dx, y: element.y + dy };
   },
+
+  skaluj(element, skalaX, skalaY, wzgledem) {
+    // Zaokrągla miejsca punktów, a nie przesunięcia, bo błędy przesunięć sumowałyby się wzdłuż kreski.
+    const punkty = punktyKreski(element).map(({ x, y, nacisk }) => ({
+      x: wzgledem.x + Math.round((x - wzgledem.x) * skalaX),
+      y: wzgledem.y + Math.round((y - wzgledem.y) * skalaY),
+      nacisk,
+    }));
+    return kreskaZPunktow(element.id, element, punkty);
+  },
 };
 
 function pociagnijLinie(ctx: CanvasRenderingContext2D, element: Kreska, obszar: Obrys) {

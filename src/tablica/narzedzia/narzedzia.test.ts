@@ -20,7 +20,8 @@ function przygotuj() {
   const naZywo: ElementTablicy[][] = [];
   const ukryte: string[][] = [];
   const dlugoscNaTablicy = (piksele: number) => piksele * 10;
-  const zaznaczenie = utworzZaznaczenie(elementy, () => {}, dlugoscNaTablicy);
+  const odswiez = vi.fn();
+  const zaznaczenie = utworzZaznaczenie(elementy, odswiez, dlugoscNaTablicy);
   elementy.poZmianie = zaznaczenie.nadaz;
   const otoczenie = {
     styl: STYL,
@@ -39,7 +40,7 @@ function przygotuj() {
       zmiany.push(...listy);
     },
   };
-  return { elementy, zmiany, naZywo, ukryte, zaznaczenie, otoczenie };
+  return { elementy, zmiany, naZywo, ukryte, zaznaczenie, odswiez, otoczenie };
 }
 
 /** Pozioma kreska od x=0 do x=5000. */
@@ -289,6 +290,29 @@ it("ruch do 5 px to jeszcze kliknięcie, a dalszy przesuwa od miejsca naciśnię
 
   expect(zmiany).toEqual([[{ operacja: "zmien", element: { ...pozioma("dolna", 0), y: 30 } }]]);
   expect(zaznaczenie.przenoszone()).toEqual([]);
+});
+
+it("ruch bez punktów, na przykład po naciśnięciu drugiego przycisku myszy, niczego nie zmienia", () => {
+  const { zmiany, narzedzie } = przygotujZaznaczanie();
+
+  narzedzie.nacisnieto({ x: 1000, y: 0 });
+  narzedzie.przesunieto([]);
+  narzedzie.przesunieto([{ x: 2000, y: 0 }]);
+  narzedzie.przesunieto([]);
+  narzedzie.puszczono();
+
+  expect(zmiany).toMatchObject([[{ operacja: "zmien", element: { id: "dolna", x: 1000, y: 0 } }]]);
+});
+
+it("ramka rysuje się od nowa, gdy ruszy się zaznaczony element, a nie po cudzej zmianie obok", () => {
+  const { elementy, otoczenie, odswiez } = przygotujZaznaczanie();
+  otoczenie.zaznacz(["dolna"]);
+  odswiez.mockClear();
+
+  elementy.przyjmij([{ operacja: "dodaj", element: { ...pozioma("cudza", 1000), kolejnosc: 1 } }]);
+  expect(odswiez).not.toHaveBeenCalled();
+  otoczenie.wykonaj([[{ operacja: "zmien", element: pozioma("dolna", 500) }]]);
+  expect(odswiez).toHaveBeenCalledTimes(2); // stare i nowe miejsce
 });
 
 it("powrót na start nie jest zmianą, a element zostaje zaznaczony", () => {

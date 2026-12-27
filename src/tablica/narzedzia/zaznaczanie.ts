@@ -42,9 +42,10 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
       zlapane = trafiony || otoczenie.wRamce(punkt) ? otoczenie.zaznaczone() : [];
     },
     przesunieto(punkty) {
+      const teraz = punkty.at(-1);
+      if (!teraz) return;
       const prog = otoczenie.dlugoscNaTablicy(PROG_PRZESUWANIA);
       if (!droga && punkty.every((punkt) => odleglosc(poczatek, punkt) <= prog)) return;
-      const teraz = punkty[punkty.length - 1];
       droga = { dx: teraz.x - poczatek.x, dy: teraz.y - poczatek.y };
       otoczenie.przenies(przeniesione(droga.dx, droga.dy));
     },

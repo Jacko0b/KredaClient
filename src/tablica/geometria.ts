@@ -19,6 +19,11 @@ export function nachodza(a: Obrys, b: Obrys): boolean {
   return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }
 
+export function tenSamObrys(a: Obrys | null, b: Obrys | null): boolean {
+  if (!a || !b) return a === b;
+  return a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
+}
+
 /** Najmniejszy prostokąt, który zawiera oba. */
 export function suma(a: Obrys, b: Obrys): Obrys {
   return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };

@@ -3,7 +3,7 @@
  * z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
  */
 import type { Elementy } from "./elementy";
-import { nachodza, otoczenie, powieksz, suma, type Obrys, type Punkt } from "./geometria";
+import { nachodza, otoczenie, powieksz, suma, tenSamObrys, type Obrys, type Punkt } from "./geometria";
 import { narysujRamke, ODSTEP_RAMKI, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Uklad } from "./widok";
@@ -24,11 +24,15 @@ export function utworzZaznaczenie(
     return przenoszony ? rodzajElementu(przenoszony).obrys(przenoszony) : elementy.znajdz(id)?.obrys;
   }
 
-  /** Do wywołania po każdej zmianie zaznaczenia lub miejsca elementów. */
+  function wspolnyObrys(): Obrys | null {
+    const obrysy = [...zaznaczone].flatMap((id) => obrysElementu(id) ?? []);
+    return obrysy.length > 0 ? obrysy.reduce(suma) : null;
+  }
+
+  /** Do wywołania po każdej zmianie zaznaczenia lub tego, co przenoszę. */
   function przestawRamke() {
     const poprzedni = obrys;
-    const obrysy = [...zaznaczone].flatMap((id) => obrysElementu(id) ?? []);
-    obrys = obrysy.length > 0 ? obrysy.reduce(suma) : null;
+    obrys = wspolnyObrys();
     for (const miejsce of [poprzedni, obrys]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
@@ -51,12 +55,13 @@ export function utworzZaznaczenie(
     },
     /** Do wywołania po każdej zmianie `Elementy`. Usunięte elementy przestają być zaznaczone. */
     nadaz() {
-      for (const id of zaznaczone) {
-        if (elementy.znajdz(id)) continue;
+      const usuniete = [...zaznaczone].filter((id) => !elementy.znajdz(id));
+      for (const id of usuniete) {
         zaznaczone.delete(id);
         przenoszone.delete(id);
       }
-      przestawRamke();
+      // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
+      if (usuniete.length > 0 || !tenSamObrys(obrys, wspolnyObrys())) przestawRamke();
     },
     /** Czy punkt leży w ramce. */
     obejmuje: (punkt: Punkt) =>

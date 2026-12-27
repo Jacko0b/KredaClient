@@ -37,6 +37,7 @@ it.each([
   { sesja: "brak", adres: "/", tekst: undefined },
   { sesja: "brak", adres: "/tablica/abc", tekst: "Zaloguj się, aby otworzyć tablicę." },
   { sesja: "wygasla", adres: "/tablica/abc", tekst: "Sesja wygasła. Zaloguj się ponownie." },
+  { sesja: "wylogowana", adres: "/tablica/abc", tekst: "Wylogowano. Zaloguj się ponownie." },
 ] as const)("sesja $sesja pod $adres: $tekst", ({ sesja, adres, tekst }) => {
   pokaz(sesja, adres);
 
@@ -124,6 +125,7 @@ describe("z niewysłanymi zmianami", () => {
 
   it.each([
     { sesja: "wygasla", poczatek: "Sesja wygasła. Masz niewysłane zmiany." },
+    { sesja: "wylogowana", poczatek: "Wylogowano. Masz niewysłane zmiany." },
     { sesja: "brak", poczatek: "Masz niewysłane zmiany." },
   ] as const)("przy sesji $sesja mówi, co się z nimi stanie, i czeka na hasło autora", ({ sesja, poczatek }) => {
     pokaz(sesja, "/tablica/abc");

@@ -4,10 +4,16 @@
  */
 import { useSyncExternalStore } from "react";
 import { wspolnaWartosc } from "./wspolnaWartosc";
-import { Odmowa, zapytaj } from "./zapytanie";
+import { kodOdmowy, zapytaj } from "./zapytanie";
 
 /** "nieznana" to stan po otwarciu strony, zanim serwer na cokolwiek odpowie. */
-export type Sesja = "nieznana" | "trwa" | "brak" | "wygasla";
+export type Sesja = "nieznana" | "trwa" | "brak" | "wygasla" | "wylogowana";
+
+/**
+ * Znacznik w pamięci przeglądarki, wspólnej dla kart: tłumaczy pozostałym, dlaczego dostały 401. O tym, że sesji
+ * nie ma, sam nie decyduje.
+ */
+const WYLOGOWANO = "kreda.wylogowano";
 
 const sesja = wspolnaWartosc<Sesja>("nieznana");
 
@@ -25,19 +31,26 @@ export function poZalogowaniu(zrob: () => void) {
 /** Złe dane też dają 401, ale nie mówią nic o sesji, dlatego logowanie nie używa zapytajJakoOsoba. */
 export async function zaloguj(nick: string, haslo: string): Promise<void> {
   await zapytaj("POST", "/api/logowanie", { nick, haslo });
-  sesja.zmien("trwa");
+  rozpocznij();
 }
 
 /** Zakłada konto z zaproszenia, od razu loguje i zwraca identyfikator tablicy, na którą wpuściło. */
 export async function zalozKonto(nick: string, haslo: string, klucz: string): Promise<string> {
   const odpowiedz = await zapytaj("POST", "/api/konta", { nick, haslo, klucz });
   const tablica: string = await odpowiedz.json();
-  sesja.zmien("trwa");
+  rozpocznij();
   return tablica;
 }
 
 export async function wyloguj(): Promise<void> {
-  await zapytajJakoOsoba("DELETE", "/api/logowanie");
+  // Przed wysłaniem, bo inna karta może dostać 401, zanim tu wróci odpowiedź.
+  zapiszWylogowanie(true);
+  try {
+    await zapytajJakoOsoba("DELETE", "/api/logowanie");
+  } catch (blad) {
+    if (kodOdmowy(blad) !== 401) zapiszWylogowanie(false);
+    throw blad;
+  }
   sesja.zmien("brak");
 }
 
@@ -58,10 +71,32 @@ export async function jakoOsoba<T>(zadanie: Promise<T>): Promise<T> {
     if (sesja.odczytaj() === "nieznana") sesja.zmien("trwa");
     return wynik;
   } catch (blad) {
-    if (blad instanceof Odmowa && blad.odpowiedz.status === 401) {
+    if (kodOdmowy(blad) === 401) {
       if (sesja.odczytaj() === "nieznana") sesja.zmien("brak");
-      if (sesja.odczytaj() === "trwa") sesja.zmien("wygasla");
+      if (sesja.odczytaj() === "trwa") sesja.zmien(bylWylogowanie() ? "wylogowana" : "wygasla");
     }
     throw blad;
+  }
+}
+
+function rozpocznij() {
+  zapiszWylogowanie(false);
+  sesja.zmien("trwa");
+}
+
+function zapiszWylogowanie(wylogowano: boolean) {
+  try {
+    if (wylogowano) localStorage.setItem(WYLOGOWANO, "tak");
+    else localStorage.removeItem(WYLOGOWANO);
+  } catch {
+    // Pełna albo wyłączona pamięć: inne karty powiedzą, że sesja wygasła.
+  }
+}
+
+function bylWylogowanie(): boolean {
+  try {
+    return localStorage.getItem(WYLOGOWANO) !== null;
+  } catch {
+    return false;
   }
 }

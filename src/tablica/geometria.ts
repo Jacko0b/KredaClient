@@ -13,14 +13,27 @@ export interface Obrys {
   y1: number;
 }
 
+/** Droga na tablicy: o ile w prawo i o ile w dół. */
+export interface Odcinek {
+  dx: number;
+  dy: number;
+}
+
 export const WSZYSTKO: Obrys = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 
 export function nachodza(a: Obrys, b: Obrys): boolean {
   return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }
 
-export function tenSamObrys(a: Obrys | null, b: Obrys | null): boolean {
-  if (!a || !b) return a === b;
+/** Czy `wewnetrzny` leży w całości w `zewnetrzny`. */
+export function zawiera(zewnetrzny: Obrys, wewnetrzny: Obrys): boolean {
+  return (
+    zewnetrzny.x0 <= wewnetrzny.x0 && zewnetrzny.y0 <= wewnetrzny.y0 &&
+    zewnetrzny.x1 >= wewnetrzny.x1 && zewnetrzny.y1 >= wewnetrzny.y1
+  );
+}
+
+export function tenSamObrys(a: Obrys, b: Obrys): boolean {
   return a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
 }
 
@@ -41,6 +54,15 @@ export function pusty({ x0, y0, x1, y1 }: Obrys): boolean {
 /** Prostokąt większy o podaną odległość z każdej strony. */
 export function powieksz({ x0, y0, x1, y1 }: Obrys, odleglosc: number): Obrys {
   return { x0: x0 - odleglosc, y0: y0 - odleglosc, x1: x1 + odleglosc, y1: y1 + odleglosc };
+}
+
+export function przesunObrys({ x0, y0, x1, y1 }: Obrys, { dx, dy }: Odcinek): Obrys {
+  return { x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy };
+}
+
+/** Prostokąt o podanych przeciwległych rogach. */
+export function prostokat(a: Punkt, b: Punkt): Obrys {
+  return { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
 }
 
 /** Kwadrat o środku w punkcie, sięgający od niego na podaną odległość w każdą stronę. */

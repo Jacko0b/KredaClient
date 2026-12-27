@@ -30,6 +30,8 @@ export interface Warstwa {
    * najpierw go wyczyści.
    */
   dorysuj(rysowanie: Rysowanie): void;
+  /** Pokazuje albo chowa całą warstwę. Na początku ją widać. */
+  pokaz(widoczna: boolean): void;
   /** Dopasowuje płótno do kontenera i gęstości ekranu. */
   dopasuj(): void;
   usun(): void;
@@ -125,6 +127,9 @@ export function utworzWarstwe(kontener: HTMLElement, widok: Widok, narysuj: Ryso
     nadaz: popros,
     dorysuj(rysowanie) {
       rysujNaTablicy(rysowanie, calePlotno());
+    },
+    pokaz(widoczna) {
+      for (const kazde of [plotno, zapasowe]) kazde.style.display = widoczna ? "" : "none";
     },
     dopasuj() {
       for (const kazde of [plotno, zapasowe]) {

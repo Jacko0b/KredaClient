@@ -21,6 +21,11 @@ import { Zapros } from "./Zapros";
 const OKNO_Z_ROZWINIETA_LISTA = "(min-width: 600px) and (min-height: 480px)";
 const miesciRozwinietaListe = () => matchMedia(OKNO_Z_ROZWINIETA_LISTA).matches;
 
+const ZDANIA_ODRZUCENIA = {
+  blad: "Nie udało się zapisać ostatniej zmiany.",
+  zaDuza: "Za dużo elementów naraz, więc nic się nie zmieniło. Spróbuj z mniejszą częścią.",
+};
+
 interface PanelOsobProps {
   tablica: string;
   wlasciciel: boolean;
@@ -108,7 +113,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa
       </div>
       {prowadzacy && !rozwiniety && <KartaPodazania nick={prowadzacy.nick} zakoncz={zakonczPodazanie} />}
       <StanPolaczenia stan={stan} polaczPonownie={polaczPonownie} />
-      {odrzucono && <Komunikat rodzaj="blad">Nie udało się zapisać ostatniej zmiany.</Komunikat>}
+      {odrzucono && <Komunikat rodzaj="blad">{ZDANIA_ODRZUCENIA[odrzucono]}</Komunikat>}
       {bledyUsuwania > 0 && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
       <OglaszaniePodazania nick={prowadzacy?.nick} />
     </section>

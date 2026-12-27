@@ -1,11 +1,12 @@
 /**
- * Moje zaznaczenie: identyfikatory elementów i to, gdzie je widać, gdy właśnie je przenoszę. Miejsca bierze zawsze
- * z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
+ * Moje zaznaczenie: identyfikatory elementów, ramka, którą je wybieram, i droga, o którą je właśnie przenoszę. Miejsca
+ * bierze zawsze z `Elementy`, więc ramka idzie za zmianami innych osób i za cofaniem.
  */
-import type { Elementy } from "./elementy";
-import { nachodza, otoczenie, powieksz, suma, tenSamObrys, type Obrys, type Punkt } from "./geometria";
-import { narysujRamke, ODSTEP_RAMKI, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
-import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import { odNajnizszego, type Elementy, type Polozony } from "./elementy";
+import {
+  nachodza, otoczenie, powieksz, przesunObrys, suma, tenSamObrys, zawiera, type Obrys, type Odcinek, type Punkt,
+} from "./geometria";
+import { narysujObwodki, narysujRamke, narysujRamkeWybierania, ODSTEP_RAMKI, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
 import type { Uklad } from "./widok";
 
 /** `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej. */
@@ -15,59 +16,120 @@ export function utworzZaznaczenie(
   dlugoscNaTablicy: (piksele: number) => number,
 ) {
   let zaznaczone = new Set<string>();
-  let przenoszone = new Map<string, ElementTablicy>();
-  /** Wspólny obrys zaznaczonych elementów, wokół którego stoi ramka. */
-  let obrys: Obrys | null = null;
+  /** Ramka, którą właśnie ciągnę, i zaznaczenie sprzed niej. */
+  let wybieranie: { ramka: Obrys; przedtem: Set<string> } | null = null;
+  /** Elementy w miejscach z chwili, gdy zacząłem je przenosić, od najniższego, i ich droga od tego czasu. */
+  let przenoszenie: { zlapane: Polozony[]; droga: Odcinek } | null = null;
+  /** Obrysy zaznaczonych elementów tam, gdzie je teraz widać. */
+  let obrysy: Obrys[] = [];
+  /** Prostokąt wokół obrysów i ramki wybierania. */
+  let zajete: Obrys | null = null;
 
-  function obrysElementu(id: string): Obrys | undefined {
-    const przenoszony = przenoszone.get(id);
-    return przenoszony ? rodzajElementu(przenoszony).obrys(przenoszony) : elementy.znajdz(id)?.obrys;
+  function polozone(): Polozony[] {
+    return [...zaznaczone].flatMap((id) => elementy.znajdz(id) ?? []).sort(odNajnizszego);
   }
 
-  function wspolnyObrys(): Obrys | null {
-    const obrysy = [...zaznaczone].flatMap((id) => obrysElementu(id) ?? []);
-    return obrysy.length > 0 ? obrysy.reduce(suma) : null;
+  function obecneObrysy(): Obrys[] {
+    if (!przenoszenie) return polozone().map(({ obrys }) => obrys);
+    const { zlapane, droga } = przenoszenie;
+    return zlapane.map(({ obrys }) => przesunObrys(obrys, droga));
   }
 
-  /** Do wywołania po każdej zmianie zaznaczenia lub tego, co przenoszę. */
-  function przestawRamke() {
-    const poprzedni = obrys;
-    obrys = wspolnyObrys();
-    for (const miejsce of [poprzedni, obrys]) {
+  /** Do wywołania po każdej zmianie zaznaczenia, ramki wybierania lub tego, co przenoszę. */
+  function przerysuj() {
+    const poprzednie = zajete;
+    obrysy = obecneObrysy();
+    zajete = wspolny(wybieranie ? [...obrysy, wybieranie.ramka] : obrysy);
+    for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
   }
 
+  function zaznacz(identyfikatory: Iterable<string>) {
+    zaznaczone = new Set([...identyfikatory].filter((id) => elementy.znajdz(id)));
+    przerysuj();
+  }
+
   return {
-    puste: () => zaznaczone.size === 0,
-    /** Zaznaczone elementy tam, gdzie są na tablicy, nawet jeśli właśnie je przenoszę. */
-    elementy: () => [...zaznaczone].flatMap((id) => elementy.znajdz(id)?.element ?? []),
+    /** Czy nic nie jest zaznaczone ani wybierane. */
+    puste: () => zaznaczone.size === 0 && !wybieranie,
+    zaznaczony: (id: string) => zaznaczone.has(id),
     /** Zastępuje całe zaznaczenie. */
-    zaznacz(identyfikatory: string[]) {
-      zaznaczone = new Set(identyfikatory);
-      przestawRamke();
+    zaznacz,
+    /** Dodaje element do zaznaczenia, a zaznaczony odejmuje. */
+    przelacz: (id: string) => zaznacz(przelaczone(zaznaczone, [id])),
+    /** Null kończy wybieranie i zostawia jego wynik. */
+    wybieraj(ramka: Obrys | null, przelacza = false) {
+      if (!ramka) {
+        wybieranie = null;
+        przerysuj();
+        return;
+      }
+      const przedtem = wybieranie?.przedtem ?? zaznaczone;
+      wybieranie = { ramka, przedtem };
+      const wRamce = elementy.polozoneW(ramka).filter(({ obrys }) => zawiera(ramka, obrys)).map(({ element }) => element.id);
+      zaznacz(przelacza ? przelaczone(przedtem, wRamce) : wRamce);
     },
-    przenoszone: () => [...przenoszone.values()],
-    /** Pokazuje zaznaczone elementy w innym miejscu, dopóki pusta lista nie odda im prawdziwego. */
-    przenies(przeniesione: ElementTablicy[]) {
-      przenoszone = new Map(przeniesione.map((element) => [element.id, element]));
-      przestawRamke();
+    /** Oddaje zaznaczenie sprzed ramki wybierania, jeśli właśnie ją ciągnę. */
+    przerwijWybieranie() {
+      if (!wybieranie) return;
+      const { przedtem } = wybieranie;
+      wybieranie = null;
+      zaznacz(przedtem);
     },
-    /** Do wywołania po każdej zmianie `Elementy`. Usunięte elementy przestają być zaznaczone. */
-    nadaz() {
-      const usuniete = [...zaznaczone].filter((id) => !elementy.znajdz(id));
-      for (const id of usuniete) {
-        zaznaczone.delete(id);
-        przenoszone.delete(id);
+    przenosi: () => przenoszenie !== null,
+    /** Przenoszone elementy w miejscach sprzed przenoszenia, od najniższego. */
+    przenoszone: () => przenoszenie?.zlapane ?? [],
+    /** Pokazuje zaznaczone elementy przesunięte o tyle od miejsc z pierwszego wywołania. Null oddaje im prawdziwe miejsca. */
+    przenies(droga: Odcinek | null) {
+      przenoszenie = droga && { zlapane: przenoszenie?.zlapane ?? polozone(), droga };
+      przerysuj();
+    },
+    /**
+     * Do wywołania po każdej zmianie `Elementy`. Usunięte elementy przestają być zaznaczone. Zwraca miejsca sprzed
+     * przenoszenia tych, które były przenoszone.
+     */
+    nadaz(): Obrys[] {
+      const usuniete = new Set([...zaznaczone].filter((id) => !elementy.znajdz(id)));
+      usuniete.forEach((id) => zaznaczone.delete(id));
+      const zniknely = przenoszenie?.zlapane.filter(({ element }) => usuniete.has(element.id)) ?? [];
+      if (przenoszenie) {
+        przenoszenie.zlapane = przenoszenie.zlapane.filter(({ element }) => !usuniete.has(element.id));
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
-      if (usuniete.length > 0 || !tenSamObrys(obrys, wspolnyObrys())) przestawRamke();
+      if (!teSameObrysy(obrysy, obecneObrysy())) przerysuj();
+      return zniknely.map(({ obrys }) => obrys);
     },
-    /** Czy punkt leży w ramce. */
-    obejmuje: (punkt: Punkt) =>
-      obrys !== null && nachodza(obrys, otoczenie(punkt, dlugoscNaTablicy(ODSTEP_RAMKI))),
-    narysujRamke(ctx: CanvasRenderingContext2D, obszar: Obrys, uklad: Uklad) {
-      if (obrys) narysujRamke(ctx, obrys, obszar, uklad, devicePixelRatio);
+    /** Czy punkt leży w ramce zaznaczenia. */
+    obejmuje(punkt: Punkt): boolean {
+      const wspolnyObrys = wspolny(obrysy);
+      return wspolnyObrys !== null && nachodza(wspolnyObrys, otoczenie(punkt, dlugoscNaTablicy(ODSTEP_RAMKI)));
+    },
+    narysuj(ctx: CanvasRenderingContext2D, obszar: Obrys, uklad: Uklad) {
+      // Bez obwódek nie widać, że element wewnątrz wspólnej ramki nie jest zaznaczony.
+      if (wybieranie || (obrysy.length > 1 && !przenoszenie)) {
+        narysujObwodki(ctx, obrysy, obszar, uklad, devicePixelRatio);
+      }
+      const wspolnyObrys = wspolny(obrysy);
+      if (wybieranie) narysujRamkeWybierania(ctx, wybieranie.ramka, uklad, devicePixelRatio);
+      else if (wspolnyObrys) narysujRamke(ctx, wspolnyObrys, obszar, uklad, devicePixelRatio);
     },
   };
+}
+
+function wspolny(obrysy: Obrys[]): Obrys | null {
+  return obrysy.length > 0 ? obrysy.reduce(suma) : null;
+}
+
+function teSameObrysy(a: Obrys[], b: Obrys[]): boolean {
+  return a.length === b.length && a.every((obrys, i) => tenSamObrys(obrys, b[i]));
+}
+
+/** Zbiór z dodanymi identyfikatorami, których w nim nie było, i bez tych, które były. */
+function przelaczone(zbior: Set<string>, identyfikatory: string[]): Set<string> {
+  const wynik = new Set(zbior);
+  for (const id of identyfikatory) {
+    if (!wynik.delete(id)) wynik.add(id);
+  }
+  return wynik;
 }

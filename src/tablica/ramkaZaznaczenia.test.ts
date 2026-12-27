@@ -1,7 +1,7 @@
 /** Testy ramki zaznaczenia: stały odstęp w pikselach ekranu i małe współrzędne płótna także wokół ogromnych elementów. */
 import { expect, it, vi } from "vitest";
 import type { Obrys } from "./geometria";
-import { narysujRamke } from "./ramkaZaznaczenia";
+import { narysujObwodki, narysujRamke } from "./ramkaZaznaczenia";
 import { obszarNaTablicy, ukladWidoku, type Widok } from "./widok";
 
 /** Prostokąt przez środek linii ramki, w pikselach płótna 1000×800, albo undefined, gdy nic nie narysowano. */
@@ -23,6 +23,18 @@ it.each([0.5, 1, 4])("przy przybliżeniu %f linia leży 7 px od obrysu", (przybl
 it("na gęstym ekranie ma tyle samo pikseli CSS", () => {
   const obrys = { x0: 1000, y0: 1000, x1: 2000, y1: 2000 };
   expect(ramka(obrys, { x: 0, y: 0, przyblizenie: 1 }, 2)).toEqual([186, 186, 228, 228, 8]);
+});
+
+it("obwódki leżą 3 px od obrysów i są jedną linią, a tych spoza ekranu nie ma", () => {
+  const ctx = { save() {}, restore() {}, resetTransform() {}, beginPath() {}, stroke: vi.fn(), rect: vi.fn() };
+  const widok = { x: 0, y: 0, przyblizenie: 1 };
+  const ekran = obszarNaTablicy(widok, 1, { x0: 0, y0: 0, x1: 1000, y1: 800 });
+  const obrys = (x: number) => ({ x0: x, y0: 1000, x1: x + 1000, y1: 2000 });
+
+  narysujObwodki(ctx as never, [obrys(1000), obrys(3000), obrys(1e9)], ekran, ukladWidoku(widok, 1), 1);
+
+  expect(ctx.rect.mock.calls).toEqual([[97.5, 97.5, 105, 105], [297.5, 97.5, 105, 105]]);
+  expect(ctx.stroke).toHaveBeenCalledTimes(1);
 });
 
 it("daleko od początku tablicy kończy się tuż za ekranem, a poza nim się nie rysuje", () => {

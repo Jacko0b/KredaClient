@@ -12,8 +12,14 @@ export type Zmiana<Element = ElementTablicy> =
   | { operacja: "dodaj" | "zmien"; element: Element }
   | { operacja: "usun"; id: string };
 
-/** `dodaj` z samym `id` przywraca element, który usunąłem. */
-export type MojaZmiana = Zmiana | { operacja: "dodaj"; id: string };
+/**
+ * `dodaj` z samym `id` przywraca element, który usunąłem. `przesun` podaje nowe miejsce jego punktu początkowego, więc
+ * jest krótkie i nie zmienia wyglądu.
+ */
+export type MojaZmiana =
+  | Zmiana
+  | { operacja: "dodaj"; id: string }
+  | { operacja: "przesun"; id: string; x: number; y: number };
 
 /** Zmiany, które zapisują się w całości albo wcale. */
 export interface Lista {
@@ -43,7 +49,7 @@ export interface Polozony {
 interface Wpis {
   zSerwera: Polozony | null;
   /** Od najstarszej. */
-  moje: { lista: Lista; stan: Polozony | null }[];
+  moje: { lista: Lista; zmiana: MojaZmiana; stan: Polozony | null }[];
 }
 
 /** Od tej liczby w górę idą kolejności moich nowych elementów, dopóki nie poda ich serwer. Jego liczby są dużo mniejsze. */
@@ -75,19 +81,23 @@ export class Elementy {
       const stan = this.poMojej(zmiana, przed);
       const doZapamietania = stan ?? przed;
       if (doZapamietania) this.zapamietane.set(idZmiany(zmiana), doZapamietania);
-      wpis.moje.push({ lista, stan });
+      wpis.moje.push({ lista, zmiana, stan });
     }]));
   }
 
   private poMojej(zmiana: MojaZmiana, przed: Polozony | null): Polozony | null {
     if (zmiana.operacja === "usun") return null;
+    if (zmiana.operacja === "przesun") {
+      const obecny = przed ?? this.zapamietane.get(zmiana.id);
+      return obecny ? wMiejscu(obecny, zmiana) : null;
+    }
     if ("id" in zmiana) return this.zapamietane.get(zmiana.id) ?? null;
     return poloz(zmiana.element, przed?.kolejnosc ?? ++this.mojaNajwyzsza);
   }
 
-  /** Zmiany bez tych, które serwer na pewno odrzuci, bo ktoś usunął zmieniany element. */
+  /** Zmiany bez tych, których serwer na pewno nie wykona, bo ktoś usunął zmieniany element. */
   wykonalne(zmiany: MojaZmiana[]): MojaZmiana[] {
-    return zmiany.filter((zmiana) => zmiana.operacja !== "zmien" || !this.usunietePrzezInnych.has(idZmiany(zmiana)));
+    return zmiany.filter((zmiana) => !zmieniaObecny(zmiana) || !this.usunietePrzezInnych.has(idZmiany(zmiana)));
   }
 
   /** Lista, która wykonana zaraz po podanej przywróci obecny stan. */
@@ -101,7 +111,8 @@ export class Elementy {
     if (zmiana.operacja === "usun") return { operacja: "dodaj", id };
     const wpis = this.wpisy.get(id);
     const przed = (wpis && widoczny(wpis)) ?? this.zapamietane.get(id)!; // zmieniam to, co widzę albo już zmieniałem
-    return { operacja: "zmien", element: przed.element };
+    if (zmiana.operacja === "zmien") return { operacja: "zmien", element: przed.element };
+    return { operacja: "przesun", id, x: przed.element.x, y: przed.element.y };
   }
 
   /** Serwer zapisał moją listę i podał miejsca jej elementów. Nie ma wśród nich tego, czego nie dało się przywrócić. */
@@ -130,6 +141,7 @@ export class Elementy {
     }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       wpis.zSerwera = zmiana.operacja === "usun" ? null : poloz(zmiana.element, zmiana.element.kolejnosc);
+      przeniesNaNowyWyglad(wpis);
     }]));
   }
 
@@ -162,12 +174,17 @@ export class Elementy {
 
   /** Od najniższego do najwyższego. */
   wObszarze(obszar: Obrys): ElementTablicy[] {
+    return this.polozoneW(obszar).map(({ element }) => element);
+  }
+
+  /** To samo co `wObszarze`, razem z miejscami. */
+  polozoneW(obszar: Obrys): Polozony[] {
     const wynik: Polozony[] = [];
     for (const wpis of this.wKawalkach.wPoblizu(obszar)) {
       const polozony = widoczny(wpis);
       if (polozony && nachodza(polozony.obrys, obszar)) wynik.push(polozony);
     }
-    return wynik.sort((a, b) => a.kolejnosc - b.kolejnosc).map(({ element }) => element);
+    return wynik.sort(odNajnizszego);
   }
 
   trafione(punkt: Punkt, promien: number): ElementTablicy[] {
@@ -230,12 +247,34 @@ export class Elementy {
   }
 }
 
+export function odNajnizszego(a: Polozony, b: Polozony): number {
+  return a.kolejnosc - b.kolejnosc;
+}
+
+/** Czy zmiana dotyczy elementu, który musi być na tablicy. */
+export function zmieniaObecny({ operacja }: MojaZmiana): boolean {
+  return operacja === "zmien" || operacja === "przesun";
+}
+
 function idZmiany(zmiana: MojaZmiana): string {
   return "id" in zmiana ? zmiana.id : zmiana.element.id;
 }
 
 function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
   return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc };
+}
+
+function wMiejscu({ element, kolejnosc }: Polozony, { x, y }: Punkt): Polozony {
+  return poloz(rodzajElementu(element).przesun(element, x - element.x, y - element.y), kolejnosc);
+}
+
+/** Serwer zapisze moje przesunięcie po cudzej zmianie i ruszy samo położenie, więc element zachowa wygląd z tej zmiany. */
+function przeniesNaNowyWyglad({ zSerwera, moje }: Wpis) {
+  let podSpodem = zSerwera;
+  for (const moja of moje) {
+    if (moja.zmiana.operacja === "przesun" && moja.stan && podSpodem) moja.stan = wMiejscu(podSpodem, moja.zmiana);
+    podSpodem = moja.stan;
+  }
 }
 
 function stanySerwera(wpisy: Set<Wpis>): Polozony[] {

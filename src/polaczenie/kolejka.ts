@@ -9,7 +9,7 @@ const ODSTEP = 20;
 export interface Wysylka {
   jestPolaczenie(): boolean;
   wyslij(tekst: string): void;
-  /** Lista nie mieści się w jednej wiadomości, więc serwer nigdy jej nie przyjmie. */
+  /** Lista nie mieści się w jednej wiadomości, więc serwer nigdy jej nie przyjmie. Trzeba ją zdjąć z kolejki. */
   zaDuza(lista: Lista): void;
 }
 
@@ -26,7 +26,8 @@ export class Kolejka {
 
   dodaj(lista: Lista) {
     this.listy.push(lista);
-    this.wyslijNastepna();
+    if (naTekst(lista).length > MAKS_ROZMIAR) this.wysylka.zaDuza(lista); // także bez połączenia, żeby nikt na nią nie czekał
+    else this.wyslijNastepna();
   }
 
   /** Nowe połączenie: nie wiadomo, co z poprzedniego dotarło, więc wszystko idzie jeszcze raz. */
@@ -49,11 +50,13 @@ export class Kolejka {
 
   private wyslijJedna() {
     if (this.wyslane === this.listy.length || !this.wysylka.jestPolaczenie()) return;
-    const lista = this.listy[this.wyslane++];
-    const wiadomosc: DoSerwera = { typ: "zmiana", ...lista };
-    const tekst = JSON.stringify(wiadomosc); // same znaki ASCII, więc długość to liczba bajtów
-    if (tekst.length > MAKS_ROZMIAR) this.wysylka.zaDuza(lista);
-    else this.wysylka.wyslij(tekst);
+    this.wysylka.wyslij(naTekst(this.listy[this.wyslane++]));
     this.wyslijNastepna();
   }
+}
+
+/** Same znaki ASCII, więc długość to liczba bajtów. */
+function naTekst(lista: Lista): string {
+  const wiadomosc: DoSerwera = { typ: "zmiana", ...lista };
+  return JSON.stringify(wiadomosc);
 }

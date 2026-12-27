@@ -2,7 +2,7 @@
  * Moje działania z tej karty, które można cofnąć i ponowić. Cofnięcie to zwykła zmiana odwrotna, więc historia nie zna
  * rodzajów elementów. O serwerze wie tylko tyle, że może odrzucić listę, a wtedy liczy się stan sprzed jej wysłania.
  */
-import type { Elementy, Lista, MojaZmiana } from "./elementy";
+import { zmieniaObecny, type Elementy, type Lista, type MojaZmiana } from "./elementy";
 
 /** Jedno działanie to czasem kilka list zmian: bardzo długa kreska nie mieści się w jednej wiadomości. */
 export type Dzialanie = MojaZmiana[][];
@@ -110,9 +110,9 @@ function ostatniKrok({ kroki }: Czesc): Krok {
   return kroki[kroki.length - 1];
 }
 
-/** Odwrotnością zmiany elementu jest jego zmiana. */
+/** Odwrotnością zmiany elementu jest jego zmiana, a przesunięcia przesunięcie. */
 function zmienialElement({ odwrotne }: Krok): boolean {
-  return odwrotne.some(({ operacja }) => operacja === "zmien");
+  return odwrotne.some(zmieniaObecny);
 }
 
 function moznaCofnac(czesc: Czesc): boolean {

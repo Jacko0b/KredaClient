@@ -37,13 +37,13 @@ export interface StanRozmowy {
   mojKolor?: number;
   /** Konto osoby, za której widokiem idzie mój. Zawsze ktoś z `osoby` o znanym widoku. */
   podazaZa: number | null;
-  /** Serwer nie przyjął mojej ostatniej zmiany. */
-  odrzucono: boolean;
+  /** Dlaczego moja ostatnia zmiana się nie zapisała: miała za dużo elementów albo z innego powodu. Null, gdy się zapisała. */
+  odrzucono: null | "blad" | "zaDuza";
   /** Na widoczny fragment tablicy czekamy już tak długo, że trzeba o tym powiedzieć. */
   wczytuje: boolean;
 }
 
-export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], podazaZa: null, odrzucono: false, wczytuje: false };
+export const STAN_POCZATKOWY: StanRozmowy = { etap: "laczenie", osoby: [], podazaZa: null, odrzucono: null, wczytuje: false };
 
 export interface KoniecRozmowy {
   /** O braku sesji mówi ekran logowania, który zastępuje tablicę. */
@@ -114,7 +114,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   const kolejka = new Kolejka({
     jestPolaczenie,
     wyslij: (tekst) => lacze.wyslij(tekst),
-    zaDuza: ({ id }) => odrzuc(id),
+    zaDuza: ({ id }) => odrzuc(id, "zaDuza"),
   });
   const nadawca = { nick, maNiewyslane: () => !kolejka.pusta() };
   const wyslij = (wiadomosc: DoSerwera) => lacze.wyslij(JSON.stringify(wiadomosc));
@@ -220,7 +220,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
         kawalki.podniesWersje(wiadomosc.wersja);
         break;
       case "blad":
-        if (wiadomosc.id) odrzuc(wiadomosc.id);
+        if (wiadomosc.id) odrzuc(wiadomosc.id, wiadomosc.zaDuza ? "zaDuza" : "blad");
         break;
       case "laser": {
         const kolor = koloryKart.get(wiadomosc.karta);
@@ -270,7 +270,7 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
   function potwierdz(id: string, kolejnosc?: Record<string, number>) {
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
-    zmienStan({ odrzucono: false });
+    zmienStan({ odrzucono: null });
     if (kolejnosc) {
       elementy.zatwierdz(lista, kolejnosc);
     } else {
@@ -290,11 +290,11 @@ export function utworzRozmowe(tablica: string, nick: string, elementy: Elementy,
     bezKolejnosci = [];
   }
 
-  function odrzuc(id: string) {
+  function odrzuc(id: string, powod: "blad" | "zaDuza") {
     const lista = kolejka.zdejmij(id);
     if (!lista) return;
     elementy.wycofaj(lista);
-    zmienStan({ odrzucono: true });
+    zmienStan({ odrzucono: powod });
     if (sluchacze) sluchacze.poOdrzuceniu(id);
     else zglosUtrate({ nick, powod: "serwer" });
     zamknijGdySkonczone();

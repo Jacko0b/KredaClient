@@ -1,6 +1,9 @@
-/** Zaznaczanie: kliknięcie zaznacza element, a przeciągnięcie go przesuwa. Inni widzą nowe miejsce po puszczeniu. */
-import { odleglosc, type Punkt } from "../geometria";
-import { rodzajElementu, type ElementTablicy } from "../rodzaje";
+/**
+ * Zaznaczanie: kliknięcie zaznacza element, przeciągnięcie przesuwa zaznaczone, a z pustego miejsca albo z Shiftem ciągnie
+ * ramkę wybierania. Inni widzą nowe miejsce po puszczeniu.
+ */
+import { odleglosc, prostokat, type Odcinek } from "../geometria";
+import type { ElementTablicy } from "../rodzaje";
 import type { Narzedzie, Otoczenie, PunktWskaznika } from "./narzedzie";
 
 // W pikselach ekranu.
@@ -10,36 +13,41 @@ const PROMIEN_PALCA = 22;
 const PROG_PRZESUWANIA = 5;
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
-  let poczatek: Punkt;
-  /** Czy naciśnięto miejsce, w którym nie ma żadnego elementu. */
-  let puste = false;
-  /** Elementy z chwili naciśnięcia, które pójdą za wskaźnikiem. */
-  let zlapane: ElementTablicy[] = [];
+  /** Miejsce naciśnięcia. Ono też mówi, czy liczy się Shift. */
+  let poczatek: PunktWskaznika;
+  /** Element pod wskaźnikiem w chwili naciśnięcia. */
+  let trafiony: ElementTablicy | undefined;
+  /** Czy przeciągnięcie przesuwa zaznaczone, zamiast ciągnąć ramkę. */
+  let przesuwa = false;
   /** Droga od naciśnięcia. Null, dopóki to kliknięcie. */
-  let droga: { dx: number; dy: number } | null = null;
+  let droga: Odcinek | null = null;
 
   function najwyzszyPod(punkt: PunktWskaznika): ElementTablicy | undefined {
     const wPromieniu = (piksele: number) => otoczenie.trafione(punkt, otoczenie.dlugoscNaTablicy(piksele)).at(-1);
     return wPromieniu(PROMIEN) ?? (punkt.palec ? wPromieniu(PROMIEN_PALCA) : undefined);
   }
 
-  /** Złapane elementy w nowym miejscu, bez tych, które ktoś w tym czasie usunął. */
-  function przeniesione(dx: number, dy: number): ElementTablicy[] {
-    const nadalZaznaczone = new Set(otoczenie.zaznaczone().map(({ id }) => id));
-    return zlapane
-      .filter(({ id }) => nadalZaznaczone.has(id))
-      .map((element) => rodzajElementu(element).przesun(element, dx, dy));
+  function kliknij() {
+    if (!poczatek.shift) otoczenie.zaznacz(trafiony ? [trafiony.id] : []);
+    else if (trafiony) otoczenie.przelacz(trafiony.id);
+  }
+
+  function zapiszPrzesuniecie({ dx, dy }: Odcinek) {
+    const przeniesione = dx === 0 && dy === 0 ? [] : otoczenie.przenoszone();
+    if (przeniesione.length > 0) {
+      otoczenie.wykonaj([przeniesione.map(({ id, x, y }) => ({ operacja: "przesun", id, x: x + dx, y: y + dy }))]);
+    }
+    otoczenie.przenies(null); // dopiero po zmianie, bo inaczej elementy mignęłyby w starym miejscu
   }
 
   return {
     nacisnieto(punkt) {
       poczatek = punkt;
       droga = null;
-      const trafiony = najwyzszyPod(punkt);
-      puste = !trafiony;
-      if (trafiony) otoczenie.zaznacz([trafiony.id]);
-      // W cienką kreskę trudno trafić drugi raz, więc zaznaczoną można złapać za całe wnętrze ramki.
-      zlapane = trafiony || otoczenie.wRamce(punkt) ? otoczenie.zaznaczone() : [];
+      trafiony = najwyzszyPod(punkt);
+      if (!punkt.shift && trafiony && !otoczenie.zaznaczony(trafiony.id)) otoczenie.zaznacz([trafiony.id]);
+      // W cienką kreskę trudno trafić drugi raz, więc zaznaczone można złapać za całe wnętrze ramki.
+      przesuwa = !punkt.shift && (trafiony !== undefined || otoczenie.wRamce(punkt));
     },
     przesunieto(punkty) {
       const teraz = punkty.at(-1);
@@ -47,17 +55,13 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
       const prog = otoczenie.dlugoscNaTablicy(PROG_PRZESUWANIA);
       if (!droga && punkty.every((punkt) => odleglosc(poczatek, punkt) <= prog)) return;
       droga = { dx: teraz.x - poczatek.x, dy: teraz.y - poczatek.y };
-      otoczenie.przenies(przeniesione(droga.dx, droga.dy));
+      if (przesuwa) otoczenie.przenies(droga);
+      else otoczenie.wybieraj(prostokat(poczatek, teraz), poczatek.shift);
     },
     puszczono() {
-      if (puste && (!droga || zlapane.length === 0)) {
-        otoczenie.zaznacz([]);
-        return;
-      }
-      if (!droga) return;
-      const zmienione = droga.dx === 0 && droga.dy === 0 ? [] : przeniesione(droga.dx, droga.dy);
-      if (zmienione.length > 0) otoczenie.wykonaj([zmienione.map((element) => ({ operacja: "zmien", element }))]);
-      otoczenie.przenies([]); // dopiero po zmianie, bo inaczej element mignąłby w starym miejscu
+      if (!droga) kliknij();
+      else if (przesuwa) zapiszPrzesuniecie(droga);
+      else otoczenie.wybieraj(null);
     },
   };
 }

@@ -68,18 +68,18 @@ it("odrzucona zmiana znika i jest o niej komunikat do następnego potwierdzenia,
   odrzucOstatnia();
   expect(widoczne()).toEqual([]);
   expect(poOdrzuceniu.mock.calls).toEqual([[gniazdo().listy()[0].id]]);
-  expect(stan()).toMatchObject({ odrzucono: true });
+  expect(stan()).toMatchObject({ odrzucono: "blad" });
 
   dodaj("b");
   await minelo(20);
   gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy().at(-1)!.id, wersja: 1, kolejnosc: { b: 1 } });
-  expect(stan()).toMatchObject({ odrzucono: false });
+  expect(stan()).toMatchObject({ odrzucono: null });
 
   usun("b");
   await minelo(20);
   odrzucOstatnia();
   expect(widoczne()).toEqual(["b"]);
-  expect(stan()).toMatchObject({ odrzucono: true });
+  expect(stan()).toMatchObject({ odrzucono: "blad" });
 });
 
 it("listy większej niż wiadomość nie wysyła, bo serwer zerwałby połączenie", async () => {
@@ -93,8 +93,26 @@ it("listy większej niż wiadomość nie wysyła, bo serwer zerwałby połączen
 
   expect(gniazdo().listy()).toMatchObject([{ zmiany: [{ element: { id: "b" } }] }]);
   expect(widoczne()).toEqual(["b"]);
-  expect(stan()).toMatchObject({ odrzucono: true });
+  expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
   expect(poOdrzuceniu.mock.calls).toEqual([["za duza"]]);
+});
+
+it("za dużą listę odrzuca od razu także bez połączenia, a gdy odrzuci ją serwer, powód jest ten sam", async () => {
+  const { stan, widoczne, dodaj } = zacznij();
+  const punkty = Array.from({ length: 10_000 }, (_, i) => ({ x: i * 100, y: 0 }));
+  wykonaj({ operacja: "dodaj", element: kreskaZPunktow("a", STYL, punkty) });
+  expect(widoczne()).toEqual([]);
+  expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
+
+  gniazdo().wpusc();
+  dodaj("b");
+  await minelo(100);
+  gniazdo().odbierz({ typ: "potwierdzenie", id: gniazdo().listy()[0].id, wersja: 1, kolejnosc: { b: 1 } });
+  expect(stan()).toMatchObject({ odrzucono: null });
+  wykonaj({ operacja: "przesun", id: "b", x: 500, y: 0 });
+  await minelo(100);
+  gniazdo().odbierz({ typ: "blad", id: gniazdo().listy()[1].id, powod: "za dużo", zaDuza: true });
+  expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
 });
 
 it("wiele zmian naraz mieści się w limicie wiadomości na sekundę", async () => {

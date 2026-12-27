@@ -9,6 +9,8 @@ $szerokosc-listy-osob: 328px;
   position: relative;
   height: 100%;
   touch-action: pan-x pan-y; // palce i szybkie stukanie w panele nie powiększają strony
+  // Zaznaczone napisy przeglądarka zaczęłaby przeciągać i przerwałaby rysowanie. Pola i tak dają się zaznaczać.
+  user-select: none;
 
   // Odległość panelu rysowania od dołu, gdy pasek narzędzi leży poziomo. Panel osób liczy z niej swoją wysokość.
   --dol-panelu-rysowania: 140px; // nad przybliżaniem, które stoi nad paskiem
@@ -426,7 +428,6 @@ $szerokosc-listy-osob: 328px;
     position: absolute;
     inset: 0;
     touch-action: none; // palec rysuje, zamiast przewijać stronę
-    user-select: none;
 
     &.zaznaczanie { cursor: default; }
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }

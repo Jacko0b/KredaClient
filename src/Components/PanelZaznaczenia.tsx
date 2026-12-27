@@ -7,7 +7,7 @@ export type NaZaznaczeniu = (dzialanie: DzialanieNaZaznaczeniu) => void;
 
 type Props = {
   naZaznaczeniu: NaZaznaczeniu;
-  /** Dostaje fokus, gdy panel znika razem z nim. */
+  /** Przycisk, który dostaje fokus, gdy panel znika, mając fokus w środku. */
   powrotFokusu: RefObject<HTMLButtonElement | null>;
 };
 

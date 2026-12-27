@@ -1,6 +1,6 @@
 /**
- * Pasek z narzędziami tablicy, a przy nim panele: „Rysowania”, który ten przycisk otwiera i zamyka, oraz zaznaczenia,
- * widoczny, gdy coś jest zaznaczone. Czy pasek stoi pionowo, czy leży poziomo, decyduje style/_tablica.scss.
+ * Pasek z narzędziami tablicy i dwa panele przy nim: rysowania, który otwiera i zamyka przycisk „Rysowanie”, oraz
+ * zaznaczenia, widoczny, gdy coś jest zaznaczone. Czy pasek stoi pionowo, czy leży poziomo, decyduje style/_tablica.scss.
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
@@ -60,10 +60,13 @@ export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokaz
         const kolor = otwieraPanel
           ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie)
           : wybor === "laser" ? kolorLasera : undefined;
+        let ref;
+        if (otwieraPanel) ref = rysowanieRef;
+        else if (zaznacza) ref = zaznaczanieRef;
         return (
           <Fragment key={nazwa}>
             <PrzyciskNarzedzia
-              ref={otwieraPanel ? rysowanieRef : zaznacza ? zaznaczanieRef : undefined}
+              ref={ref}
               nazwa={nazwa}
               ikona={ikona}
               kolor={kolor}

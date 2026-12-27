@@ -2,7 +2,7 @@
  * Ekran tablicy: układa miejsce na płótno, nazwę, panel osób i paski narzędzi oraz pamięta wybór narzędzia i style.
  * Rysowanie i rozmowę z serwerem prowadzi useTablica.
  */
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
@@ -36,7 +36,11 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
   const styl = style[rysujace];
   const wlasciciel = rola === "wlasciciel";
 
-  const tablica = useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl });
+  const poZaznaczeniu = useCallback(() => {
+    setWybrane("zaznaczanie");
+    setPanelOtwarty(false);
+  }, []);
+  const tablica = useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl });
   const { mojKolor } = tablica.stan;
 
   const zmienStyl = (nowy: Ustawienia) => {

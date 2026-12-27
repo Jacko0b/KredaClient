@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
+import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
@@ -21,11 +22,13 @@ interface OpcjeTablicy {
   poKoncu: (koniec: KoniecRozmowy) => void;
   /** Musi być stała między odświeżeniami. */
   poNazwie: (nazwa: string) => void;
+  /** Skrót zaznaczył elementy, więc ekran ma przejść na zaznaczanie. Musi być stała między odświeżeniami. */
+  poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
   styl: Styl;
 }
 
-export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzie, styl }: OpcjeTablicy) {
+export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl }: OpcjeTablicy) {
   const ekranRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
@@ -100,9 +103,21 @@ export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzi
 
   useEffect(() => {
     const sluchanie = new AbortController();
-    sluchajSkrotow({ cofnij, ponow, odznacz: () => plotnoRef.current!.odznacz() }, sluchanie.signal);
+    const naZaznaczeniu = (dzialanie: DzialanieNaZaznaczeniu) => () => {
+      if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
+    };
+    sluchajSkrotow({
+      cofnij,
+      ponow,
+      odznacz: () => plotnoRef.current!.odznacz(),
+      usunZaznaczone: naZaznaczeniu("usunZaznaczone"),
+      kopiuj: naZaznaczeniu("kopiuj"),
+      wklej: naZaznaczeniu("wklej"),
+      powiel: naZaznaczeniu("powiel"),
+      zaznaczWidoczne: naZaznaczeniu("zaznaczWidoczne"),
+    }, sluchanie.signal);
     return () => sluchanie.abort();
-  }, [cofnij, ponow]);
+  }, [cofnij, ponow, poZaznaczeniu]);
 
   // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
   useEffect(() => {

@@ -33,6 +33,11 @@ export function pusty({ x0, y0, x1, y1 }: Obrys): boolean {
   return x0 > x1 || y0 > y1;
 }
 
+/** Prostokąt większy o podaną odległość z każdej strony. */
+export function powieksz({ x0, y0, x1, y1 }: Obrys, odleglosc: number): Obrys {
+  return { x0: x0 - odleglosc, y0: y0 - odleglosc, x1: x1 + odleglosc, y1: y1 + odleglosc };
+}
+
 /** Kwadrat o środku w punkcie, sięgający od niego na podaną odległość w każdą stronę. */
 export function otoczenie({ x, y }: Punkt, odleglosc: number): Obrys {
   return { x0: x - odleglosc, y0: y - odleglosc, x1: x + odleglosc, y1: y + odleglosc };

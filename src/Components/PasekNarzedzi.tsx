@@ -13,7 +13,7 @@ export type WyborWPasku = "rysowanie" | Exclude<NazwaNarzedzia, NarzedzieRysowan
 
 // Przycisk bez wyboru czeka na swoje zadanie i nie daje się nacisnąć.
 const przyciski = (ikonaRysowania: string): { nazwa: string; ikona: string; wybor?: WyborWPasku }[] => [
-  { nazwa: "Zaznaczanie", ikona: "/cursor.svg" },
+  { nazwa: "Zaznaczanie", ikona: "/cursor.svg", wybor: "zaznaczanie" },
   { nazwa: "Łapka", ikona: "/Hand.svg", wybor: "lapka" },
   { nazwa: "Rysowanie", ikona: ikonaRysowania, wybor: "rysowanie" },
   { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },

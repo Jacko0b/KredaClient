@@ -100,7 +100,7 @@ export function useTablica({ id, nick, ostatniWidok, poKoncu, poNazwie, narzedzi
 
   useEffect(() => {
     const sluchanie = new AbortController();
-    sluchajSkrotow({ cofnij, ponow }, sluchanie.signal);
+    sluchajSkrotow({ cofnij, ponow, odznacz: () => plotnoRef.current!.odznacz() }, sluchanie.signal);
     return () => sluchanie.abort();
   }, [cofnij, ponow]);
 

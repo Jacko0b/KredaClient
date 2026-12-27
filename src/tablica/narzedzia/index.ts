@@ -5,8 +5,9 @@ import { laser } from "./laser";
 import type { Narzedzie, Otoczenie } from "./narzedzie";
 import { olowek } from "./olowek";
 import { zakreslacz } from "./zakreslacz";
+import { zaznaczanie } from "./zaznaczanie";
 
-export const narzedzia = { olowek, zakreslacz, gumka, laser, lapka } satisfies Record<
+export const narzedzia = { zaznaczanie, olowek, zakreslacz, gumka, laser, lapka } satisfies Record<
   string,
   (otoczenie: Otoczenie) => Narzedzie
 >;

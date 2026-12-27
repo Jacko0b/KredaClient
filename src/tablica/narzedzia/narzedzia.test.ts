@@ -1,14 +1,16 @@
-/** Testy ołówka, zakreślacza, gumki i lasera na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
+/** Testy ołówka, zakreślacza, gumki, lasera i zaznaczania na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
 import { expect, it, vi } from "vitest";
 import { Elementy, type Zmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
+import { utworzZaznaczenie } from "../zaznaczenie";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
 import { laser } from "./laser";
 import { olowek } from "./olowek";
 import { NAJWIECEJ_PUNKTOW } from "./prowadzenieKreski";
 import { zakreslacz } from "./zakreslacz";
+import { zaznaczanie } from "./zaznaczanie";
 
 const STYL = { kolor: "#f76c00", grubosc: 30, krycie: 100 };
 
@@ -17,20 +19,27 @@ function przygotuj() {
   const zmiany: Zmiana[][] = [];
   const naZywo: ElementTablicy[][] = [];
   const ukryte: string[][] = [];
+  const dlugoscNaTablicy = (piksele: number) => piksele * 10;
+  const zaznaczenie = utworzZaznaczenie(elementy, () => {}, dlugoscNaTablicy);
+  elementy.poZmianie = zaznaczenie.nadaz;
   const otoczenie = {
     styl: STYL,
-    dlugoscNaTablicy: (piksele: number) => piksele * 10,
+    dlugoscNaTablicy,
     trafione: elementy.trafione.bind(elementy),
     przesunWidok: () => {},
     swiec: () => {},
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
-    ukryj: (doUkrycia: ElementTablicy[]) => void ukryte.push(doUkrycia.map(({ id }) => id)),
+    ukryj: (doUkrycia: string[]) => void ukryte.push(doUkrycia),
+    zaznacz: zaznaczenie.zaznacz,
+    zaznaczone: zaznaczenie.elementy,
+    wRamce: zaznaczenie.obejmuje,
+    przenies: zaznaczenie.przenies,
     wykonaj(listy: Zmiana[][]) {
       listy.forEach((lista) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany: lista }));
       zmiany.push(...listy);
     },
   };
-  return { elementy, zmiany, naZywo, ukryte, otoczenie };
+  return { elementy, zmiany, naZywo, ukryte, zaznaczenie, otoczenie };
 }
 
 /** Pozioma kreska od x=0 do x=5000. */
@@ -231,4 +240,106 @@ it("laser zaczyna każdą część w końcu poprzedniej, a ruch bez punktów pom
     [[{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }]],
     [[{ x: 20, y: 0 }, { x: 30, y: 0 }]],
   ]);
+});
+
+/** Zaznaczanie nad kreskami „dolna” (y=0) i „gorna” (y=100). Leżą tak blisko, że palec sięga obu. */
+function przygotujZaznaczanie() {
+  const przygotowane = przygotuj();
+  dodaj(przygotowane.elementy, pozioma("dolna", 0), pozioma("gorna", 100));
+  const zaznaczone = () => przygotowane.zaznaczenie.elementy().map(({ id }) => id);
+  return { ...przygotowane, zaznaczone, narzedzie: zaznaczanie(przygotowane.otoczenie) };
+}
+
+it("zaznaczanie wybiera najwyższy element, a klik obok, także wewnątrz ramki, odznacza dopiero po puszczeniu", () => {
+  const { zaznaczone, zmiany, narzedzie } = przygotujZaznaczanie();
+
+  narzedzie.nacisnieto({ x: 1000, y: 50 }); // obie są w promieniu
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual(["gorna"]);
+
+  narzedzie.nacisnieto({ x: 1000, y: 190 }); // 7,5 px od kreski, czyli w ramce
+  expect(zaznaczone()).toEqual(["gorna"]);
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual([]);
+  expect(zmiany).toEqual([]);
+});
+
+it("palec trafia z daleka, ale element dokładnie pod nim wygrywa z wyższym obok", () => {
+  const { zaznaczone, narzedzie } = przygotujZaznaczanie();
+
+  narzedzie.nacisnieto({ x: 1000, y: 300 });
+  expect(zaznaczone()).toEqual([]);
+  narzedzie.nacisnieto({ x: 1000, y: 300, palec: true });
+  expect(zaznaczone()).toEqual(["gorna"]);
+  narzedzie.nacisnieto({ x: 1000, y: 0, palec: true });
+  expect(zaznaczone()).toEqual(["dolna"]);
+});
+
+it("ruch do 5 px to jeszcze kliknięcie, a dalszy przesuwa od miejsca naciśnięcia jedną zmianą", () => {
+  const { elementy, zmiany, zaznaczenie, narzedzie } = przygotujZaznaczanie();
+
+  narzedzie.nacisnieto({ x: 1000, y: 0 });
+  narzedzie.przesunieto([{ x: 1050, y: 0 }]);
+  expect(zaznaczenie.przenoszone()).toEqual([]);
+  narzedzie.przesunieto([{ x: 1060, y: 0 }]);
+  expect(zaznaczenie.przenoszone()).toMatchObject([{ id: "dolna", x: 60, y: 0 }]);
+  narzedzie.przesunieto([{ x: 1000, y: 30 }]); // po ruszeniu próg już się nie liczy
+  expect(elementy.znajdz("dolna")?.element).toMatchObject({ x: 0, y: 0 });
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([[{ operacja: "zmien", element: { ...pozioma("dolna", 0), y: 30 } }]]);
+  expect(zaznaczenie.przenoszone()).toEqual([]);
+});
+
+it("powrót na start nie jest zmianą, a element zostaje zaznaczony", () => {
+  const { zmiany, zaznaczone, narzedzie } = przygotujZaznaczanie();
+
+  narzedzie.nacisnieto({ x: 1000, y: 0 });
+  narzedzie.przesunieto([{ x: 2000, y: 0 }]);
+  narzedzie.przesunieto([{ x: 1000, y: 0 }]);
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([]);
+  expect(zaznaczone()).toEqual(["dolna"]);
+});
+
+it("z pustego miejsca przesuwa się tylko to, co jest w ramce, a poza nią ruch odznacza", () => {
+  const { zmiany, zaznaczone, otoczenie, narzedzie } = przygotujZaznaczanie();
+  const przeciagnij = (y: number) => {
+    narzedzie.nacisnieto({ x: 1000, y });
+    narzedzie.przesunieto([{ x: 2000, y }]);
+    narzedzie.puszczono();
+  };
+  otoczenie.zaznacz(["gorna"]);
+
+  przeciagnij(190);
+  expect(zmiany).toMatchObject([[{ operacja: "zmien", element: { id: "gorna", x: 1000 } }]]);
+  expect(zaznaczone()).toEqual(["gorna"]);
+  przeciagnij(200);
+  expect(zmiany).toHaveLength(1);
+  expect(zaznaczone()).toEqual([]);
+});
+
+it("przenoszony element, który ktoś usunie, znika od razu i nic nie wychodzi, a przesunięty zostaje pod wskaźnikiem", () => {
+  const { elementy, zmiany, zaznaczenie, zaznaczone, narzedzie } = przygotujZaznaczanie();
+  const zSerwera = { ...pozioma("cudza", 5000), kolejnosc: 1 };
+  elementy.przyjmij([{ operacja: "dodaj", element: zSerwera }]);
+  const chwyc = () => {
+    narzedzie.nacisnieto({ x: 1000, y: 5000 });
+    narzedzie.przesunieto([{ x: 1000, y: 6000 }]);
+  };
+
+  chwyc();
+  elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera, y: 5010 } }]);
+  expect(zaznaczenie.przenoszone()).toMatchObject([{ y: 6000 }]);
+  narzedzie.przesunieto([{ x: 1000, y: 5000 }]);
+  narzedzie.przesunieto([{ x: 1000, y: 6000 }]);
+  elementy.przyjmij([{ operacja: "usun", id: "cudza" }]);
+  expect(zaznaczenie.przenoszone()).toEqual([]);
+  narzedzie.przesunieto([{ x: 1000, y: 7000 }]);
+  expect(zaznaczenie.przenoszone()).toEqual([]);
+  narzedzie.puszczono();
+
+  expect(zmiany).toEqual([]);
+  expect(zaznaczone()).toEqual([]);
 });

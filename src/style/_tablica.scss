@@ -404,6 +404,7 @@
     touch-action: none; // palec rysuje, zamiast przewijać stronę
     user-select: none;
 
+    &.zaznaczanie { cursor: default; }
     &.olowek { cursor: url(/pencil.svg) 0 16, crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }

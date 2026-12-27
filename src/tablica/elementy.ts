@@ -141,6 +141,12 @@ export class Elementy {
     this.przyjmij(aktualne.map(({ element }) => ({ operacja: "usun", id: element.id })));
   }
 
+  /** Element w miejscu, w którym go widać. Null, gdy go nie ma. */
+  znajdz(id: string): Polozony | null {
+    const wpis = this.wpisy.get(id);
+    return wpis ? widoczny(wpis) : null;
+  }
+
   /** Od najniższego do najwyższego. */
   wObszarze(obszar: Obrys): ElementTablicy[] {
     const wynik: Polozony[] = [];

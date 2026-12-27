@@ -31,9 +31,13 @@ import {
   type ZostawionyWidok,
 } from "./widok";
 import { sluchajWskaznika } from "./wskaznik";
+import { utworzZaznaczenie } from "./zaznaczenie";
 
 export interface Plotno {
-  /** Wybiera narzędzie i wygląd następnych kresek. Do pierwszego wywołania płótno nie reaguje na wskaźnik. */
+  /**
+   * Wybiera narzędzie i wygląd następnych kresek, a zaznaczone elementy odznacza. Do pierwszego wywołania płótno nie
+   * reaguje na wskaźnik.
+   */
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
@@ -67,6 +71,8 @@ export interface Plotno {
   trwaZmienianie(): boolean;
   /** Przerywa taki ruch bez śladu. Do puszczenia wskaźnika nic więcej się nie dzieje. */
   przerwijZmienianie(): void;
+  /** Odznacza elementy, a gdy właśnie je przenoszę, tylko to przerywa. Bez zaznaczenia nic nie robi. */
+  odznacz(): void;
   usun(): void;
 }
 
@@ -104,8 +110,8 @@ export function utworzPlotno(
   let ogloszonyProcent = 100; // tyle zakłada słuchacz, dopóki nie usłyszy o innym
   let mojRuch: ElementTablicy[] = [];
   let ruchInnych: ElementTablicy[] = [];
-  /** Elementy, które narzędzie ukryło do końca ruchu, według identyfikatora. */
-  let ukryte = new Map<string, ElementTablicy>();
+  /** Identyfikatory elementów, które narzędzie ukryło do końca ruchu. */
+  let ukryte = new Set<string>();
   let narzedzie: Narzedzie | null = null;
   let mojKolor = 0;
   /** Widok sprzed pierwszego skoku, od którego jeszcze nie wrócono. */
@@ -117,11 +123,14 @@ export function utworzPlotno(
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
     narysuj(ctx, nieukryte(obszar), obszar),
   );
-  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar) => {
-    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar);
+  const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar, uklad) => {
+    narysuj(ctx, [...ruchInnych, ...mojRuch, ...zaznaczenie.przenoszone()], obszar);
     slady.narysuj(ctx);
+    zaznaczenie.narysujRamke(ctx, obszar, uklad);
   });
-  const slady = utworzSlady(warstwaNaZywo.odswiez, (piksele) => dlugoscNaTablicy(widok, piksele));
+  const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
+  const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
+  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy);
   const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
@@ -136,7 +145,7 @@ export function utworzPlotno(
     przerwij: () => {
       sluchacze.poPorzuceniu?.(mojRuch);
       pokazMojRuch([]);
-      ukryj([]);
+      przenies([]);
     },
     zatrzymajPrzejscie,
     poGescie: () => dogon(SKOK),
@@ -223,7 +232,8 @@ export function utworzPlotno(
     warstwaTla.nadaz();
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
-    if (mojRuch.length > 0 || ruchInnych.length > 0 || slady.swieca()) warstwaNaZywo.nadaz();
+    const pusta = mojRuch.length === 0 && ruchInnych.length === 0 && !slady.swieca() && zaznaczenie.puste();
+    if (!pusta) warstwaNaZywo.nadaz();
     kursory.nadaz();
   }
 
@@ -238,15 +248,21 @@ export function utworzPlotno(
   }
 
   /** Od nowa rysuje się tylko okolica elementów, które właśnie zniknęły albo wróciły. */
-  function ukryj(doUkrycia: ElementTablicy[]) {
+  function ukryj(identyfikatory: string[]) {
     const poprzednie = ukryte;
-    ukryte = new Map(doUkrycia.map((element) => [element.id, element]));
+    ukryte = new Set(identyfikatory);
     const zmienione = [
-      ...doUkrycia.filter(({ id }) => !poprzednie.has(id)),
-      ...[...poprzednie.values()].filter(({ id }) => !ukryte.has(id)),
+      ...identyfikatory.filter((id) => !poprzednie.has(id)),
+      ...[...poprzednie].filter((id) => !ukryte.has(id)),
     ];
-    if (zmienione.length === 0) return;
-    warstwaGotowych.odswiez(zmienione.map((element) => rodzajElementu(element).obrys(element)).reduce(suma));
+    // Obecne miejsca, bo w trakcie ruchu ktoś mógł te elementy przesunąć albo usunąć.
+    const obrysy = zmienione.flatMap((id) => elementy.znajdz(id)?.obrys ?? []);
+    if (obrysy.length > 0) warstwaGotowych.odswiez(obrysy.reduce(suma));
+  }
+
+  function przenies(przeniesione: ElementTablicy[]) {
+    ukryj(przeniesione.map(({ id }) => id));
+    zaznaczenie.przenies(przeniesione);
   }
 
   elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
@@ -256,16 +272,23 @@ export function utworzPlotno(
       );
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
+    zaznaczenie.nadaz();
   };
 
   return {
     wybierz(nazwa, styl) {
+      if (!zaznaczenie.puste()) wskaznik.przerwijZmienianie();
+      zaznaczenie.zaznacz([]);
       narzedzie = narzedzia[nazwa]({
         styl,
-        dlugoscNaTablicy: (piksele) => dlugoscNaTablicy(widok, piksele),
+        dlugoscNaTablicy: naTablicy,
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
         pokazNaZywo: pokazMojRuch,
         ukryj,
+        zaznacz: zaznaczenie.zaznacz,
+        zaznaczone: zaznaczenie.elementy,
+        wRamce: zaznaczenie.obejmuje,
+        przenies,
         swiec(punkty) {
           slady.dodaj(MOJA_KARTA, punkty, kolorOsoby(mojKolor));
           sluchacze.poSwieceniu?.(punkty);
@@ -311,6 +334,11 @@ export function utworzPlotno(
     },
     trwaZmienianie: wskaznik.trwaZmienianie,
     przerwijZmienianie: wskaznik.przerwijZmienianie,
+    odznacz() {
+      if (zaznaczenie.puste()) return;
+      if (wskaznik.trwaZmienianie()) wskaznik.przerwijZmienianie();
+      else zaznaczenie.zaznacz([]);
+    },
     usun() {
       elementy.poZmianie = undefined;
       przejscie.zatrzymaj();

@@ -3,17 +3,21 @@
  * skróty. Ekran dostaje to, co ma pokazać, i funkcje dla przycisków.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { pobierzObraz } from "../polaczenie/obrazy";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
 import type { WspolneGroty } from "../tablica/groty";
 import { Historia } from "../tablica/historia";
+import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Styl } from "../tablica/rodzaje/styl";
 import type { Groty } from "../tablica/rodzaje/strzalka";
+import { sluchajSchowka } from "../tablica/schowek";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
+import { useDodawanieObrazow } from "./useDodawanieObrazow";
 
 export interface OpcjeTablicy {
   id: string;
@@ -24,7 +28,10 @@ export interface OpcjeTablicy {
   poKoncu: (koniec: KoniecRozmowy) => void;
   /** Musi być stała między odświeżeniami. */
   poNazwie: (nazwa: string) => void;
-  /** Skrót albo przycisk zaznaczył elementy, więc ekran ma przejść na zaznaczanie. Musi być stała między odświeżeniami. */
+  /**
+   * Skrót albo przycisk zaznaczył elementy lub dodaje obraz, więc ekran ma przejść na zaznaczanie. Musi być stała między
+   * odświeżeniami.
+   */
   poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
   styl: Styl;
@@ -86,6 +93,7 @@ export function useTablica(opcje: OpcjeTablicy) {
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
       zamknijOtwarte: () => zamknijRef.current(),
       wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
+      pobierzObraz: (skrot, sygnal) => pobierzObraz(id, skrot, sygnal),
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,
       poSwieceniu: rozmowa.swiec,
@@ -110,6 +118,14 @@ export function useTablica(opcje: OpcjeTablicy) {
     plotnoRef.current?.wybierz(narzedzie, styl);
   }, [narzedzie, styl]);
 
+  useEffect(() => {
+    if (stan.etap === "polaczono") plotnoRef.current!.ponowObrazy();
+  }, [stan.etap]);
+
+  const wstawObraz = useCallback((obraz: PlikObrazu, ktory: number) => plotnoRef.current!.wstawObraz(obraz, ktory), []);
+  const obrazy = useDodawanieObrazow({ tablica: id, wstaw: wstawObraz, poWyborze: poZaznaczeniu });
+  const { dodajObrazy } = obrazy;
+
   /** W trakcie rysowania cofa tylko to, co właśnie powstaje. */
   const cofnij = useCallback(() => {
     if (plotnoRef.current!.trwaZmienianie()) plotnoRef.current!.przerwijZmienianie();
@@ -133,15 +149,18 @@ export function useTablica(opcje: OpcjeTablicy) {
       ponow,
       odznacz: () => plotnoRef.current!.odznacz(),
       usunZaznaczone: () => naZaznaczeniu("usunZaznaczone"),
-      kopiuj: () => naZaznaczeniu("kopiuj"),
-      wklej: () => naZaznaczeniu("wklej"),
       powiel: () => naZaznaczeniu("powiel"),
       naWierzch: () => naZaznaczeniu("naWierzch"),
       podSpod: () => naZaznaczeniu("podSpod"),
       zaznaczWidoczne: () => naZaznaczeniu("zaznaczWidoczne"),
     }, sluchanie.signal);
+    sluchajSchowka({
+      kopiuj: () => plotnoRef.current!.kopiuj(),
+      wklejElementy: () => naZaznaczeniu("wklej"),
+      wklejObrazy: dodajObrazy,
+    }, sluchanie.signal);
     return () => sluchanie.abort();
-  }, [cofnij, ponow, naZaznaczeniu]);
+  }, [cofnij, ponow, naZaznaczeniu, dodajObrazy]);
 
   // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
   useEffect(() => {
@@ -170,6 +189,7 @@ export function useTablica(opcje: OpcjeTablicy) {
     zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty } : undefined,
     cofnij,
     ponow,
+    obrazy,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
     podazajZa: (konto: number | null) => rozmowaRef.current?.podazajZa(konto),

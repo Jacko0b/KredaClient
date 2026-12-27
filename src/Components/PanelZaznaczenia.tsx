@@ -2,11 +2,12 @@
  * Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty, a same linie i strzałki mają też wybór grotów.
  * Istnieje tylko, gdy coś jest zaznaczone.
  */
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import type { WspolneGroty } from "../tablica/groty";
 import type { Groty } from "../tablica/rodzaje/strzalka";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
+import { useOddanieFokusu } from "./useOddanieFokusu";
 import { NARZEDZIA } from "./wygladKresek";
 
 const GROTY: { groty: Groty; nazwa: string; ikona: string }[] = [
@@ -29,16 +30,7 @@ type Props = StanZaznaczenia & {
 };
 
 export function PanelZaznaczenia({ naZaznaczeniu, groty, zmienGroty, powrotFokusu }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  // `useLayoutEffect`, bo sprząta, gdy panel jest jeszcze na stronie i widać, czy ma w sobie fokus.
-  useLayoutEffect(() => {
-    const panel = panelRef.current!;
-    const powrot = powrotFokusu.current!;
-    return () => {
-      if (panel.contains(document.activeElement)) powrot.focus();
-    };
-  }, [powrotFokusu]);
+  const panelRef = useOddanieFokusu(powrotFokusu);
 
   // Przytrzymany Enter naciskałby przycisk raz za razem, a skróty powielania i zmiany kolejności też się nie powtarzają.
   const zatrzymajPowtarzanie = (zdarzenie: KeyboardEvent) => {

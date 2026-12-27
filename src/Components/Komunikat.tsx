@@ -4,6 +4,8 @@ import type { ReactNode, Ref } from "react";
 interface KomunikatProps {
   rodzaj: "blad" | "informacja";
   children: ReactNode;
+  /** Dodaje przycisk, który chowa komunikat. */
+  zamknij?: () => void;
   ref?: Ref<HTMLParagraphElement>;
 }
 
@@ -12,12 +14,13 @@ export function ZnakOstrzezenia() {
   return <span aria-hidden="true">⚠</span>;
 }
 
-export function Komunikat({ rodzaj, children, ref }: KomunikatProps) {
+export function Komunikat({ rodzaj, children, zamknij, ref }: KomunikatProps) {
   const blad = rodzaj === "blad";
   return (
     <p ref={ref} className={`komunikat ${rodzaj}`} role={blad ? "alert" : "status"}>
       {blad && <ZnakOstrzezenia />}
       <span>{children}</span>
+      {zamknij && <button className="zamknij" aria-label="Zamknij komunikat" onClick={zamknij}>×</button>}
     </p>
   );
 }

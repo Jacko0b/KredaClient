@@ -15,7 +15,7 @@ it("zostawiony widok jest od pierwszej chwili na środku okna, w którym się te
   const poWidoku = vi.fn();
   const poProcencie = vi.fn();
   const poczatek = { x: 50_000, y: 30_000, przyblizenie: 2 };
-  const plotno = utworzPlotno(kontener, new Elementy(), { wykonaj: vi.fn(), poWidoku, poProcencie }, poczatek);
+  const plotno = utworzPlotno(kontener, new Elementy(), { pobierzObraz: vi.fn(), wykonaj: vi.fn(), poWidoku, poProcencie }, poczatek);
   zmienRozmiar(); // przeglądarka woła to zaraz po rozpoczęciu pilnowania
 
   expect(poWidoku.mock.calls).toEqual([[{ x0: 48_000, y0: 28_500, x1: 52_000, y1: 31_500, przyblizenie: 2 }]]);

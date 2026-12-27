@@ -114,3 +114,7 @@ export function wyprostowany(od: Punkt, punkt: Punkt): Punkt {
   const droga = Math.round((dx * kierunekX + dy * kierunekY) / (kierunekX ** 2 + kierunekY ** 2));
   return { x: od.x + droga * kierunekX, y: od.y + droga * kierunekY };
 }
+
+export function srodek({ x0, y0, x1, y1 }: Obrys): Punkt {
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}

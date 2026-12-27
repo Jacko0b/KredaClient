@@ -25,7 +25,7 @@ function narysowane(element: ReturnType<typeof doMiejsca>) {
   const punkty: Punkt[] = [];
   const zapisz = (x: number, y: number) => void punkty.push({ x, y });
   const ctx = { beginPath() {}, moveTo: zapisz, lineTo: zapisz, arc: vi.fn(), stroke: vi.fn(), fill: vi.fn(), lineWidth: 0 };
-  strzalka.narysuj(ctx as never, element, WSZYSTKO);
+  strzalka.narysuj(ctx as never, element, WSZYSTKO, vi.fn());
   return { ctx, linia: punkty.slice(0, 2), groty: punkty.slice(2) };
 }
 

@@ -3,7 +3,7 @@
  * zwinięcie listy nie chowa. Z listy przechodzi się do widoku osoby albo za nim podąża, a każdy członek kopiuje link
  * do tablicy. Właściciel też zaprasza i usuwa.
  */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { Osoba, StanRozmowy } from "../polaczenie/rozmowa";
 import { usunCzlonka } from "../polaczenie/zaproszenia";
 import { kolorOsoby } from "../tablica/koloryOsob";
@@ -35,9 +35,13 @@ interface PanelOsobProps {
   /** Null kończy podążanie. */
   podazajZa: (konto: number | null) => void;
   polaczPonownie: () => void;
+  /** Karty i komunikaty innych części ekranu, które stają pod stanem połączenia. */
+  children?: ReactNode;
 }
 
-export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa, polaczPonownie }: PanelOsobProps) {
+export function PanelOsob({
+  tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa, polaczPonownie, children,
+}: PanelOsobProps) {
   const { osoby, podazaZa, odrzucono } = stan;
   const prowadzacy = osoby.find(({ konto }) => konto === podazaZa);
   const [rozwiniety, setRozwiniety] = useState(miesciRozwinietaListe);
@@ -120,6 +124,7 @@ export function PanelOsob({ tablica, wlasciciel, stan, przejdzDoOsoby, podazajZa
       </div>
       {prowadzacy && !rozwiniety && <KartaPodazania nick={prowadzacy.nick} zakoncz={zakonczPodazanie} />}
       <StanPolaczenia stan={stan} polaczPonownie={polaczPonownie} />
+      {children}
       {odrzucono && <Komunikat rodzaj="blad">{ZDANIA_ODRZUCENIA[odrzucono]}</Komunikat>}
       {bledyUsuwania > 0 && <Komunikat rodzaj="blad">Nie udało się usunąć osoby. Spróbuj ponownie.</Komunikat>}
       <OglaszaniePodazania nick={prowadzacy?.nick} />

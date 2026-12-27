@@ -2,19 +2,22 @@
  * Ekran tablicy: układa miejsce na płótno, nazwę, panel osób i paski narzędzi oraz pamięta wybór narzędzia i style.
  * Rysowanie i rozmowę z serwerem prowadzi useTablica.
  */
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import { kolorOsoby } from "../tablica/koloryOsob";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
 import { CofnijPonow } from "./CofnijPonow";
+import { KartaWysylania } from "./KartaWysylania";
+import { Komunikat } from "./Komunikat";
 import { NazwaTablicy } from "./NazwaTablicy";
 import { Nawigacja } from "./Nawigacja";
 import { PanelOsob } from "./PanelOsob";
 import type { StanPanelu } from "./PanelRysowania";
 import { PasekNarzedzi, type WyborWPasku } from "./PasekNarzedzi";
 import { odczytajStyle, zapiszStyle } from "./ustawieniaRysowania";
+import { UpuszczanieObrazow } from "./UpuszczanieObrazow";
 import { useTablica } from "./useTablica";
 import { NARZEDZIA, type NazwaPanelu } from "./wygladKresek";
 import { Zapros } from "./Zapros";
@@ -57,6 +60,13 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
     id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl, zamknijOtwarte: zamknijPanel,
   });
   const { mojKolor } = tablica.stan;
+  const { obrazy } = tablica;
+  const obrazRef = useRef<HTMLButtonElement>(null);
+
+  const zamknijBladObrazu = () => {
+    obrazy.zamknijBlad();
+    obrazRef.current!.focus(); // przycisk z fokusem znika razem z komunikatem
+  };
 
   function stanPanelu(panel: NazwaPanelu): StanPanelu {
     const nazwaStylu = NARZEDZIA[wPanelach[panel]].styl;
@@ -94,7 +104,10 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
         przejdzDoOsoby={tablica.przejdzDoOsoby}
         podazajZa={tablica.podazajZa}
         polaczPonownie={tablica.polaczPonownie}
-      />
+      >
+        <KartaWysylania stan={obrazy.stan} anuluj={obrazy.anuluj} powrotFokusu={obrazRef} />
+        {obrazy.stan.blad && <Komunikat rodzaj="blad" zamknij={zamknijBladObrazu}>{obrazy.stan.blad}</Komunikat>}
+      </PanelOsob>
       <div ref={tablica.kontenerRef} className={`plotno ${narzedzie}`} />
       <PasekNarzedzi
         wybrane={wybrane}
@@ -104,6 +117,8 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
         pokazPanel={setPanelOtwarty}
         zaznaczenie={tablica.zaznaczenie}
         kolorLasera={mojKolor === undefined ? undefined : kolorOsoby(mojKolor)}
+        dodajObrazy={obrazy.dodajObrazy}
+        obrazRef={obrazRef}
       />
       <Nawigacja
         procent={tablica.procent}
@@ -111,6 +126,7 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
         moznaWrocic={tablica.moznaWrocic}
         wroc={tablica.wroc}
       />
+      <UpuszczanieObrazow dodajObrazy={obrazy.dodajObrazy} />
     </div>
   );
 }

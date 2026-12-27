@@ -1,4 +1,4 @@
-/** Testy kształtu: rogi, obrys, trafianie tylko w linię prostokąta i koła, przesuwanie i skalowanie. */
+/** Testy kształtu: rogi, obrys, wypełnienie, trafianie w linię i wnętrze, przesuwanie i skalowanie. */
 import { describe, expect, it } from "vitest";
 import { ksztalt, ksztaltMiedzy, type Figura } from "./ksztalt";
 
@@ -87,4 +87,23 @@ it("przesunięcie i skalowanie zmieniają miejsce i boki, a nie grubość", () =
   expect(ksztalt.skaluj(element, 1.5, 0, { x: 0, y: 100 })).toEqual({
     ...element, x: 150, y: 100, szerokosc: 152, wysokosc: 0,
   });
+});
+
+it.each<[Figura, boolean]>([["prostokat", true], ["kolo", false]])(
+  "wypełniony kształt (%s) łapie się w środku, a w rogu tylko prostokąt",
+  (figura, wRogu) => {
+    const element = { ...wPoczatku(figura, 1000, 600), wypelnienie: "#99b3ff" };
+
+    expect(ksztalt.trafiony(element, { x: 500, y: 300 }, 10)).toBe(true);
+    expect(ksztalt.trafiony(element, { x: 60, y: 60 }, 10)).toBe(wRogu);
+  },
+);
+
+it("kształt bez obrysu ma wąski brzeg, choć pamięta grubość", () => {
+  const styl = { ...STYL, grubosc: 200, bezObrysu: true, wypelniony: true, kolorWypelnienia: "#99b3ff" };
+  const element = ksztaltMiedzy("a", "prostokat", styl, { x: 0, y: 0 }, { x: 100, y: 0 });
+
+  expect(element).toMatchObject({ grubosc: 200, wypelnienie: "#99b3ff" });
+  expect(element.kolor).toBeUndefined();
+  expect(ksztalt.obrys(element)).toEqual({ x0: -5, y0: -5, x1: 105, y1: 5 });
 });

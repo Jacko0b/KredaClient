@@ -6,10 +6,11 @@ type Props = {
   min: number;
   max: number;
   krok: number;
+  disabled?: boolean;
   zmien: (wartosc: number) => void;
 };
 
-export function Suwak({ etykieta, wartosc, min, max, krok, zmien }: Props) {
+export function Suwak({ etykieta, wartosc, min, max, krok, disabled, zmien }: Props) {
   return (
     <input
       type="range"
@@ -19,6 +20,7 @@ export function Suwak({ etykieta, wartosc, min, max, krok, zmien }: Props) {
       min={min}
       max={max}
       step={krok}
+      disabled={disabled}
       onChange={(zdarzenie) => zmien(Number(zdarzenie.target.value))}
     />
   );

@@ -2,7 +2,7 @@
  * Płótno tablicy: składa warstwy, cudze kursory, ruch widoku i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna
  * Reacta ani serwera.
  */
-import { utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
+import { utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu, type ZmianaCzesci } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
 import { nachodza, suma, type Obrys, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
@@ -12,6 +12,7 @@ import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import type { Czesci } from "./rodzaje/ksztalt";
 import type { Styl } from "./rodzaje/styl";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
@@ -64,6 +65,8 @@ export interface Plotno {
   odznacz(): void;
   /** Zwraca, czy zaznaczyło elementy. W trakcie ruchu wskaźnikiem nic nie robi. */
   naZaznaczeniu(dzialanie: DzialanieNaZaznaczeniu): boolean;
+  /** Zmienia kolory zaznaczonych kształtów. W trakcie ruchu wskaźnikiem nic nie robi. */
+  zmienKsztalty(zmiana: ZmianaCzesci): void;
   usun(): void;
 }
 
@@ -85,6 +88,11 @@ export interface Sluchacze extends SluchaczeWidoku {
   poWskazaniu?(miejsce: Punkt): void;
   /** Czy coś jest zaznaczone: tylko po zmianie, a w czasie ciągnięcia ramki wybierania wcale. Na początku nie jest. */
   poCzyZaznaczono?(czy: boolean): void;
+  /**
+   * Kolory zaznaczonych kształtów, każde połączenie raz, od najniższego: tylko po zmianie, a w czasie ciągnięcia ramki
+   * wybierania wcale. Pusta lista, gdy nie ma zaznaczonego kształtu, i tak jest na początku.
+   */
+  poKsztaltach?(ksztalty: Czesci[]): void;
 }
 
 /** Bez `poczatek` widać początek tablicy w 100%. */
@@ -127,8 +135,12 @@ export function utworzPlotno(
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
-  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, (czy) =>
-    sluchacze.poCzyZaznaczono?.(czy),
+  const zaznaczenie = utworzZaznaczenie(
+    elementy,
+    warstwaNaZywo.odswiez,
+    naTablicy,
+    (czy) => sluchacze.poCzyZaznaczono?.(czy),
+    (ksztalty) => sluchacze.poKsztaltach?.(ksztalty),
   );
   const warstwy = [warstwaTla, warstwaGotowych, warstwaRuszanych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
@@ -284,6 +296,9 @@ export function utworzPlotno(
       else zaznaczenie.zaznacz([]);
     },
     naZaznaczeniu: (dzialanie) => !wskaznik.trwaRuch() && dzialania[dzialanie](),
+    zmienKsztalty(zmiana) {
+      if (!wskaznik.trwaRuch()) dzialania.zmienKsztalty(zmiana);
+    },
     usun() {
       elementy.poZmianie = undefined;
       ruchWidoku.usun();

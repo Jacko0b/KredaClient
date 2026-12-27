@@ -5,10 +5,12 @@
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
+import { czesciStylu } from "../tablica/rodzaje/ksztalt";
 import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
-import { PanelZaznaczenia, type NaZaznaczeniu } from "./PanelZaznaczenia";
+import { PanelZaznaczenia, type Zaznaczone } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
-import { NARZEDZIA, zKryciem, type NazwaPanelu } from "./wygladKresek";
+import type { Ustawienia } from "./ustawieniaRysowania";
+import { NARZEDZIA, paski, rozneKolory, zKryciem, type NazwaPanelu } from "./wygladKresek";
 
 /** „Rysowanie” i „Kształty” to po jednym przycisku dla kilku narzędzi. Które z nich rysuje, wybiera się w panelu. */
 export type WyborWPasku = NazwaPanelu | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
@@ -37,11 +39,17 @@ type Props = {
   pokazPanel: (otwarty: boolean) => void;
   /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
   kolorLasera?: string;
-  /** Działania dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
-  naZaznaczeniu?: NaZaznaczeniu;
+  /** Dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
+  zaznaczenie?: Zaznaczone;
 };
 
-export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, naZaznaczeniu }: Props) {
+/** Kolory tego, co powstanie: obrys, potem wypełnienie, tylko włączone. */
+function paskiStylu(styl: Ustawienia) {
+  const { kolor, wypelnienie } = czesciStylu(styl);
+  return paski(rozneKolory([kolor, wypelnienie]).map((czesc) => zKryciem(czesc, styl.krycie)));
+}
+
+export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie }: Props) {
   /** Wybrany przycisk, jeśli ma panel. */
   const otwierajacyRef = useRef<HTMLButtonElement>(null);
   const zaznaczanieRef = useRef<HTMLButtonElement>(null);
@@ -65,9 +73,7 @@ export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPan
         const wybrany = wybor === wybrane;
         const otwarty = panel !== undefined && wybrany && panelOtwarty;
         const zaznacza = wybor === "zaznaczanie";
-        const kolor = panel
-          ? zKryciem(panele[panel].styl.kolor, panele[panel].styl.krycie)
-          : wybor === "laser" ? kolorLasera : undefined;
+        const kolor = panel ? paskiStylu(panele[panel].styl) : wybor === "laser" ? kolorLasera : undefined;
         let ref;
         if (panel && wybrany) ref = otwierajacyRef;
         else if (zaznacza) ref = zaznaczanieRef;
@@ -89,8 +95,13 @@ export function PasekNarzedzi({ wybrane, wybierz, panele, panelOtwarty, pokazPan
             />
             {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
             {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
-            {zaznacza && naZaznaczeniu && (
-              <PanelZaznaczenia naZaznaczeniu={naZaznaczeniu} powrotFokusu={zaznaczanieRef} />
+            {zaznacza && zaznaczenie && (
+              <PanelZaznaczenia
+                {...zaznaczenie}
+                powrotFokusu={zaznaczanieRef}
+                styl={panele.ksztalty.styl}
+                zmienStyl={panele.ksztalty.zmienStyl}
+              />
             )}
           </Fragment>
         );

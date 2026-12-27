@@ -128,11 +128,19 @@ html:has(#Board) {
     background-color: $color-active;
     box-shadow: inset 0 0 0 2px $color-text;
   }
+  // Przełącznik włączony tylko dla części zaznaczonych elementów.
+  &[aria-pressed="mixed"] { box-shadow: inset 0 0 0 2px $color-field; }
   &:disabled,
   &[aria-disabled="true"] {
     cursor: default;
     // Blednie sama ikona: krycie całego przycisku osłabiłoby też obrys fokusu.
     img { opacity: 0.25; }
+  }
+  // Włączony, którego nie da się wyłączyć: nadal wygląda na włączony, tylko bledszy i bez obwódki.
+  &[aria-pressed="true"][aria-disabled="true"] {
+    background-color: color.mix($color-active, $color-bg, 40%);
+    box-shadow: none;
+    img { opacity: 1; }
   }
 }
 

@@ -7,6 +7,7 @@ import {
   nachodza, otoczenie, powieksz, przesunObrys, suma, tenSamObrys, zawiera, type Obrys, type Odcinek, type Punkt,
 } from "./geometria";
 import { narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, ZASIEG_RAMKI } from "./ramkaZaznaczenia";
+import type { Czesci } from "./rodzaje/ksztalt";
 import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
 import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type Uchwyt } from "./uchwyty";
 import type { Uklad } from "./widok";
@@ -24,13 +25,15 @@ interface Ruszane {
 
 /**
  * `odswiez` rysuje od nowa podany obszar tablicy, a `dlugoscNaTablicy` zamienia piksele ekranu na długość na niej.
- * `poCzyZaznaczono` słyszy tylko o zmianie między „nic” a „coś”, a wynik ramki wybierania dopiero po jej puszczeniu.
+ * `poCzyZaznaczono` słyszy tylko o zmianie między „nic” a „coś”, a `poKsztaltach` o zmianie kolorów zaznaczonych kształtów.
+ * Oba poznają wynik ramki wybierania dopiero po jej puszczeniu.
  */
 export function utworzZaznaczenie(
   elementy: Elementy,
   odswiez: (obszar: Obrys) => void,
   dlugoscNaTablicy: (piksele: number) => number,
   poCzyZaznaczono: (czy: boolean) => void,
+  poKsztaltach: (ksztalty: Czesci[]) => void,
 ) {
   let zaznaczone = new Set<string>();
   /** Ramka, którą właśnie ciągnę, i zaznaczenie sprzed niej. */
@@ -44,6 +47,8 @@ export function utworzZaznaczenie(
   let zajete: Obrys | null = null;
   /** To, o czym ostatnio usłyszał `poCzyZaznaczono`. */
   let ogloszone = false;
+  /** To, o czym ostatnio usłyszał `poKsztaltach`, w JSON. */
+  let ogloszoneKsztalty = "[]";
 
   function polozone(): Polozony[] {
     return [...zaznaczone].flatMap((id) => elementy.znajdz(id) ?? []).sort(odNajnizszego);
@@ -69,10 +74,22 @@ export function utworzZaznaczenie(
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
     }
+    oglos();
+  }
+
+  function oglos() {
+    if (wybieranie) return;
     const czyZaznaczono = zaznaczone.size > 0;
-    if (wybieranie || czyZaznaczono === ogloszone) return;
-    ogloszone = czyZaznaczono;
-    poCzyZaznaczono(czyZaznaczono);
+    if (czyZaznaczono !== ogloszone) {
+      ogloszone = czyZaznaczono;
+      poCzyZaznaczono(czyZaznaczono);
+    }
+    const ksztalty = rozneCzesci(polozone());
+    const zapis = JSON.stringify(ksztalty);
+    if (zapis !== ogloszoneKsztalty) {
+      ogloszoneKsztalty = zapis;
+      poKsztaltach(ksztalty);
+    }
   }
 
   function zaznacz(identyfikatory: Iterable<string>) {
@@ -143,6 +160,7 @@ export function utworzZaznaczenie(
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
       if (!teSameObrysy(obrysy, obecneObrysy())) przerysuj();
+      else oglos(); // kolor zmienia się bez zmiany obrysu
       return zniknely.map(({ obrys }) => obrys);
     },
     /** Czy punkt leży w ramce zaznaczenia. */
@@ -170,6 +188,17 @@ export function utworzZaznaczenie(
       }
     },
   };
+}
+
+/** Każde połączenie kolorów raz, od najniższego kształtu, który je ma. */
+function rozneCzesci(polozone: Polozony[]): Czesci[] {
+  const rozne = new Map<string, Czesci>();
+  for (const { element } of polozone) {
+    if (element.rodzaj !== "ksztalt") continue;
+    const czesci = { kolor: element.kolor, wypelnienie: element.wypelnienie };
+    rozne.set(JSON.stringify(czesci), czesci);
+  }
+  return [...rozne.values()];
 }
 
 function wspolny(obrysy: Obrys[]): Obrys | null {

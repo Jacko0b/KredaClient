@@ -1,5 +1,5 @@
-/** Kształt: obrys prostokąta albo koła, pusty w środku. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, odleglosc, powieksz, prostokat, przeskalowany, type Punkt } from "../geometria";
+/** Kształt: prostokąt albo koło z obrysem, wypełnieniem albo oboma. Pola opisuje PROTOKOL.md serwera. */
+import { czescWspolna, odleglosc, otoczenie, powieksz, prostokat, przeskalowany, zawiera, type Punkt } from "../geometria";
 import { narysujZKryciem } from "../krycie";
 import type { Rodzaj } from "./rodzaj";
 import type { Styl } from "./styl";
@@ -12,7 +12,20 @@ interface Wymiary extends Punkt {
   wysokosc: number;
 }
 
-export interface Ksztalt extends Styl, Wymiary {
+/** Kolory części kształtu. Brak koloru znaczy, że tej części nie ma, a jedna zawsze jest. */
+export interface Czesci {
+  kolor?: string;
+  wypelnienie?: string;
+}
+
+/** Styl następnego kształtu. Pamięta kolory obu części, także wyłączonej. */
+export interface StylKsztaltu extends Styl {
+  bezObrysu?: boolean;
+  wypelniony?: boolean;
+  kolorWypelnienia?: string;
+}
+
+export interface Ksztalt extends Omit<Styl, "kolor">, Czesci, Wymiary {
   id: string;
   rodzaj: "ksztalt";
   figura: Figura;
@@ -21,32 +34,44 @@ export interface Ksztalt extends Styl, Wymiary {
 /** Tyle połowień ćwiartki elipsy wystarcza, żeby trafić w dziesiątą część jednostki także na elipsie wielkości tablicy. */
 const POLOWIENIA = 40;
 
+/** Grubość linii w kolorze wypełnienia, która domyka kształt bez obrysu. Serwer liczy obrys elementu z taką samą. */
+const GRUBOSC_BRZEGU = 10;
+
+export function czesciStylu({ kolor, bezObrysu, wypelniony, kolorWypelnienia }: StylKsztaltu): Czesci {
+  return { kolor: bezObrysu ? undefined : kolor, wypelnienie: wypelniony ? kolorWypelnienia : undefined };
+}
+
 /** Kształt wpisany w prostokąt o podanych przeciwległych rogach. */
-export function ksztaltMiedzy(id: string, figura: Figura, styl: Styl, a: Punkt, b: Punkt): Ksztalt {
-  const { kolor, grubosc, krycie } = styl;
-  return { id, rodzaj: "ksztalt", figura, ...wymiary(a, b), kolor, grubosc, krycie };
+export function ksztaltMiedzy(id: string, figura: Figura, styl: StylKsztaltu, a: Punkt, b: Punkt): Ksztalt {
+  const { grubosc, krycie } = styl;
+  return { id, rodzaj: "ksztalt", figura, ...wymiary(a, b), ...czesciStylu(styl), grubosc, krycie };
 }
 
 export const ksztalt: Rodzaj<Ksztalt> = {
   narysuj(ctx, element, obszar) {
     const widoczny = czescWspolna(ksztalt.obrys(element), obszar);
     narysujZKryciem(ctx, element.krycie, widoczny, (ctx) => {
-      ctx.strokeStyle = element.kolor;
-      ctx.lineWidth = element.grubosc;
-      ctx.lineJoin = "round";
       ctx.beginPath();
       dodajFigure(ctx, element);
+      if (element.wypelnienie) {
+        ctx.fillStyle = element.wypelnienie;
+        ctx.fill();
+      }
+      ctx.strokeStyle = (element.kolor ?? element.wypelnienie)!;
+      ctx.lineWidth = gruboscLinii(element);
+      ctx.lineJoin = "round";
       ctx.stroke();
     });
   },
 
   obrys(element) {
-    return powieksz(prostokat(element, przeciwleglyRog(element)), Math.ceil(element.grubosc / 2));
+    return powieksz(prostokat(element, przeciwleglyRog(element)), Math.ceil(gruboscLinii(element) / 2));
   },
 
   trafiony(element, punkt, promien) {
     const odLinii = element.figura === "kolo" ? odElipsy(element, punkt) : odBokow(element, punkt);
-    return odLinii <= promien + element.grubosc / 2;
+    if (odLinii <= promien + gruboscLinii(element) / 2) return true;
+    return element.wypelnienie !== undefined && wSrodku(element, punkt);
   },
 
   przesun(element, dx, dy) {
@@ -59,6 +84,16 @@ export const ksztalt: Rodzaj<Ksztalt> = {
     return { ...element, ...wymiary(a, b) };
   },
 };
+
+function gruboscLinii({ kolor, grubosc }: Ksztalt): number {
+  return kolor ? grubosc : GRUBOSC_BRZEGU;
+}
+
+function wSrodku({ figura, x, y, szerokosc, wysokosc }: Ksztalt, punkt: Punkt): boolean {
+  if (figura === "prostokat") return zawiera({ x0: x, y0: y, x1: x + szerokosc, y1: y + wysokosc }, otoczenie(punkt, 0));
+  const [a, b] = [szerokosc / 2, wysokosc / 2];
+  return ((punkt.x - x - a) / a) ** 2 + ((punkt.y - y - b) / b) ** 2 <= 1;
+}
 
 function wymiary(a: Punkt, b: Punkt): Wymiary {
   const { x0, y0, x1, y1 } = prostokat(a, b);

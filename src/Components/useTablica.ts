@@ -4,11 +4,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
-import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
+import type { DzialanieNaZaznaczeniu, ZmianaCzesci } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
 import { Historia } from "../tablica/historia";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
+import type { Czesci } from "../tablica/rodzaje/ksztalt";
 import type { Styl } from "../tablica/rodzaje/styl";
 import { sluchajSkrotow } from "../tablica/skroty";
 import type { ZostawionyWidok } from "../tablica/widok";
@@ -45,6 +46,7 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
   const [zaznaczono, setZaznaczono] = useState(false);
+  const [zaznaczoneKsztalty, setZaznaczoneKsztalty] = useState<Czesci[]>([]);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
@@ -89,6 +91,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
       poCzyZaznaczono: setZaznaczono,
+      poKsztaltach: setZaznaczoneKsztalty,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -159,6 +162,8 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaPonowic,
     moznaWrocic,
     zaznaczono,
+    zaznaczoneKsztalty,
+    zmienKsztalty: (zmiana: ZmianaCzesci) => plotnoRef.current!.zmienKsztalty(zmiana),
     cofnij,
     ponow,
     naZaznaczeniu,

@@ -1,11 +1,12 @@
 /**
  * Działania na zaznaczeniu, wspólne dla skrótów i panelu zaznaczenia: usuwanie, kopiowanie, wklejanie, powielanie, zmiana
- * kolejności i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
+ * kolejności, zmiana wyglądu kształtów i zaznaczanie tego, co widać. Schowek to pamięć otwartej tablicy, a nie schowek systemu.
  */
 import type { Elementy } from "./elementy";
 import { otoczenie, suma, zawiera, type Obrys, type Odcinek, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import type { Czesci } from "./rodzaje/ksztalt";
 
 /** O tyle pikseli ekranu w prawo i w dół od wzoru leży kopia. */
 const ODSTEP_KOPII = 24;
@@ -22,9 +23,13 @@ export interface OtoczenieDzialan {
   wykonaj(dzialanie: Dzialanie): void;
 }
 
-export type DzialanieNaZaznaczeniu = keyof ReturnType<typeof utworzDzialaniaNaZaznaczeniu>;
+/** Działania bez parametrów, więc mogą mieć skrót albo zwykły przycisk. */
+export type DzialanieNaZaznaczeniu = Exclude<keyof ReturnType<typeof utworzDzialaniaNaZaznaczeniu>, "zmienKsztalty">;
 
-/** Każde działanie zwraca, czy zaznaczyło elementy. */
+/** Nowe kolory części kształtu na podstawie dotychczasowych. */
+export type ZmianaCzesci = (czesci: Czesci) => Czesci;
+
+/** Każde działanie bez parametrów zwraca, czy zaznaczyło elementy. */
 export function utworzDzialaniaNaZaznaczeniu({
   elementy, zaznaczone, zaznacz, widocznyObszar, dlugoscNaTablicy, wykonaj,
 }: OtoczenieDzialan) {
@@ -65,6 +70,16 @@ export function utworzDzialaniaNaZaznaczeniu({
   }
 
   return {
+    /** Jedna lista, więc cofa się w całości. Kresek nie rusza, a gdy nic by się nie zmieniło, niczego nie wysyła. */
+    zmienKsztalty(zmiana: ZmianaCzesci) {
+      const zmiany = zaznaczone().flatMap((element) => {
+        if (element.rodzaj !== "ksztalt") return [];
+        const { kolor, wypelnienie } = zmiana(element);
+        if (kolor === element.kolor && wypelnienie === element.wypelnienie) return [];
+        return [{ operacja: "zmien" as const, element: { ...element, kolor, wypelnienie } }];
+      });
+      if (zmiany.length > 0) wykonaj([zmiany]);
+    },
     usunZaznaczone() {
       const usuwane = zaznaczone().map(({ id }) => id);
       if (usuwane.length === 0) return false;

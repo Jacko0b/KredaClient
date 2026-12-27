@@ -102,7 +102,11 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
         panele={panele}
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}
-        naZaznaczeniu={tablica.zaznaczono ? tablica.naZaznaczeniu : undefined}
+        zaznaczenie={tablica.zaznaczono ? {
+          naZaznaczeniu: tablica.naZaznaczeniu,
+          ksztalty: tablica.zaznaczoneKsztalty,
+          zmienKsztalty: tablica.zmienKsztalty,
+        } : undefined}
         kolorLasera={mojKolor === undefined ? undefined : kolorOsoby(mojKolor)}
       />
       <Nawigacja

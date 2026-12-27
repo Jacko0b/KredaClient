@@ -1,9 +1,14 @@
-/** Panel rysowania albo kształtów: wybór narzędzia oraz grubość i kolor jego linii. Istnieje tylko, gdy jest otwarty. */
+/**
+ * Panel rysowania albo kształtów: wybór narzędzia, grubość jego linii i kolor, a dla kształtów obrys i wypełnienie.
+ * Istnieje tylko, gdy jest otwarty.
+ */
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
+import { czesciStylu } from "../tablica/rodzaje/ksztalt";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { Suwak } from "./Suwak";
-import type { Ustawienia } from "./ustawieniaRysowania";
+import { zCzesciami, type Ustawienia } from "./ustawieniaRysowania";
 import { WyborKoloru } from "./WyborKoloru";
+import { WygladKsztaltu } from "./WygladKsztaltu";
 import { GRUBOSCI, KOLORY, NARZEDZIA, PANELE, zKryciem, type NazwaPanelu, type NazwaStylu } from "./wygladKresek";
 
 /** Czyja jest grubość i kolor, dla czytnika ekranu. */
@@ -21,8 +26,10 @@ export type StanPanelu = {
 export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: StanPanelu & { panel: NazwaPanelu }) {
   const nazwaStylu = NARZEDZIA[wybrane].styl;
   const czego = CZEGO[nazwaStylu];
+  const ksztalty = nazwaStylu === "ksztalty";
+  const czesci = czesciStylu(styl);
   return (
-    <div className="panel panel-przy-pasku panel-rysowania" role="group" aria-label={PANELE[panel].etykieta}>
+    <div className={`panel panel-przy-pasku panel-rysowania${ksztalty ? " panel-z-wygladem" : ""}`} role="group" aria-label={PANELE[panel].etykieta}>
       <div className="rzad">
         {PANELE[panel].narzedzia.map((narzedzie) => (
           <PrzyciskNarzedzia
@@ -38,22 +45,31 @@ export function PanelRysowania({ panel, wybrane, wybierz, styl, zmienStyl }: Sta
           etykieta={`Grubość ${czego}`}
           {...GRUBOSCI[nazwaStylu]}
           wartosc={styl.grubosc / 10}
+          disabled={!czesci.kolor}
           zmien={(grubosc) => zmienStyl({ ...styl, grubosc: grubosc * 10 })}
         />
         {/* Tylko dla oka: wartość czyta już suwak. */}
         <div className="podglad-kreski" aria-hidden="true">
-          <span style={{ height: styl.grubosc / 10, backgroundColor: zKryciem(styl.kolor, styl.krycie) }} />
+          {czesci.kolor && <span style={{ height: styl.grubosc / 10, backgroundColor: zKryciem(czesci.kolor, styl.krycie) }} />}
         </div>
       </div>
-      <WyborKoloru
-        etykieta={`Kolor ${czego}`}
-        kolory={KOLORY[nazwaStylu]}
-        wybrany={styl.kolor}
-        wlasny={styl.wlasnyKolor}
-        krycie={styl.krycie}
-        wybierz={(kolor) => zmienStyl({ ...styl, kolor })}
-        zmienWlasny={(kolor) => zmienStyl({ ...styl, kolor, wlasnyKolor: kolor })}
-      />
+      {ksztalty ? (
+        <WygladKsztaltu
+          ksztalty={[czesci]}
+          styl={styl}
+          zmien={(zmiana, wlasny) => zmienStyl({ ...zCzesciami(styl, zmiana(czesci)), ...wlasny })}
+        />
+      ) : (
+        <WyborKoloru
+          etykieta={`Kolor ${czego}`}
+          kolory={KOLORY[nazwaStylu]}
+          wybrany={styl.kolor}
+          wlasny={styl.wlasnyKolor}
+          krycie={styl.krycie}
+          wybierz={(kolor) => zmienStyl({ ...styl, kolor })}
+          zmienWlasny={(kolor) => zmienStyl({ ...styl, kolor, wlasnyKolor: kolor })}
+        />
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { Elementy, type MojaZmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
-import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
+import { kreskaZPunktow, punktyKreski, type Kreska } from "../rodzaje/kreska";
 import { utworzZaznaczenie } from "../zaznaczenie";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
 import { laser } from "./laser";
@@ -165,7 +165,7 @@ it("bardzo długa kreska zakreślacza jest jednym elementem, który mieści się
 
   const kreski = elementy.wObszarze(WSZYSTKO);
   expect(kreski).toHaveLength(1);
-  const punkty = punktyKreski(kreski[0]);
+  const punkty = punktyKreski(kreski[0] as Kreska);
   expect(punkty.length).toBeLessThanOrEqual(NAJWIECEJ_PUNKTOW);
   expect([punkty[0], punkty.at(-1)]).toMatchObject([petelki[0], petelki.at(-1)!]);
 });

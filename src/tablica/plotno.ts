@@ -12,7 +12,7 @@ import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Styl } from "./rodzaje/kreska";
+import type { Styl } from "./rodzaje/styl";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
@@ -24,7 +24,7 @@ import { utworzZaznaczenie } from "./zaznaczenie";
 
 export interface Plotno {
   /**
-   * Wybiera narzędzie i wygląd następnych kresek. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
+   * Wybiera narzędzie i styl tego, co nim powstanie. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
    * płótno nie reaguje na wskaźnik.
    */
   wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;

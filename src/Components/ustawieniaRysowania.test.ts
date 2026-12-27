@@ -17,6 +17,7 @@ test("zapisane ustawienia wracają, a krycie zawsze pochodzi z kodu", () => {
   const style = {
     olowek: { kolor: "#000000", wlasnyKolor: "#7a3cff", grubosc: 80, krycie: 100 },
     zakreslacz: { kolor: "#008080", wlasnyKolor: "#008080", grubosc: 320, krycie: 40 },
+    ksztalty: { kolor: "#ff0000", wlasnyKolor: undefined, grubosc: 100, krycie: 100 },
   };
   zapiszStyle(style);
   expect(odczytajStyle()).toEqual(style);
@@ -33,6 +34,12 @@ test("złe pole dostaje wartość domyślną, a dobre zostaje", () => {
   );
   expect(olowek).toEqual({ ...STYLE_POCZATKOWE.olowek, grubosc: 80 });
   expect(zakreslacz).toEqual({ ...STYLE_POCZATKOWE.zakreslacz, kolor: "#ABCDEF", wlasnyKolor: "#ABCDEF" });
+});
+
+test("starszy zapis bez kształtów daje im styl domyślny i nie rusza ołówka", () => {
+  const { olowek, ksztalty } = zapisane('{"olowek": {"kolor": "#ff0000", "grubosc": 80}}');
+  expect(olowek).toEqual({ ...STYLE_POCZATKOWE.olowek, kolor: "#ff0000", grubosc: 80 });
+  expect(ksztalty).toEqual(STYLE_POCZATKOWE.ksztalty);
 });
 
 test("w starszym zapisie własnym kolorem jest tylko bieżący spoza palety", () => {

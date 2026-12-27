@@ -1,8 +1,18 @@
 /** Kreska: gładka linia wzdłuż punktów, z naciskiem pena albo o stałej grubości. Pola opisuje PROTOKOL.md serwera. */
-import { czescWspolna, najblizszaCzesc, odleglosc, otoczenie, pomiedzy, type Obrys, type Punkt } from "../geometria";
+import {
+  czescWspolna,
+  najblizszaCzesc,
+  odleglosc,
+  otoczenie,
+  pomiedzy,
+  przeskalowany,
+  type Obrys,
+  type Punkt,
+} from "../geometria";
 import { narysujZKryciem } from "../krycie";
 import { luk, luki, naOdcinku, podzielNaOdcinki, type Luk, type PunktLinii } from "../krzywa";
 import type { Rodzaj } from "./rodzaj";
+import type { Styl } from "./styl";
 
 const NAJWIEKSZY_NACISK = 1000;
 const NAJCIENSZA_CZESC = 0.35; // najlżejszy dotyk pena zostawia linię o tej części pełnej grubości
@@ -11,12 +21,6 @@ const PORCJA = 10;
 // W pikselach płótna. Linia z odcinków przy 0,25 leży już prawie na krzywej, ale w powiększeniu widać na grubej linii kanty.
 const DOKLADNOSC_RYSOWANIA = 0.05;
 const DOKLADNOSC_TRAFIANIA = 1;
-
-export interface Styl {
-  kolor: string;
-  grubosc: number;
-  krycie: number;
-}
 
 export interface Kreska extends Styl {
   id: string;
@@ -158,10 +162,9 @@ export const kreska: Rodzaj<Kreska> = {
 
   skaluj(element, skalaX, skalaY, wzgledem) {
     // Zaokrągla miejsca punktów, a nie przesunięcia, bo błędy przesunięć sumowałyby się wzdłuż kreski.
-    const punkty = punktyKreski(element).map(({ x, y, nacisk }) => ({
-      x: wzgledem.x + Math.round((x - wzgledem.x) * skalaX),
-      y: wzgledem.y + Math.round((y - wzgledem.y) * skalaY),
-      nacisk,
+    const punkty = punktyKreski(element).map((punkt) => ({
+      ...przeskalowany(punkt, skalaX, skalaY, wzgledem),
+      nacisk: punkt.nacisk,
     }));
     return kreskaZPunktow(element.id, element, punkty);
   },

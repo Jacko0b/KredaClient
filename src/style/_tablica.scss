@@ -1,4 +1,4 @@
-// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi, panel rysowania, „Wróć” i przybliżanie.
+// Ekran tablicy (#Board): górny pasek, panel osób, płótno, pasek narzędzi i panele przy nim, „Wróć” i przybliżanie.
 @use "sass:color";
 @use "zmienne" as *;
 
@@ -517,14 +517,13 @@ $szerokosc-listy-osob: 328px;
     }
   }
 
-  // —— panel rysowania ——————————————————————————————————————————————
-  // Otwiera się przy pasku narzędzi i jest zakotwiczony od jego strony, więc nowe rzędy rosną w głąb ekranu.
-  .panel-rysowania {
+  // —— panele przy pasku narzędzi ——————————————————————————————————————
+  // Wspólne miejsce panelu rysowania i panelu zaznaczenia, które nigdy nie są widoczne razem. Panel jest zakotwiczony
+  // od strony paska, więc nowe rzędy rosną w głąb ekranu.
+  .panel-przy-pasku {
     @include na-srodku-w-poziomie;
     bottom: var(--dol-panelu-rysowania);
-    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
     display: flex;
-    flex-direction: column;
     gap: 4px;
     padding: 6px;
 
@@ -540,6 +539,10 @@ $szerokosc-listy-osob: 328px;
       right: 0;
       left: 0;
     }
+  }
+  .panel-rysowania {
+    width: 300px; // stała, żeby po zmianie narzędzia przyciski nie uciekały spod palca
+    flex-direction: column;
   }
   .rzad, .kolory {
     display: flex;

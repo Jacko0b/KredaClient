@@ -48,10 +48,11 @@ function przygotuj() {
   const poWidoku = vi.fn();
   const poProcencie = vi.fn();
   const poMoznaWrocic = vi.fn();
+  const poCzyZaznaczono = vi.fn();
   const poRuszeniuWidoku = vi.fn();
   const elementy = new Elementy();
   const zamknijOtwarte = vi.fn(() => false);
-  const sluchacze = { zamknijOtwarte, wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic };
+  const sluchacze = { zamknijOtwarte, wykonaj, poRuchu, poPorzuceniu, poWidoku, poRuszeniuWidoku, poProcencie, poMoznaWrocic, poCzyZaznaczono };
   const plotno = utworzPlotno(kontener, elementy, sluchacze);
   const wskaznik = (typ: string, clientX: number, clientY: number, pointerId = 1, pointerType = "mouse") => {
     const opis = { clientX, clientY, pointerId, pointerType };
@@ -717,4 +718,26 @@ it.each<[string, (p: ReturnType<typeof przygotujZamykajace>) => void]>([
   wskaznik("pointerup", 60, 20, 1, "touch");
 
   expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("o zaznaczeniu słychać tylko przy zmianie: po puszczeniu ramki, raz przy przenoszeniu i wcale przy powieleniu", () => {
+  const { plotno, elementy, wykonaj, poCzyZaznaczono, wskaznik, dodajKropke } = przygotuj();
+  wykonaj.mockImplementation(([zmiany]) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany }));
+  dodajKropke("a", 500, 500);
+  dodajKropke("b", 700, 500);
+  plotno.wybierz("zaznaczanie", STYL);
+
+  wskaznik("pointerdown", 10, 10);
+  wskaznik("pointermove", 90, 90);
+  expect(poCzyZaznaczono, "ramka jeszcze trwa").not.toHaveBeenCalled();
+  wskaznik("pointerup", 90, 90);
+  wskaznik("pointerdown", 60, 50);
+  wskaznik("pointermove", 60, 80);
+  wskaznik("pointerup", 60, 80);
+  plotno.naZaznaczeniu("powiel");
+  expect(poCzyZaznaczono.mock.calls).toEqual([[true]]);
+
+  plotno.naZaznaczeniu("usunZaznaczone");
+  expect(poCzyZaznaczono.mock.calls).toEqual([[true], [false]]);
+  plotno.usun();
 });

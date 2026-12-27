@@ -1,10 +1,11 @@
 /**
- * Pasek z narzędziami tablicy, a przy „Rysowaniu” panel, który otwiera i zamyka. Czy pasek stoi pionowo, czy leży
- * poziomo, decyduje style/_tablica.scss.
+ * Pasek z narzędziami tablicy, a przy nim panele: „Rysowania”, który ten przycisk otwiera i zamyka, oraz zaznaczenia,
+ * widoczny, gdy coś jest zaznaczone. Czy pasek stoi pionowo, czy leży poziomo, decyduje style/_tablica.scss.
  */
 import { Fragment, useEffect, useRef } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
 import { PanelRysowania, type Rysowanie } from "./PanelRysowania";
+import { PanelZaznaczenia, type NaZaznaczeniu } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { IKONY_RYSOWANIA, zKryciem } from "./wygladKresek";
 
@@ -30,10 +31,13 @@ type Props = {
   pokazPanel: (otwarty: boolean) => void;
   /** Kolor mojego śladu lasera. Przed wejściem na tablicę nie jest znany. */
   kolorLasera?: string;
+  /** Działania dla panelu zaznaczenia. Podane tylko wtedy, gdy coś jest zaznaczone. */
+  naZaznaczeniu?: NaZaznaczeniu;
 };
 
-export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel, kolorLasera }: Props) {
+export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokazPanel, kolorLasera, naZaznaczeniu }: Props) {
   const rysowanieRef = useRef<HTMLButtonElement>(null);
+  const zaznaczanieRef = useRef<HTMLButtonElement>(null);
 
   // Na oknie, bo po kliknięciu tła panelu fokus nie jest na żadnym przycisku.
   useEffect(() => {
@@ -52,13 +56,14 @@ export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokaz
     <div className="panel pasek-narzedzi" role="group" aria-label="Narzędzia">
       {przyciski(IKONY_RYSOWANIA[rysowanie.wybrane]).map(({ nazwa, ikona, wybor }) => {
         const otwieraPanel = wybor === "rysowanie";
+        const zaznacza = wybor === "zaznaczanie";
         const kolor = otwieraPanel
           ? zKryciem(rysowanie.styl.kolor, rysowanie.styl.krycie)
           : wybor === "laser" ? kolorLasera : undefined;
         return (
           <Fragment key={nazwa}>
             <PrzyciskNarzedzia
-              ref={otwieraPanel ? rysowanieRef : undefined}
+              ref={otwieraPanel ? rysowanieRef : zaznacza ? zaznaczanieRef : undefined}
               nazwa={nazwa}
               ikona={ikona}
               kolor={kolor}
@@ -72,8 +77,11 @@ export function PasekNarzedzi({ wybrane, wybierz, rysowanie, panelOtwarty, pokaz
                 pokazPanel(otwieraPanel && !panelOtwarty);
               }}
             />
-            {/* Zaraz za przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
+            {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
             {otwieraPanel && panelOtwarty && <PanelRysowania {...rysowanie} />}
+            {zaznacza && naZaznaczeniu && (
+              <PanelZaznaczenia naZaznaczeniu={naZaznaczeniu} powrotFokusu={zaznaczanieRef} />
+            )}
           </Fragment>
         );
       })}

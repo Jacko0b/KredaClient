@@ -101,6 +101,8 @@ export interface Sluchacze {
   poWskazaniu?(miejsce: Punkt): void;
   /** Nowe przybliżenie w procentach. Na początku jest 100. Prowadzony widok podaje od razu docelowe. */
   poProcencie?(procent: number): void;
+  /** Czy coś jest zaznaczone: tylko po zmianie, a w czasie ciągnięcia ramki wybierania wcale. Na początku nie jest. */
+  poCzyZaznaczono?(czy: boolean): void;
   /** Czy jest widok, do którego można wrócić. Na początku nie ma. */
   poMoznaWrocic?(mozna: boolean): void;
 }
@@ -146,7 +148,9 @@ export function utworzPlotno(
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
-  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy);
+  const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, (czy) =>
+    sluchacze.poCzyZaznaczono?.(czy),
+  );
   const warstwy = [warstwaTla, warstwaGotowych, warstwaPrzenoszonych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 

@@ -22,7 +22,7 @@ export type Rysowanie = {
 export function PanelRysowania({ wybrane, wybierz, styl, zmienStyl }: Rysowanie) {
   const { czego } = NARZEDZIA[wybrane];
   return (
-    <div className="panel panel-rysowania" role="group" aria-label="Narzędzia rysowania">
+    <div className="panel panel-przy-pasku panel-rysowania" role="group" aria-label="Narzędzia rysowania">
       <div className="rzad">
         {(Object.keys(NARZEDZIA) as NarzedzieRysowania[]).map((narzedzie) => (
           <PrzyciskNarzedzia

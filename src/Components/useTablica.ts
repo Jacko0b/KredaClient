@@ -44,6 +44,7 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaCofnac, setMoznaCofnac] = useState(false);
   const [moznaPonowic, setMoznaPonowic] = useState(false);
   const [moznaWrocic, setMoznaWrocic] = useState(false);
+  const [zaznaczono, setZaznaczono] = useState(false);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
@@ -87,6 +88,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       poRuszeniuWidoku: () => rozmowa.podazajZa(null),
       poWskazaniu: rozmowa.wskaz,
       poProcencie: setProcent,
+      poCzyZaznaczono: setZaznaczono,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -111,23 +113,25 @@ export function useTablica(opcje: OpcjeTablicy) {
     if (!plotnoRef.current!.trwaZmienianie()) historiaRef.current!.ponow();
   }, []);
 
+  /** Wspólne dla skrótów i przycisków. */
+  const naZaznaczeniu = useCallback((dzialanie: DzialanieNaZaznaczeniu) => {
+    if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
+  }, [poZaznaczeniu]);
+
   useEffect(() => {
     const sluchanie = new AbortController();
-    const naZaznaczeniu = (dzialanie: DzialanieNaZaznaczeniu) => () => {
-      if (plotnoRef.current!.naZaznaczeniu(dzialanie)) poZaznaczeniu();
-    };
     sluchajSkrotow({
       cofnij,
       ponow,
       odznacz: () => plotnoRef.current!.odznacz(),
-      usunZaznaczone: naZaznaczeniu("usunZaznaczone"),
-      kopiuj: naZaznaczeniu("kopiuj"),
-      wklej: naZaznaczeniu("wklej"),
-      powiel: naZaznaczeniu("powiel"),
-      zaznaczWidoczne: naZaznaczeniu("zaznaczWidoczne"),
+      usunZaznaczone: () => naZaznaczeniu("usunZaznaczone"),
+      kopiuj: () => naZaznaczeniu("kopiuj"),
+      wklej: () => naZaznaczeniu("wklej"),
+      powiel: () => naZaznaczeniu("powiel"),
+      zaznaczWidoczne: () => naZaznaczeniu("zaznaczWidoczne"),
     }, sluchanie.signal);
     return () => sluchanie.abort();
-  }, [cofnij, ponow, poZaznaczeniu]);
+  }, [cofnij, ponow, naZaznaczeniu]);
 
   // Kółko z Ctrl lub Cmd nad panelami powiększałoby całą stronę. `onWheel` z Reacta nie może tego zatrzymać.
   useEffect(() => {
@@ -152,8 +156,10 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaCofnac,
     moznaPonowic,
     moznaWrocic,
+    zaznaczono,
     cofnij,
     ponow,
+    naZaznaczeniu,
     przybliz: (kierunek: 1 | -1) => plotnoRef.current?.przyblizKrokiem(kierunek),
     przejdzDoOsoby,
     podazajZa: (konto: number | null) => rozmowaRef.current?.podazajZa(konto),

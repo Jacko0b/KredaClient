@@ -17,7 +17,7 @@ function przygotuj() {
     element: { ...kreskaZPunktow(id, STYL, [{ x: 100 + 100 * i, y: 100 }]), kolejnosc: i + 1 },
   })));
   const dlugoscNaTablicy = (piksele: number) => piksele / 0.7; // odstęp kopii 34,28…
-  const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy);
+  const zaznaczenie = utworzZaznaczenie(elementy, vi.fn(), dlugoscNaTablicy, vi.fn());
   elementy.poZmianie = () => zaznaczenie.nadaz();
   zaznaczenie.zaznacz(["dol", "gora"]);
   let ekran: Obrys = { x0: 0, y0: 0, x1: 1000, y1: 1000 };

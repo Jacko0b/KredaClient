@@ -1,9 +1,9 @@
 /**
- * Płótno tablicy: składa trzy warstwy, cudze kursory, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta
+ * Płótno tablicy: składa warstwy, cudze kursory, widok i narzędzia, a rysuje to, co jest w `Elementy`. Nie zna Reacta
  * ani serwera.
  */
 import type { DoNarysowania, Elementy } from "./elementy";
-import { suma, type Obrys, type Punkt } from "./geometria";
+import { nachodza, suma, type Obrys, type Odcinek, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { kolorOsoby } from "./koloryOsob";
 import { utworzKursory, type CudzyKursor } from "./kursory";
@@ -71,7 +71,7 @@ export interface Plotno {
   trwaZmienianie(): boolean;
   /** Przerywa taki ruch bez śladu. Do puszczenia wskaźnika nic więcej się nie dzieje. */
   przerwijZmienianie(): void;
-  /** Odznacza elementy, a gdy właśnie je przenoszę, tylko to przerywa. Bez zaznaczenia nic nie robi. */
+  /** Odznacza elementy, a gdy właśnie je przenoszę albo wybieram ramką, tylko to przerywa. Bez zaznaczenia nic nie robi. */
   odznacz(): void;
   usun(): void;
 }
@@ -128,15 +128,23 @@ export function utworzPlotno(
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
     narysuj(ctx, nieukryte(obszar), obszar),
   );
+  /** Widok cofnięty o drogę przenoszonych elementów: w nim ich dawne miejsca wypadają tam, gdzie mają być teraz widoczne. */
+  const widokPrzenoszonych = { ...widok };
+  // Rysowanie setek kresek trwa dłużej niż klatka, a warstwa, której widok się przesuwa, przesuwa gotowy obraz.
+  const warstwaPrzenoszonych = utworzWarstwe(kontener, widokPrzenoszonych, (ctx, obszar) => {
+    const widoczne = zaznaczenie.przenoszone().filter(({ obrys }) => nachodza(obrys, obszar));
+    narysuj(ctx, widoczne.map(({ element }) => element), obszar);
+  });
+  warstwaPrzenoszonych.pokaz(false);
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar, uklad) => {
-    narysuj(ctx, [...ruchInnych, ...mojRuch, ...zaznaczenie.przenoszone()], obszar);
+    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar);
     slady.narysuj(ctx);
-    zaznaczenie.narysujRamke(ctx, obszar, uklad);
+    zaznaczenie.narysuj(ctx, obszar, uklad);
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
   const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy);
-  const warstwy = [warstwaTla, warstwaGotowych, warstwaNaZywo];
+  const warstwy = [warstwaTla, warstwaGotowych, warstwaPrzenoszonych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
   const przestanPilnowac = pilnujRozmiaru(kontener, () => {
@@ -151,7 +159,9 @@ export function utworzPlotno(
     przerwij: () => {
       sluchacze.poPorzuceniu?.(mojRuch);
       pokazMojRuch([]);
-      przenies([]);
+      ukryj([]);
+      przenies(null);
+      zaznaczenie.przerwijWybieranie();
     },
     zatrzymajPrzejscie,
     poGescie: () => dogon(SKOK),
@@ -266,9 +276,18 @@ export function utworzPlotno(
     if (obrysy.length > 0) warstwaGotowych.odswiez(obrysy.reduce(suma));
   }
 
-  function przenies(przeniesione: ElementTablicy[]) {
-    ukryj(przeniesione.map(({ id }) => id));
-    zaznaczenie.przenies(przeniesione);
+  function przenies(droga: Odcinek | null) {
+    const trwalo = zaznaczenie.przenosi();
+    if (!trwalo && !droga) return;
+    zaznaczenie.przenies(droga);
+    if (droga) Object.assign(widokPrzenoszonych, { ...widok, x: widok.x - droga.dx, y: widok.y - droga.dy });
+    if (trwalo && droga) {
+      warstwaPrzenoszonych.nadaz();
+      return;
+    }
+    ukryj(zaznaczenie.przenoszone().map(({ element }) => element.id));
+    warstwaPrzenoszonych.pokaz(droga !== null);
+    if (droga) warstwaPrzenoszonych.odswiez();
   }
 
   elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
@@ -278,7 +297,7 @@ export function utworzPlotno(
       );
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
-    zaznaczenie.nadaz();
+    zaznaczenie.nadaz().forEach((miejsce) => warstwaPrzenoszonych.odswiez(miejsce));
   };
 
   return {
@@ -292,9 +311,12 @@ export function utworzPlotno(
         pokazNaZywo: pokazMojRuch,
         ukryj,
         zaznacz: zaznaczenie.zaznacz,
-        zaznaczone: zaznaczenie.elementy,
+        przelacz: zaznaczenie.przelacz,
+        zaznaczony: zaznaczenie.zaznaczony,
         wRamce: zaznaczenie.obejmuje,
+        wybieraj: zaznaczenie.wybieraj,
         przenies,
+        przenoszone: () => zaznaczenie.przenoszone().map(({ element }) => element),
         swiec(punkty) {
           slady.dodaj(MOJA_KARTA, punkty, kolorOsoby(mojKolor));
           sluchacze.poSwieceniu?.(punkty);

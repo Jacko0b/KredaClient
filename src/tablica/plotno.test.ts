@@ -9,7 +9,7 @@ const STYL = { kolor: "#000000", grubosc: 30, krycie: 100 };
 function atrapaPlotna() {
   const funkcje = [
     "save", "restore", "setTransform", "beginPath", "rect", "clip", "moveTo", "arc", "fill", "clearRect", "drawImage", "resetTransform",
-    "roundRect", "stroke",
+    "roundRect", "stroke", "setLineDash",
   ] as const;
   const atrapy = Object.fromEntries(funkcje.map((nazwa) => [nazwa, vi.fn()])) as Record<(typeof funkcje)[number], Mock>;
   return { ...atrapy, getTransform: () => ({ a: 0.1 }) };
@@ -200,7 +200,7 @@ it("przesunięty obraz trafia na drugie płótno, a ono na miejsce pierwszego", 
   vi.mocked(requestAnimationFrame).mock.calls.forEach(([klatka]) => klatka(0));
 
   expect(ctx.drawImage.mock.calls.map(([zrodlo]) => zrodlo === tlo || zrodlo === gotowe)).toEqual([true, true]);
-  expect(plotna()).toHaveLength(3);
+  expect(plotna()).toHaveLength(4);
   expect(plotna()).not.toContain(tlo);
   expect(plotna()).not.toContain(gotowe);
   expect(plotna()[2]).toBe(naZywo); // pusta warstwa zostaje w spokoju
@@ -209,7 +209,7 @@ it("przesunięty obraz trafia na drugie płótno, a ono na miejsce pierwszego", 
 it("po usunięciu nie zostawia warstw i nie reaguje na wskaźnik", () => {
   const { kontener, plotno, wykonaj, wskaznik } = przygotuj();
   plotno.wybierz("olowek", STYL);
-  expect(kontener.childElementCount).toBe(4); // trzy warstwy i kursory
+  expect(kontener.childElementCount).toBe(5); // cztery warstwy i kursory
 
   plotno.usun();
   wskaznik("pointerdown", 10, 20);
@@ -306,13 +306,16 @@ function przygotujPrzenoszenie() {
   plotno.wybierz("zaznaczanie", STYL);
   wskaznik("pointerdown", 20, 20, 1, "touch");
   wskaznik("pointermove", 60, 20, 1, "touch");
-  /** Miejsca, w których następna klatka rysuje kropkę, i lewy brzeg ramki. */
+  /** Piksele, w których następna klatka rysuje kropkę, i lewy brzeg ramki. */
   const poKlatce = () => {
-    ctx.arc.mockClear();
+    const kropki = new Set<number>();
+    ctx.arc.mockImplementation((x: number, _y: number, promien: number) => {
+      const [skala, , , , przesuniecie] = ctx.setTransform.mock.lastCall!;
+      if (promien === STYL.grubosc / 2) kropki.add(x * skala + przesuniecie);
+    });
     ctx.roundRect.mockClear();
     vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
-    const kropki = ctx.arc.mock.calls.filter(([, , promien]) => promien === STYL.grubosc / 2);
-    return { kropki: [...new Set(kropki.map(([x]) => x))], ramka: ctx.roundRect.mock.lastCall?.[0] };
+    return { kropki: [...kropki], ramka: ctx.roundRect.mock.lastCall?.[0] };
   };
   return { ...przygotowane, poKlatce };
 }
@@ -320,12 +323,12 @@ function przygotujPrzenoszenie() {
 it("przenoszony element widać tylko w nowym miejscu, razem z ramką, i tylko na tym ekranie", () => {
   const { poKlatce, poRuchu, wykonaj, wskaznik } = przygotujPrzenoszenie();
 
-  expect(poKlatce()).toEqual({ kropki: [600], ramka: 51 });
+  expect(poKlatce()).toEqual({ kropki: [60], ramka: 51 });
   expect(poRuchu).not.toHaveBeenCalled();
   expect(wykonaj).not.toHaveBeenCalled();
   wskaznik("pointerup", 60, 20, 1, "touch");
 
-  expect(wykonaj.mock.calls).toEqual([[[[{ operacja: "zmien", element: expect.objectContaining({ id: "a", x: 600 }) }]]]]);
+  expect(wykonaj.mock.calls).toEqual([[[[{ operacja: "przesun", id: "a", x: 600, y: 200 }]]]]);
   expect(poRuchu).not.toHaveBeenCalled();
 });
 
@@ -341,15 +344,55 @@ it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
 
   przerwij(przygotowane);
 
-  expect(poKlatce()).toEqual({ kropki: [400], ramka: 31 });
+  expect(poKlatce()).toEqual({ kropki: [40], ramka: 31 });
   wskaznik("pointerup", 60, 20, 1, "touch");
   expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("ruch przenoszonych przesuwa gotowy obraz i dorysowuje tylko to, co wychodzi zza ekranu", () => {
+  const { poKlatce, dodajKropke, wskaznik } = przygotujPrzenoszenie();
+  poKlatce();
+
+  wskaznik("pointermove", 65, 20, 1, "touch");
+  expect(poKlatce()).toEqual({ kropki: [], ramka: 56 });
+  expect(ctx.drawImage).toHaveBeenLastCalledWith(expect.anything(), 5, 0);
+
+  dodajKropke("cudza", 800, 800);
+  poKlatce();
+  wskaznik("pointermove", 66, 20, 1, "touch");
+  expect(poKlatce().kropki, "cudza zmiana nie rysuje przenoszonych od nowa").toEqual([]);
+});
+
+it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
+  ["Escape", ({ plotno }) => plotno.odznacz()],
+  ["„Cofnij”", ({ plotno }) => plotno.przerwijZmienianie()],
+  ["drugi palec", ({ wskaznik }) => wskaznik("pointerdown", 90, 90, 2, "touch")],
+])("%s w trakcie ramki oddaje zaznaczenie sprzed niej, także puste", (_, przerwij) => {
+  const przygotowane = przygotujPrzenoszenie();
+  const { poKlatce, plotno, wskaznik } = przygotowane;
+  wskaznik("pointerup", 60, 20, 1, "touch");
+  for (const zaznaczona of [true, false]) {
+    if (!zaznaczona) plotno.odznacz();
+    poKlatce();
+    wskaznik("pointerdown", 95, 95, 1, "touch");
+    wskaznik("pointermove", 80, 80, 1, "touch");
+    ctx.setLineDash.mockClear();
+    expect(poKlatce().ramka, "wspólna ramka znika na czas wybierania").toBeUndefined();
+    expect(ctx.setLineDash).toHaveBeenCalled();
+
+    przerwij(przygotowane);
+    ctx.setLineDash.mockClear();
+    expect(poKlatce().ramka).toBe(zaznaczona ? 11 : undefined);
+    expect(ctx.setLineDash).not.toHaveBeenCalled();
+    wskaznik("pointerup", 80, 80, 1, "touch");
+    wskaznik("pointerup", 90, 90, 2, "touch");
+  }
 });
 
 it("Escape poza przenoszeniem i wybór innego narzędzia odznaczają, a w trakcie rysowania Escape nic nie robi", () => {
   const { poKlatce, plotno, wykonaj, wskaznik, elementy } = przygotujPrzenoszenie();
   plotno.wybierz("olowek", STYL); // zmiana narzędzia w trakcie ruchu
-  expect(poKlatce()).toEqual({ kropki: [200], ramka: undefined });
+  expect(poKlatce()).toEqual({ kropki: [20], ramka: undefined });
   wskaznik("pointerup", 60, 20, 1, "touch");
   expect(wykonaj).not.toHaveBeenCalled();
 

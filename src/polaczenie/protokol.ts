@@ -73,7 +73,7 @@ export type OdSerwera =
   | ({ typ: "kawalek" } & PorcjaKawalka)
   | { typ: "zmiana"; wersja: number; zmiany: Zmiana<ElementZSerwera>[] }
   | { typ: "potwierdzenie"; id: string; wersja: number; kolejnosc?: Record<string, number> }
-  | { typ: "blad"; id?: string; powod: string }
+  | { typ: "blad"; id?: string; powod: string; zaDuza?: true }
   | ({ typ: "punkty"; karta: number } & CzescKreski)
   | { typ: "porzuc"; karta: number; id: string }
   | ({ typ: "laser"; karta: number } & CzescSladu)

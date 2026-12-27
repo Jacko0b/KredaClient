@@ -1,5 +1,5 @@
 /** Moje listy zmian, które czekają na potwierdzenie z serwera. Po powrocie połączenia idą od nowa, w tej samej kolejności. */
-import type { Lista } from "../tablica/elementy";
+import type { Lista, MojaZmiana } from "../tablica/elementy";
 import { najwyzejCo } from "./odstep";
 import { MAKS_ROZMIAR, type DoSerwera } from "./protokol";
 
@@ -9,7 +9,7 @@ const ODSTEP = 20;
 export interface Wysylka {
   jestPolaczenie(): boolean;
   wyslij(tekst: string): void;
-  /** Lista nie mieści się w jednej wiadomości, więc serwer nigdy jej nie przyjmie. */
+  /** Lista albo jej cofnięcie nie mieści się w jednej wiadomości, więc nic nie zostanie wysłane. Trzeba ją zdjąć z kolejki. */
   zaDuza(lista: Lista): void;
 }
 
@@ -24,9 +24,12 @@ export class Kolejka {
     this.wysylka = wysylka;
   }
 
-  dodaj(lista: Lista) {
+  /** `odwrotne` cofają listę. Bywają od niej dłuższe, a działania, którego nie da się cofnąć, lepiej nie zaczynać. */
+  dodaj(lista: Lista, odwrotne: MojaZmiana[]) {
     this.listy.push(lista);
-    this.wyslijNastepna();
+    const miesciSie = [lista, { ...lista, zmiany: odwrotne }].every((jedna) => naTekst(jedna).length <= MAKS_ROZMIAR);
+    if (miesciSie) this.wyslijNastepna();
+    else this.wysylka.zaDuza(lista); // także bez połączenia, żeby nikt na nią nie czekał
   }
 
   /** Nowe połączenie: nie wiadomo, co z poprzedniego dotarło, więc wszystko idzie jeszcze raz. */
@@ -49,11 +52,13 @@ export class Kolejka {
 
   private wyslijJedna() {
     if (this.wyslane === this.listy.length || !this.wysylka.jestPolaczenie()) return;
-    const lista = this.listy[this.wyslane++];
-    const wiadomosc: DoSerwera = { typ: "zmiana", ...lista };
-    const tekst = JSON.stringify(wiadomosc); // same znaki ASCII, więc długość to liczba bajtów
-    if (tekst.length > MAKS_ROZMIAR) this.wysylka.zaDuza(lista);
-    else this.wysylka.wyslij(tekst);
+    this.wysylka.wyslij(naTekst(this.listy[this.wyslane++]));
     this.wyslijNastepna();
   }
+}
+
+/** Same znaki ASCII, więc długość to liczba bajtów. */
+function naTekst(lista: Lista): string {
+  const wiadomosc: DoSerwera = { typ: "zmiana", ...lista };
+  return JSON.stringify(wiadomosc);
 }

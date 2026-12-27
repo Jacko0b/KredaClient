@@ -137,6 +137,18 @@ it("po przesunięciu elementu zmieniony obszar obejmuje stare i nowe miejsce", (
   expect(rysuj).toHaveBeenLastCalledWith({ nowe: new Set(), zmienione: [OBRYS_KROPKI, { x0: 90, y0: -10, x1: 110, y1: 10 }] });
 });
 
+it("moje niepotwierdzone przesunięcie zachowuje wygląd, który ktoś zmienił w międzyczasie, także po potwierdzeniu", () => {
+  elementy.przyjmij([dodaj(zSerwera("a", 1))]);
+  const przesuniecie = lista({ operacja: "przesun", id: "a", x: 100, y: 0 });
+  elementy.wykonaj(przesuniecie);
+
+  elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera("a", 1, 500), kolor: "#ff0000" } }]);
+  expect(elementy.znajdz("a")!.element).toMatchObject({ x: 100, kolor: "#ff0000" });
+  elementy.zatwierdz(przesuniecie, { a: 1 });
+
+  expect(elementy.znajdz("a")!.element).toMatchObject({ x: 100, kolor: "#ff0000" });
+});
+
 it("element nad wszystkimi wystarczy dorysować, a włożony pod inne trzeba odświeżyć", () => {
   const [najwyzszy, nizszy, podMoim] = [zSerwera("a", 5), zSerwera("b", 3), zSerwera("c", 9)];
   const moj = kropka("moja");

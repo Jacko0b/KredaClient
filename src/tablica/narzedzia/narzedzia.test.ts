@@ -1,6 +1,6 @@
 /** Testy ołówka, zakreślacza, gumki, lasera i zaznaczania na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
 import { expect, it, vi } from "vitest";
-import { Elementy, type Zmiana } from "../elementy";
+import { Elementy, type MojaZmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski } from "../rodzaje/kreska";
@@ -16,7 +16,7 @@ const STYL = { kolor: "#f76c00", grubosc: 30, krycie: 100 };
 
 function przygotuj() {
   const elementy = new Elementy();
-  const zmiany: Zmiana[][] = [];
+  const zmiany: MojaZmiana[][] = [];
   const naZywo: ElementTablicy[][] = [];
   const ukryte: string[][] = [];
   const dlugoscNaTablicy = (piksele: number) => piksele * 10;
@@ -32,10 +32,13 @@ function przygotuj() {
     pokazNaZywo: (pokazane: ElementTablicy[]) => void naZywo.push(pokazane),
     ukryj: (doUkrycia: string[]) => void ukryte.push(doUkrycia),
     zaznacz: zaznaczenie.zaznacz,
-    zaznaczone: zaznaczenie.elementy,
+    przelacz: zaznaczenie.przelacz,
+    zaznaczony: zaznaczenie.zaznaczony,
     wRamce: zaznaczenie.obejmuje,
-    przenies: zaznaczenie.przenies,
-    wykonaj(listy: Zmiana[][]) {
+    wybieraj: zaznaczenie.wybieraj,
+    przenies: vi.fn(zaznaczenie.przenies),
+    przenoszone: () => zaznaczenie.przenoszone().map(({ element }) => element),
+    wykonaj(listy: MojaZmiana[][]) {
       listy.forEach((lista) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany: lista }));
       zmiany.push(...listy);
     },
@@ -247,7 +250,9 @@ it("laser zaczyna każdą część w końcu poprzedniej, a ruch bez punktów pom
 function przygotujZaznaczanie() {
   const przygotowane = przygotuj();
   dodaj(przygotowane.elementy, pozioma("dolna", 0), pozioma("gorna", 100));
-  const zaznaczone = () => przygotowane.zaznaczenie.elementy().map(({ id }) => id);
+  const { elementy, zaznaczenie } = przygotowane;
+  /** Od najniższego. */
+  const zaznaczone = () => elementy.wObszarze(WSZYSTKO).map(({ id }) => id).filter(zaznaczenie.zaznaczony);
   return { ...przygotowane, zaznaczone, narzedzie: zaznaczanie(przygotowane.otoczenie) };
 }
 
@@ -277,19 +282,20 @@ it("palec trafia z daleka, ale element dokładnie pod nim wygrywa z wyższym obo
 });
 
 it("ruch do 5 px to jeszcze kliknięcie, a dalszy przesuwa od miejsca naciśnięcia jedną zmianą", () => {
-  const { elementy, zmiany, zaznaczenie, narzedzie } = przygotujZaznaczanie();
+  const { elementy, zmiany, otoczenie, narzedzie } = przygotujZaznaczanie();
 
   narzedzie.nacisnieto({ x: 1000, y: 0 });
   narzedzie.przesunieto([{ x: 1050, y: 0 }]);
-  expect(zaznaczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.przenies).not.toHaveBeenCalled();
   narzedzie.przesunieto([{ x: 1060, y: 0 }]);
-  expect(zaznaczenie.przenoszone()).toMatchObject([{ id: "dolna", x: 60, y: 0 }]);
+  expect(otoczenie.przenies).toHaveBeenLastCalledWith({ dx: 60, dy: 0 });
+  expect(otoczenie.przenoszone()).toEqual([pozioma("dolna", 0)]);
   narzedzie.przesunieto([{ x: 1000, y: 30 }]); // po ruszeniu próg już się nie liczy
   expect(elementy.znajdz("dolna")?.element).toMatchObject({ x: 0, y: 0 });
   narzedzie.puszczono();
 
-  expect(zmiany).toEqual([[{ operacja: "zmien", element: { ...pozioma("dolna", 0), y: 30 } }]]);
-  expect(zaznaczenie.przenoszone()).toEqual([]);
+  expect(zmiany).toEqual([[{ operacja: "przesun", id: "dolna", x: 0, y: 30 }]]);
+  expect(otoczenie.przenoszone()).toEqual([]);
 });
 
 it("ruch bez punktów, na przykład po naciśnięciu drugiego przycisku myszy, niczego nie zmienia", () => {
@@ -301,7 +307,7 @@ it("ruch bez punktów, na przykład po naciśnięciu drugiego przycisku myszy, n
   narzedzie.przesunieto([]);
   narzedzie.puszczono();
 
-  expect(zmiany).toMatchObject([[{ operacja: "zmien", element: { id: "dolna", x: 1000, y: 0 } }]]);
+  expect(zmiany).toEqual([[{ operacja: "przesun", id: "dolna", x: 1000, y: 0 }]]);
 });
 
 it("ramka rysuje się od nowa, gdy ruszy się zaznaczony element, a nie po cudzej zmianie obok", () => {
@@ -311,7 +317,7 @@ it("ramka rysuje się od nowa, gdy ruszy się zaznaczony element, a nie po cudze
 
   elementy.przyjmij([{ operacja: "dodaj", element: { ...pozioma("cudza", 1000), kolejnosc: 1 } }]);
   expect(odswiez).not.toHaveBeenCalled();
-  otoczenie.wykonaj([[{ operacja: "zmien", element: pozioma("dolna", 500) }]]);
+  otoczenie.wykonaj([[{ operacja: "przesun", id: "dolna", x: 0, y: 500 }]]);
   expect(odswiez).toHaveBeenCalledTimes(2); // stare i nowe miejsce
 });
 
@@ -337,7 +343,7 @@ it("z pustego miejsca przesuwa się tylko to, co jest w ramce, a poza nią ruch 
   otoczenie.zaznacz(["gorna"]);
 
   przeciagnij(190);
-  expect(zmiany).toMatchObject([[{ operacja: "zmien", element: { id: "gorna", x: 1000 } }]]);
+  expect(zmiany).toEqual([[{ operacja: "przesun", id: "gorna", x: 1000, y: 100 }]]);
   expect(zaznaczone()).toEqual(["gorna"]);
   przeciagnij(200);
   expect(zmiany).toHaveLength(1);
@@ -345,7 +351,7 @@ it("z pustego miejsca przesuwa się tylko to, co jest w ramce, a poza nią ruch 
 });
 
 it("przenoszony element, który ktoś usunie, znika od razu i nic nie wychodzi, a przesunięty zostaje pod wskaźnikiem", () => {
-  const { elementy, zmiany, zaznaczenie, zaznaczone, narzedzie } = przygotujZaznaczanie();
+  const { elementy, zmiany, otoczenie, zaznaczone, narzedzie } = przygotujZaznaczanie();
   const zSerwera = { ...pozioma("cudza", 5000), kolejnosc: 1 };
   elementy.przyjmij([{ operacja: "dodaj", element: zSerwera }]);
   const chwyc = () => {
@@ -355,15 +361,115 @@ it("przenoszony element, który ktoś usunie, znika od razu i nic nie wychodzi, 
 
   chwyc();
   elementy.przyjmij([{ operacja: "zmien", element: { ...zSerwera, y: 5010 } }]);
-  expect(zaznaczenie.przenoszone()).toMatchObject([{ y: 6000 }]);
+  expect(otoczenie.przenoszone(), "liczy się miejsce, z którego go złapano").toMatchObject([{ y: 5000 }]);
   narzedzie.przesunieto([{ x: 1000, y: 5000 }]);
   narzedzie.przesunieto([{ x: 1000, y: 6000 }]);
   elementy.przyjmij([{ operacja: "usun", id: "cudza" }]);
-  expect(zaznaczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.przenoszone()).toEqual([]);
   narzedzie.przesunieto([{ x: 1000, y: 7000 }]);
-  expect(zaznaczenie.przenoszone()).toEqual([]);
+  expect(otoczenie.przenoszone()).toEqual([]);
   narzedzie.puszczono();
 
   expect(zmiany).toEqual([]);
   expect(zaznaczone()).toEqual([]);
+});
+
+/** Zaznaczanie nad trzema kreskami od x=0 do x=5000: „a” (y=0), „b” (y=1000) i „c” (y=2000). */
+function przygotujTrzy() {
+  const przygotowane = przygotuj();
+  const { elementy, zaznaczenie } = przygotowane;
+  dodaj(elementy, pozioma("a", 0), pozioma("b", 1000), pozioma("c", 2000));
+  const narzedzie = zaznaczanie(przygotowane.otoczenie);
+  const nacisnij = (x: number, y: number, shift?: true) => narzedzie.nacisnieto({ x, y, shift });
+  const ciagnij = (x: number, y: number) => narzedzie.przesunieto([{ x, y }]);
+  const kliknij = (y: number, shift?: true) => {
+    nacisnij(1000, y, shift);
+    narzedzie.puszczono();
+  };
+  const zaznaczone = () => ["a", "b", "c"].filter(zaznaczenie.zaznaczony);
+  return { ...przygotowane, narzedzie, nacisnij, ciagnij, kliknij, zaznaczone };
+}
+
+it("ramka zaznacza tylko to, co leży w niej w całości, i liczy to od nowa przy każdym ruchu", () => {
+  const { narzedzie, nacisnij, ciagnij, kliknij, zaznaczone, zmiany } = przygotujTrzy();
+  kliknij(2000);
+
+  nacisnij(-500, -500);
+  expect(zaznaczone(), "samo naciśnięcie nic nie zmienia").toEqual(["c"]);
+  ciagnij(5500, 1500);
+  expect(zaznaczone()).toEqual(["a", "b"]);
+  ciagnij(5015, 1015); // dokładnie do brzegu obrysu
+  expect(zaznaczone()).toEqual(["a", "b"]);
+  ciagnij(5014, 1500);
+  expect(zaznaczone()).toEqual([]);
+  ciagnij(5500, 500);
+  narzedzie.puszczono();
+
+  expect(zaznaczone()).toEqual(["a"]);
+  expect(zmiany).toEqual([]);
+});
+
+it("z Shiftem klik i ramka przełączają elementy, a klik w puste nic nie zmienia", () => {
+  const { narzedzie, nacisnij, ciagnij, kliknij, zaznaczone, zmiany } = przygotujTrzy();
+
+  kliknij(0);
+  kliknij(2000, true);
+  expect(zaznaczone()).toEqual(["a", "c"]);
+  kliknij(500, true);
+  expect(zaznaczone()).toEqual(["a", "c"]);
+  kliknij(0, true);
+  expect(zaznaczone()).toEqual(["c"]);
+
+  nacisnij(-500, 2100, true);
+  ciagnij(5500, 500);
+  expect(zaznaczone()).toEqual(["b"]);
+  ciagnij(5500, 1500); // „b” znów jest poza ramką, więc wraca do stanu sprzed niej
+  expect(zaznaczone()).toEqual([]);
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual([]);
+
+  kliknij(1000);
+  nacisnij(1000, 1000, true); // od zaznaczonego elementu też zaczyna się ramka, a nie przesuwanie
+  ciagnij(3000, 1100);
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual(["b"]);
+  expect(zmiany).toEqual([]);
+});
+
+it("złapany jeden z zaznaczonych przesuwa wszystkie jedną listą, a kliknięty zostaje sam dopiero po puszczeniu", () => {
+  const { narzedzie, nacisnij, ciagnij, kliknij, zaznaczone, zmiany } = przygotujTrzy();
+  kliknij(2000);
+  kliknij(0, true);
+
+  nacisnij(1000, 2000);
+  ciagnij(1100, 2300);
+  narzedzie.puszczono();
+  expect(zmiany, "od najniższego, a nie w kolejności klikania").toEqual([
+    [{ operacja: "przesun", id: "a", x: 100, y: 300 }, { operacja: "przesun", id: "c", x: 100, y: 2300 }],
+  ]);
+
+  nacisnij(1000, 300);
+  expect(zaznaczone()).toEqual(["a", "c"]);
+  narzedzie.puszczono();
+  expect(zaznaczone()).toEqual(["a"]);
+});
+
+it("z przenoszonych znika tylko ten, który ktoś usunął, a przerwana ramka nie oddaje usuniętych", () => {
+  const { elementy, narzedzie, nacisnij, ciagnij, kliknij, zaznaczone, zaznaczenie, zmiany } = przygotujTrzy();
+  kliknij(0);
+  kliknij(1000, true);
+  nacisnij(1000, 0);
+  ciagnij(1100, 0);
+  const usun = (id: string) => elementy.wykonaj({ id, zmiany: [{ operacja: "usun", id }] });
+  usun("a");
+  narzedzie.puszczono();
+  expect(zmiany).toEqual([[{ operacja: "przesun", id: "b", x: 100, y: 1000 }]]);
+
+  kliknij(2000, true);
+  nacisnij(-500, -500);
+  ciagnij(-900, -900);
+  expect(zaznaczone()).toEqual([]);
+  usun("b");
+  zaznaczenie.przerwijWybieranie();
+  expect(zaznaczone()).toEqual(["c"]);
 });

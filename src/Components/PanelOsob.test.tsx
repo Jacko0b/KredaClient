@@ -135,7 +135,7 @@ it("o wczytywaniu mówi w obszarze, który czytnik ekranu ma od początku, a sta
 
 it("po rozłączeniu ostrzega przed utratą zmian, daje przycisk, a o odrzuconej zmianie mówi komunikatem", async () => {
   const polaczPonownie = vi.fn();
-  render(panel({ ...STAN_POCZATKOWY, etap: "rozlaczono", odrzucono: true }, polaczPonownie));
+  render(panel({ ...STAN_POCZATKOWY, etap: "rozlaczono", odrzucono: "blad" }, polaczPonownie));
 
   expect(
     screen.getByText("Połącz ponownie, zanim zamkniesz kartę lub wyjdziesz z tablicy, bo niewysłane zmiany przepadną."),

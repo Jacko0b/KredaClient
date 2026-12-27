@@ -47,19 +47,19 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     else if (!jestUchwytem(zlapane)) otoczenie.zaznacz([]);
   }
 
-  function rusz(teraz: PunktWskaznika, droga: Odcinek) {
+  function rusz(teraz: PunktWskaznika, przebyta: Odcinek) {
     if (jestUchwytem(zlapane)) {
       const najmniejszy = otoczenie.dlugoscNaTablicy(NAJMNIEJSZY_BOK);
-      otoczenie.zmienRozmiar({ uchwyt: zlapane, droga, proporcje: teraz.shift ?? false, najmniejszy });
-    } else if (zlapane) otoczenie.przenies(droga);
+      otoczenie.zmienRozmiar({ uchwyt: zlapane, droga: przebyta, proporcje: teraz.shift ?? false, najmniejszy });
+    } else if (zlapane) otoczenie.przenies(przebyta);
     else otoczenie.wybieraj(prostokat(poczatek, teraz), poczatek.shift);
   }
 
-  function zapisz(droga: Odcinek) {
+  function zapisz(przebyta: Odcinek) {
     const ruszane = otoczenie.ruszane();
     if (ruszane) {
       const { zlapane: przed, rysowane: po } = ruszane;
-      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(przed, po) : przesuniecia(przed, droga);
+      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(przed, po) : przesuniecia(przed, przebyta);
       if (zmiany.length > 0) otoczenie.wykonaj([zmiany]);
     }
     otoczenie.przestanRuszac(); // dopiero po zmianie, bo inaczej elementy mignęłyby w dawnym stanie

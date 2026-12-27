@@ -38,13 +38,13 @@ export function przeskaluj(elementy: Polozony[], zmiana: ZmianaRozmiaru): Polozo
     ...zmiana,
     proporcje: zmiana.proporcje || elementy.some(({ element }) => rodzajElementu(element).trzymaProporcje),
   });
-  const wieksze = elementy.map(({ element }) =>
+  const skalowane = elementy.map(({ element }) =>
     rodzajElementu(element).skaluj(element, skala.x, skala.y, { x: przed.x0, y: przed.y0 }),
   );
-  const po = wieksze.map((element) => rodzajElementu(element).obrys(element)).reduce(suma);
+  const po = skalowane.map((element) => rodzajElementu(element).obrys(element)).reduce(suma);
   const dx = powrot(zmiana.uchwyt.x, przed.x0, przed.x1, po.x0, po.x1);
   const dy = powrot(zmiana.uchwyt.y, przed.y0, przed.y1, po.y0, po.y1);
-  return wieksze.map((skalowany, i) => {
+  return skalowane.map((skalowany, i) => {
     const element = rodzajElementu(skalowany).przesun(skalowany, dx, dy);
     return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc: elementy[i].kolejnosc };
   });

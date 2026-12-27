@@ -1,7 +1,8 @@
 /** Testy kreski: zapis punktów z naciskiem, obrys, trafianie, przesuwanie i praca przy skrajnych współrzędnych. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { najblizszaCzesc } from "../geometria";
-import { kreska, kreskaZPunktow, promienLinii, punktyKreski } from "./kreska";
+import { najblizszaCzesc, WSZYSTKO, type Obrys } from "../geometria";
+import { luki } from "../krzywa";
+import { kreska, kreskaZPunktow, promienLinii, punktyKreski, type Kreska } from "./kreska";
 
 // Działa jak zwykle, a testy liczą wywołania. Śledzenie całego modułu wielokrotnie wydłużyłoby podział łuków.
 vi.mock("../geometria", async (oryginal) => {
@@ -62,6 +63,73 @@ describe("trafianie", () => {
 
     expect(kreska.trafiony(kropka, { x: 5, y: 34 }, 10)).toBe(true);
     expect(kreska.trafiony(kropka, { x: 5, y: 36 }, 10)).toBe(false);
+  });
+});
+
+describe("rysowanie fragmentu", () => {
+  // W prawo na wysokości 0 i z powrotem na wysokości 1000.
+  const PUNKTY = [
+    ...[0, 100, 200, 300, 400, 500].map((x) => ({ x, y: 0 })),
+    ...[500, 400, 300, 200, 100, 0].map((x) => ({ x, y: 1000 })),
+  ];
+  const LUKI = luki(PUNKTY.map((punkt) => ({ ...punkt, promien: 20 })));
+
+  function narysujElement(element: Kreska, obszar: Obrys) {
+    const ctx = {
+      ...{ beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(), stroke: vi.fn() },
+      ...{ arc: vi.fn(), quadraticCurveTo: vi.fn(), getTransform: () => ({ a: 0.1 }) },
+    };
+    kreska.narysuj(ctx as never, element, obszar);
+    return ctx;
+  }
+
+  const narysuj = (obszar: Obrys, nacisk?: number) =>
+    narysujElement(kreskaZPunktow("a", STYL, PUNKTY.map((punkt) => ({ ...punkt, nacisk }))), obszar);
+
+  it("cała linia to wszystkie łuki krzywej, jednym ciągiem", () => {
+    const ctx = narysuj(WSZYSTKO);
+
+    expect(ctx.quadraticCurveTo.mock.calls).toEqual(
+      LUKI.map(({ sterujacy, cel }) => [sterujacy.x, sterujacy.y, cel.x, cel.y]),
+    );
+    expect(ctx.moveTo.mock.calls).toEqual([[0, 0]]);
+  });
+
+  it("rysuje tylko łuki sięgające obszaru, a po przerwie zaczyna od początku następnego", () => {
+    const ctx = narysuj({ x0: 190, y0: -100, x1: 210, y1: 1100 });
+
+    expect(ctx.quadraticCurveTo.mock.calls).toEqual([
+      [100, 0, 150, 0],
+      [200, 0, 250, 0],
+      [300, 0, 350, 0],
+      [300, 1000, 250, 1000],
+      [200, 1000, 150, 1000],
+      [100, 1000, 0, 1000],
+    ]);
+    expect(ctx.moveTo.mock.calls).toEqual([[0, 0], [350, 1000]]);
+  });
+
+  it("liczy się też grubość linii, która sięga obszaru z boku", () => {
+    expect(narysuj({ x0: 0, y0: 20, x1: 500, y1: 30 }).quadraticCurveTo).toHaveBeenCalled();
+    expect(narysuj({ x0: 0, y0: 21, x1: 400, y1: 30 }).quadraticCurveTo.mock.calls).not.toContainEqual([200, 0, 250, 0]);
+  });
+
+  it("linia pena zaczyna się w pierwszym punkcie i kończy w ostatnim", () => {
+    const kola = narysuj(WSZYSTKO, 1000).arc.mock.calls;
+
+    expect(kola[0].slice(0, 3)).toEqual([0, 0, 20]);
+    expect(kola.at(-1)!.slice(0, 3)).toEqual([0, 1000, 20]);
+  });
+
+  it("gdy pierwsze przesunięcie z naciskiem nie jest zerowe, jego nacisk ma też początek linii", () => {
+    const bezZerowego: Kreska = {
+      ...{ id: "a", rodzaj: "kreska", x: 0, y: 0, ...STYL },
+      przesuniecia: [[100, 0, 0], [100, 0, 1000]],
+    };
+
+    const [[x, y, promien]] = narysujElement(bezZerowego, WSZYSTKO).arc.mock.calls;
+
+    expect([x, y, promien]).toEqual([0, 0, promienLinii(40, 0)]);
   });
 });
 

@@ -4,19 +4,28 @@
 .okno-zaproszen {
   position: fixed;
   inset: 72px 16px auto auto;
-  overflow: hidden; // pasek przewijania .tresc nie wystaje poza zaokrąglone rogi
+  overflow: hidden; // pasek przewijania .przewijane nie wystaje poza zaokrąglone rogi
 
-  // Przewija się treść, a nie samo okno: naciśnięcie paska przewijania okna wyglądałoby jak kliknięcie tła.
   .tresc {
+    display: flex;
+    flex-direction: column;
     max-height: calc(100dvh - 92px); // 72 px nad oknem, 16 px pod nim i jego ramka
-    padding: 16px;
-    overflow-y: auto;
   }
   header {
     display: flex;
+    padding: 16px 16px 0;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
+  }
+  // Przewija się tylko to, co pod nagłówkiem, więc × jest zawsze pod ręką. Nie przewija się samo okno, bo
+  // naciśnięcie jego paska przewijania wyglądałoby jak kliknięcie tła. Boczny odstęp mieści obrys fokusu.
+  .przewijane {
+    min-height: 0; // bez tego element flex nie zmaleje poniżej swojej treści i nie będzie się przewijał
+    padding: 0 16px 16px;
+    overflow-y: auto;
+    // Po przewinięciu do elementu nie klei się on do krawędzi, więc widać cały obrys fokusu.
+    button, input, select, h3, li, .komunikat { scroll-margin-block: 16px; }
   }
   .zamknij {
     width: 44px;

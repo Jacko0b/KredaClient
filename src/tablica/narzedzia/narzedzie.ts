@@ -1,8 +1,10 @@
 /** Co musi umieć każde narzędzie i co dostaje od płótna. Narzędzie nie zna zdarzeń przeglądarki ani warstw. */
-import type { MojaZmiana } from "../elementy";
+import type { MojaZmiana, Polozony } from "../elementy";
 import type { Obrys, Odcinek, Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { PunktKreski, Styl } from "../rodzaje/kreska";
+import type { ZmianaRozmiaru } from "../skalowanie";
+import type { Uchwyt } from "../uchwyty";
 
 /** Miejsce na tablicy i nacisk, jeśli to pen. */
 export interface PunktWskaznika extends PunktKreski {
@@ -12,13 +14,16 @@ export interface PunktWskaznika extends PunktKreski {
   shift?: true;
 }
 
+/** Co złapie naciśnięcie: element do przesunięcia albo uchwyt, który ciągnie się w podanym kierunku, nazwanym jak w CSS. */
+export type Zlapane = "element" | "nwse" | "nesw" | "ns" | "ew";
+
 export interface Narzedzie {
   /** Narzędzie przesuwa tablicę, zamiast ją zmieniać: dostaje jeden punkt na ruch i ma inny kursor. */
   przesuwaWidok?: true;
   /** Narzędzie tylko coś pokazuje, więc jego ruchu nie ma czego cofać ani przerywać. */
   tylkoPokazuje?: true;
-  /** Czy naciśnięcie w tym miejscu złapie element, który da się przesunąć. Niczego nie zmienia. */
-  zlapie?(punkt: PunktWskaznika): boolean;
+  /** Co złapie naciśnięcie w tym miejscu. Null, gdy nic. Niczego nie zmienia. */
+  zlapie?(punkt: PunktWskaznika): Zlapane | null;
   nacisnieto(punkt: PunktWskaznika): void;
   /** Dostaje wszystkie punkty od poprzedniego wywołania, bo przeglądarka zbiera je i oddaje raz na klatkę. */
   przesunieto(punkty: PunktWskaznika[]): void;
@@ -52,13 +57,22 @@ export interface Otoczenie {
    * dodaje, a resztę zostawia. Zawsze liczy od zaznaczenia sprzed ramki. Null kończy wybieranie i zostawia jego wynik.
    */
   wybieraj(ramka: Obrys | null, przelacza?: boolean): void;
+  /** Uchwyt ramki zaznaczenia, w którego pole o tym promieniu na tablicy trafia punkt. */
+  uchwytPod(punkt: Punkt, promien: number): Uchwyt | undefined;
   /**
    * Pokazuje zaznaczone elementy przesunięte o tyle od miejsc, w których były przy pierwszym wywołaniu, tylko na tym
-   * ekranie. Null kończy przenoszenie.
+   * ekranie.
    */
-  przenies(droga: Odcinek | null): void;
-  /** Przenoszone elementy w miejscach sprzed przenoszenia, bez tych, które ktoś w tym czasie usunął. */
-  przenoszone(): ElementTablicy[];
+  przenies(droga: Odcinek): void;
+  /** Tak samo pokazuje je w nowym rozmiarze, liczonym od tego, który miały przy pierwszym wywołaniu. */
+  zmienRozmiar(zmiana: ZmianaRozmiaru): void;
+  /**
+   * Przenoszone albo skalowane elementy bez tych, które ktoś w tym czasie usunął: `zlapane` sprzed ruchu, a `rysowane`
+   * w tej samej kolejności i w nowym rozmiarze.
+   */
+  ruszane(): { zlapane: Polozony[]; rysowane: Polozony[] } | null;
+  /** Kończy przenoszenie i zmianę rozmiaru: elementy znów widać tam, gdzie są naprawdę. */
+  przestanRuszac(): void;
   /**
    * Jedno działanie, które cofa się w całości. Każda jego lista zmian zapisuje się osobno, bo razem mogłyby nie zmieścić
    * się w wiadomości.

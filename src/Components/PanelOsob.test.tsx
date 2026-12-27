@@ -1,4 +1,7 @@
-/** Testy panelu „Osoby”: przechodzenie do widoku osoby, stan połączenia w każdym etapie oraz usuwanie osoby, które się nie udało. */
+/**
+ * Testy panelu „Osoby”: przechodzenie do widoku osoby i podążanie za nim, stan połączenia
+ * w każdym etapie oraz usuwanie osoby, które się nie udało.
+ */
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -82,6 +85,24 @@ it("oko włącza podążanie, a przy osobie, za którą idę, je kończy", async
   await userEvent.click(oczy()[0]);
 
   expect(podazajZa.mock.calls).toEqual([[3], [null]]);
+});
+
+it.each([
+  ["w małym oknie włączenie podążania zwija listę i przenosi fokus na nagłówek", false, null, 2, "false"],
+  ["w dużym oknie włączenie podążania zostawia listę i fokus", true, null, 2, "true"],
+  ["w małym oknie wyłączenie podążania zostawia listę i fokus", false, 2, null, "true"],
+])("%s", async (_, duzeOkno, podazaZa, wybrany, rozwinieta) => {
+  const osoby = OSOBY.map((osoba) => ({ ...osoba, znanyWidok: true }));
+  render(panel({ ...POLACZONO, osoby, podazaZa }));
+  const naglowek = screen.getByRole("button", { name: /^Osoby/ });
+  const oko = screen.getByRole("button", { name: "Podążaj za: kuba" });
+  vi.stubGlobal("matchMedia", () => ({ matches: duzeOkno }));
+
+  await userEvent.click(oko);
+
+  expect(podazajZa).toHaveBeenCalledExactlyOnceWith(wybrany);
+  expect(naglowek.getAttribute("aria-expanded")).toBe(rozwinieta);
+  expect(document.activeElement).toBe(rozwinieta === "true" ? oko : naglowek);
 });
 
 it("przy zwiniętej liście podążanie kończy karta, a fokus przechodzi na nagłówek", async () => {

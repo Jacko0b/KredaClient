@@ -10,7 +10,6 @@ const WADY: Record<ZlyPlik["wada"], string> = {
   zaDuzy: ZA_DUZY,
   zlyTyp: ZLY_TYP,
   uszkodzony: "Nie udało się odczytać obrazu. Plik może być uszkodzony.",
-  zaDuzoPikseli: "Obraz ma za dużo pikseli. Zmniejsz go i dodaj jeszcze raz.",
 };
 
 const ODMOWY: Record<number, string> = {

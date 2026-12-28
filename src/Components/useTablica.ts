@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pobierzObraz } from "../polaczenie/obrazy";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
+import type { ZmianaCzesci } from "../tablica/czesciKsztaltow";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import { Elementy } from "../tablica/elementy";
 import type { WspolneGroty } from "../tablica/groty";
@@ -12,7 +13,7 @@ import { Historia } from "../tablica/historia";
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
-import type { Styl } from "../tablica/rodzaje/styl";
+import type { Czesci, StylKsztaltu } from "../tablica/rodzaje/ksztalt";
 import type { Groty } from "../tablica/rodzaje/strzalka";
 import { sluchajSchowka } from "../tablica/schowek";
 import { sluchajSkrotow } from "../tablica/skroty";
@@ -34,7 +35,7 @@ export interface OpcjeTablicy {
    */
   poZaznaczeniu: () => void;
   narzedzie: NazwaNarzedzia;
-  styl: Styl;
+  styl: StylKsztaltu;
   /** Zamyka to, co ekran ma otwarte nad płótnem, i mówi, czy coś zamknął. */
   zamknijOtwarte: () => boolean;
 }
@@ -55,6 +56,7 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [moznaWrocic, setMoznaWrocic] = useState(false);
   const [zaznaczono, setZaznaczono] = useState(false);
   const [groty, setGroty] = useState<WspolneGroty>(null);
+  const [ksztalty, setKsztalty] = useState<Czesci[]>([]);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
@@ -103,6 +105,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       poProcencie: setProcent,
       poCzyZaznaczono: setZaznaczono,
       poGrotach: setGroty,
+      poKsztaltach: setKsztalty,
       poMoznaWrocic: setMoznaWrocic,
     }, ostatniWidok);
     plotnoRef.current = plotno;
@@ -141,6 +144,7 @@ export function useTablica(opcje: OpcjeTablicy) {
   }, [poZaznaczeniu]);
 
   const zmienGroty = (nowe: Groty) => plotnoRef.current!.zmienGroty(nowe);
+  const zmienKsztalty = (zmiana: ZmianaCzesci) => plotnoRef.current!.zmienKsztalty(zmiana);
 
   useEffect(() => {
     const sluchanie = new AbortController();
@@ -186,7 +190,7 @@ export function useTablica(opcje: OpcjeTablicy) {
     moznaPonowic,
     moznaWrocic,
     /** Tylko gdy coś jest zaznaczone. */
-    zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty } : undefined,
+    zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty, ksztalty, zmienKsztalty } : undefined,
     cofnij,
     ponow,
     obrazy,

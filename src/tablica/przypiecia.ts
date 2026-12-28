@@ -7,7 +7,7 @@ import { odleglosc, type Punkt } from "./geometria";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import { KONCE, type Konce, type Przypiecia, type Przypiecie } from "./rodzaje/rodzaj";
 
-/** Elementy, w których linię trafia punkt z takiej odległości, od najniższego. */
+/** Elementy trafione w punkcie, od najniższego, tak jak rozumie to `trafiony` rodzaju: wypełniony kształt także w środku. */
 export type Trafione = (punkt: Punkt, promien: number) => ElementTablicy[];
 
 /** Koniec strzałki: wolny albo przypięty w tym miejscu. */
@@ -31,7 +31,7 @@ export function przyciagniety(punkt: Punkt, drugiKoniec: Punkt, przyciaganie: Pr
   let najblizej = Infinity;
   for (const element of trafione(punkt, zasieg)) {
     const { cel } = rodzajElementu(element);
-    if (!cel) continue;
+    if (!cel?.przyObrysie(element, punkt, zasieg)) continue;
     const miejsce = cel.najblizszeMiejsce(element, punkt);
     const naObrysie = cel.punkt(element, miejsce);
     const droga = odleglosc(punkt, naObrysie);

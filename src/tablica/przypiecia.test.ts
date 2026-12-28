@@ -37,6 +37,21 @@ describe("przyciąganie", () => {
     expect(przyciagnij(punkt, [prostokat("a", 0), kreskaZPunktow("k", STYL, [punkt])])).toEqual({ punkt });
   });
 
+  it.each(["prostokat", "kolo"] as const)("w środku wypełnionego kształtu (%s) koniec jest wolny, a przy linii się przypina", (figura) => {
+    const wypelniony = { ...ksztaltMiedzy("a", figura, STYL, { x: 0, y: 0 }, { x: 1000, y: 1000 }), wypelnienie: "#99b3ff" };
+
+    expect(przyciagnij({ x: 500, y: 500 }, [wypelniony])).toEqual({ punkt: { x: 500, y: 500 } });
+    expect(przyciagnij({ x: 121, y: 500 }, [wypelniony])).toEqual({ punkt: { x: 121, y: 500 } });
+    expect(przyciagnij({ x: 119, y: 500 }, [wypelniony])).toMatchObject({ punkt: { x: 0, y: 500 }, przypiecie: { element: "a" } });
+  });
+
+  it("przy kształcie bez obrysu zasięg liczy się od jego wąskiego brzegu", () => {
+    const bezObrysu = { ...prostokat("a", 0), kolor: undefined, wypelnienie: "#99b3ff" };
+
+    expect(przyciagnij({ x: -106, y: 500 }, [bezObrysu]).przypiecie).toBeUndefined();
+    expect(przyciagnij({ x: -105, y: 500 }, [bezObrysu]).przypiecie).toBeDefined();
+  });
+
   it("wygrywa bliższy obrys, a z równie bliskich ten, który leży wyżej", () => {
     const [lewy, prawy] = [prostokat("lewy", 0), prostokat("prawy", 1100)];
     const cel = (x: number, elementy: ElementTablicy[]) => przyciagnij({ x, y: 500 }, elementy).przypiecie?.element;

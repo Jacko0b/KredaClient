@@ -66,6 +66,13 @@ describe("przy kształcie", () => {
     expect(element.przypiecia).toEqual({ poczatek: { element: "lewy", x: 1, y: 0.5 } });
   });
 
+  it("na środku wypełnionego kształtu koniec zostaje tam, gdzie go puszczono", () => {
+    const { element } = narysuj(strzalka, { x: 2500, y: 1000 }, { ...prawy, wypelnienie: "#99b3ff" }) as { element: Strzalka };
+
+    expect(element).toMatchObject({ x: 1000, y: 1000, dx: 1500, dy: 0 });
+    expect(element.przypiecia).toBeUndefined();
+  });
+
   it("palec przypina z większej odległości niż mysz", () => {
     const wskaznik = { x: 1800, y: 1000 };
 

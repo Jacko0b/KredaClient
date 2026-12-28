@@ -45,6 +45,8 @@ export interface Rodzaj<Element> {
   };
   /** Ma je rodzaj, do którego obrysu można przypiąć koniec strzałki. */
   cel?: {
+    /** Czy linia obrysu leży nie dalej od punktu niż `promien`. Wnętrze się nie liczy, także wypełnione. */
+    przyObrysie(element: Element, punkt: Punkt, promien: number): boolean;
     /** Najbliższe punktowi miejsce na środku linii obrysu. */
     najblizszeMiejsce(element: Element, punkt: Punkt): Omit<Przypiecie, "element">;
     /** Punkt tablicy w tym miejscu. */

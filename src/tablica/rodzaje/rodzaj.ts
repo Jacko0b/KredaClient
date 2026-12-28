@@ -8,6 +8,8 @@ export interface Konce {
   koniec: Punkt;
 }
 
+export const KONCE = ["poczatek", "koniec"] as const;
+
 /** Miejsce na obrysie innego elementu: `x` i `y` to część jego szerokości i wysokości, od 0 do 1. */
 export interface Przypiecie extends Punkt {
   /** Identyfikator celu. */

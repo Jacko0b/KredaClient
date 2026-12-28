@@ -5,7 +5,7 @@
  */
 import { nachodza, otoczenie, type Obrys, type Punkt } from "./geometria";
 import { obrysKawalka, type NumerKawalka } from "./kawalki";
-import { celePrzypiec, dociagniety, zInnymiCelami, zZachowanymi } from "./przypiecia";
+import { celePrzypiec, dociagniety, zElementem, zInnymiCelami, zZachowanymi } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import { SpisKawalkow } from "./spisKawalkow";
 import { SpisPrzypiec } from "./spisPrzypiec";
@@ -117,7 +117,8 @@ export class Elementy {
 
   /**
    * Nakłada moje zmiany od nowa na to, co ma serwer, bo zapisze je po cudzych: przesunięcie zachowa cudzy wygląd,
-   * a przywrócenie kolejność, którą serwer podał dopiero teraz.
+   * a przywrócenie kolejność, którą serwer podał dopiero teraz. Tak jak serwer, dopasowuje strzałkę do celów po każdej mojej
+   * liście, także po tych, które ruszyły tylko cel.
    */
   private przelicz(id: string, wpis: Wpis) {
     if (wpis.zSerwera && (wpis.moje.length > 0 || this.zapamietane.has(id))) this.zapamietane.set(id, wpis.zSerwera);
@@ -431,11 +432,6 @@ function przywraca(zmiana: MojaZmiana): boolean {
 
 function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
   return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc };
-}
-
-/** Ten sam obiekt, gdy element się nie zmienił, więc nic nie rysuje się od nowa. */
-function zElementem(polozony: Polozony, element: ElementTablicy): Polozony {
-  return element === polozony.element ? polozony : poloz(element, polozony.kolejnosc);
 }
 
 function wMiejscu({ element, kolejnosc }: Polozony, { x, y }: Punkt): Polozony {

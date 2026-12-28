@@ -5,7 +5,7 @@
 import type { Polozony } from "./elementy";
 import { odleglosc, type Punkt } from "./geometria";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Konce, Przypiecia, Przypiecie } from "./rodzaje/rodzaj";
+import { KONCE, type Konce, type Przypiecia, type Przypiecie } from "./rodzaje/rodzaj";
 
 /** Elementy, w których linię trafia punkt z takiej odległości, od najniższego. */
 export type Trafione = (punkt: Punkt, promien: number) => ElementTablicy[];
@@ -23,8 +23,6 @@ export interface Przyciaganie {
   /** Bliżej drugiego końca niż tyle koniec się nie przyciągnie. */
   najmniejszy: number;
 }
-
-const KONCE = ["poczatek", "koniec"] as const;
 
 /** Koniec w najbliższym miejscu najbliższego obrysu, a gdy żaden nie jest w zasięgu, wolny w podanym punkcie. */
 export function przyciagniety(punkt: Punkt, drugiKoniec: Punkt, przyciaganie: Przyciaganie): KoniecStrzalki {
@@ -103,10 +101,12 @@ export function dociagniety(
 /** Strzałki, których cele wyglądają teraz tak jak w `cele`. */
 export function zaCelami(strzalki: Polozony[], cele: ElementTablicy[]): Polozony[] {
   const poId = new Map(cele.map((cel) => [cel.id, cel]));
-  return strzalki.map((polozony) => {
-    const element = dociagniety(polozony.element, (id) => poId.get(id));
-    return element === polozony.element ? polozony : { ...polozony, element, obrys: rodzajElementu(element).obrys(element) };
-  });
+  return strzalki.map((polozony) => zElementem(polozony, dociagniety(polozony.element, (id) => poId.get(id))));
+}
+
+/** Ten sam obiekt, gdy element się nie zmienił, więc nic nie rysuje się od nowa. */
+export function zElementem(polozony: Polozony, element: ElementTablicy): Polozony {
+  return element === polozony.element ? polozony : { ...polozony, element, obrys: rodzajElementu(element).obrys(element) };
 }
 
 /** Zmienia tylko przypięte końce. Gdy żaden się nie zmienił, zwraca ten sam obiekt, więc nic nie rysuje się od nowa. */

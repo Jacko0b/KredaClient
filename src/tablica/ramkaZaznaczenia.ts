@@ -6,7 +6,7 @@
 import { czescWspolna, nachodza, otoczenie, powieksz, prostokat, pusty, type Obrys, type Punkt } from "./geometria";
 import { ODSTEP_UCHWYTU, srodkiUchwytow, type KoniecLinii } from "./konceLinii";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
-import type { Konce, Przypiecia } from "./rodzaje/rodzaj";
+import { KONCE, type Konce, type Przypiecia } from "./rodzaje/rodzaj";
 import { LINIA_RAMKI, liniaRamki, ODSTEP_RAMKI, srodekUchwytu, type Uchwyt } from "./uchwyty";
 import { obszarWUkladzie, punktWUkladzie, type Uklad } from "./widok";
 
@@ -71,7 +71,7 @@ export function narysujUchwytyKoncow(
 ) {
   const naPlotnie = { poczatek: punktWUkladzie(uklad, konce.poczatek), koniec: punktWUkladzie(uklad, konce.koniec) };
   const srodki = srodkiUchwytow(naPlotnie, gestosc);
-  for (const ktory of ["poczatek", "koniec"] as const) {
+  for (const ktory of KONCE) {
     if (ktory === trzymany) {
       narysujKolko(ctx, przypiecia[ktory] ? naPlotnie[ktory] : srodki[ktory], true, gestosc);
       continue;
@@ -87,7 +87,7 @@ export function narysujPrzypinaneKonce(ctx: CanvasRenderingContext2D, element: E
   if (!konce) return;
   const miejsca = konce.podaj(element);
   const przypiecia = konce.przypiecia(element);
-  for (const ktory of ["poczatek", "koniec"] as const) {
+  for (const ktory of KONCE) {
     if (przypiecia[ktory]) narysujKolko(ctx, punktWUkladzie(uklad, miejsca[ktory]), true, gestosc);
   }
 }

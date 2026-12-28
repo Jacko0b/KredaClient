@@ -550,6 +550,26 @@ describe("strzałka przypięta końcem do lewego boku kształtu", () => {
     });
   });
 
+  it("przywrócona jest przypięta tak, jak mówi serwer, choć usunąłem ją bez przypięcia", () => {
+    const wolna = zInnymiCelami(strzalka, () => undefined);
+    elementy.przyjmij([
+      { operacja: "usun", id: "cel" },
+      { operacja: "zmien", element: { ...wolna, kolejnosc: 1, wersja: 2 } as ElementZSerwera },
+    ]);
+    const usuniecie = lista({ operacja: "usun", id: "s" });
+    elementy.wykonaj(usuniecie);
+    elementy.zatwierdz(usuniecie, {}, 3);
+    elementy.przyjmij([dodaj({ ...cel, kolejnosc: 2, wersja: 4 })]);
+    const powrot = lista({ operacja: "dodaj", id: "s" });
+    elementy.wykonaj(powrot);
+    elementy.przyjmij([dopasowana(1000, 5)]);
+    elementy.zatwierdz(powrot, { s: 1 }, 5);
+
+    expect(elementy.znajdz("s")!.element).toMatchObject({ przypiecia: strzalka.przypiecia });
+    elementy.wykonaj(przesunCel(1700));
+    expect(koniec()).toBe(1700);
+  });
+
   it("odpięta przy celu, który jest na tablicy, już za nim nie idzie", () => {
     elementy.wykonaj(lista({ operacja: "zmien", element: zInnymiCelami(strzalka, () => undefined) }));
     elementy.wykonaj(przesunCel(1700));

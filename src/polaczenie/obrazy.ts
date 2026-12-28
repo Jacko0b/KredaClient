@@ -4,8 +4,7 @@ import { jakoOsoba, zapytajJakoOsoba } from "./sesja";
 import { adresTablicy } from "./tablice";
 import { Odmowa } from "./zapytanie";
 
-const adresObrazow = (tablica: string) => `${adresTablicy(tablica)}/obrazy`;
-const adresObrazu = (tablica: string, skrot: string) => `${adresObrazow(tablica)}/${skrot}`;
+const adresObrazu = (tablica: string, skrot: string) => `${adresTablicy(tablica)}/obrazy/${skrot}`;
 
 export async function pobierzObraz(tablica: string, skrot: string, sygnal: AbortSignal): Promise<Blob> {
   return (await zapytajJakoOsoba("GET", adresObrazu(tablica, skrot), undefined, sygnal)).blob();
@@ -35,7 +34,8 @@ export async function wyslijObraz(
 /** Dodaje na tablicę plik, który ta osoba już ma, i zwraca jego skrót. Null, gdy trzeba go wysłać. */
 async function uzyjZnanego(tablica: string, { skrot, oryginal }: PlikObrazu, sygnal: AbortSignal): Promise<string | null> {
   try {
-    return (await (await zapytajJakoOsoba("POST", adresObrazow(tablica), { skrot, oryginal }, sygnal)).json()).skrot;
+    const odpowiedz = await zapytajJakoOsoba("POST", adresObrazu(tablica, skrot), { oryginal }, sygnal);
+    return (await odpowiedz.json()).skrot;
   } catch (blad) {
     if (!(blad instanceof Odmowa && blad.odpowiedz.status === 404)) throw blad;
     // Bez odczytania treści przeglądarka nie kończy żądania, a ta odmowa przychodzi przy każdym nowym obrazie.

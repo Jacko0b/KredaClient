@@ -3,6 +3,7 @@
  * zmieniam im rozmiar. Zaznaczona sama linia ma zamiast ramki uchwyty na końcach. Miejsca bierze zawsze z `Elementy`,
  * więc ramka idzie za zmianami innych osób i za cofaniem.
  */
+import { rozneCzesci } from "./czesciKsztaltow";
 import { odNajnizszego, type Elementy, type Polozony } from "./elementy";
 import {
   nachodza, otoczenie, powieksz, przesunObrys, suma, zawiera, type Obrys, type Odcinek, type Punkt,
@@ -12,6 +13,7 @@ import { konceJedynego, koniecPod, przesunKoniec } from "./konceLinii";
 import {
   narysujObwodki, narysujRamke, narysujRamkeWybierania, narysujUchwyty, narysujUchwytyKoncow, ZASIEG_RAMKI,
 } from "./ramkaZaznaczenia";
+import type { Czesci } from "./rodzaje/ksztalt";
 import type { Konce } from "./rodzaje/rodzaj";
 import { czescSkalowana, przeskaluj, type ZmianaRozmiaru } from "./skalowanie";
 import { liniaRamki, ODSTEP_RAMKI, trafiaWUchwyt, uchwytyRamki, type DowolnyUchwyt, type Uchwyt } from "./uchwyty";
@@ -33,6 +35,8 @@ export interface SluchaczeZaznaczenia {
   poCzyZaznaczono?(czy: boolean): void;
   /** Groty zaznaczonych linii i strzałek: tylko po zmianie. Na początku null. */
   poGrotach?(groty: WspolneGroty): void;
+  /** Kolory zaznaczonych kształtów, każde połączenie raz, od najniższego: tylko po zmianie. Na początku pusta lista. */
+  poKsztaltach?(ksztalty: Czesci[]): void;
 }
 
 /**
@@ -59,8 +63,10 @@ export function utworzZaznaczenie(
   let skalowana: Obrys | null = null;
   /** Prostokąt wokół obrysów i ramki wybierania. */
   let zajete: Obrys | null = null;
-  /** To, o czym ostatnio usłyszeli słuchacze. */
+  /** To, o czym ostatnio usłyszeli `poCzyZaznaczono` i `poGrotach`. */
   let ogloszone: { czy: boolean; groty: WspolneGroty } = { czy: false, groty: null };
+  /** Kolory, o których ostatnio usłyszał `poKsztaltach`, w JSON. */
+  let ogloszoneKsztalty = "[]";
 
   function polozone(): Polozony[] {
     return [...zaznaczone].flatMap((id) => elementy.znajdz(id) ?? []).sort(odNajnizszego);
@@ -101,6 +107,14 @@ export function utworzZaznaczenie(
     ogloszone = { czy: zaznaczone.size > 0, groty: wspolneGroty(widziane.map(({ element }) => element)) };
     if (ogloszone.czy !== czy) sluchacze.poCzyZaznaczono?.(ogloszone.czy);
     if (ogloszone.groty !== groty) sluchacze.poGrotach?.(ogloszone.groty);
+
+    // Ruch nie zmienia kolorów, a zbieranie ich w każdej klatce kosztuje. Zmianę innej osoby ogłasza koniec ruchu.
+    if (ruszane) return;
+    const ksztalty = rozneCzesci(widziane.map(({ element }) => element));
+    const zapis = JSON.stringify(ksztalty);
+    if (zapis === ogloszoneKsztalty) return;
+    ogloszoneKsztalty = zapis;
+    sluchacze.poKsztaltach?.(ksztalty);
   }
 
   function zaznacz(identyfikatory: Iterable<string>) {

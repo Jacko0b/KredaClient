@@ -3,6 +3,7 @@
  * Reacta ani serwera.
  */
 import { utworzBitmapy, type PobierzObraz } from "./bitmapy";
+import { zmianyKsztaltow, type ZmianaCzesci } from "./czesciKsztaltow";
 import { ODSTEP_KOPII, utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
 import { nachodza, suma, type Obrys, type Punkt } from "./geometria";
@@ -15,8 +16,8 @@ import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
+import type { Czesci, StylKsztaltu } from "./rodzaje/ksztalt";
 import type { ZnajdzBitmape } from "./rodzaje/obraz";
-import type { Styl } from "./rodzaje/styl";
 import type { Groty } from "./rodzaje/strzalka";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
@@ -32,7 +33,7 @@ export interface Plotno {
    * Wybiera narzędzie i styl tego, co nim powstanie. Każde inne niż zaznaczanie odznacza elementy. Do pierwszego wywołania
    * płótno nie reaguje na wskaźnik.
    */
-  wybierz(narzedzie: NazwaNarzedzia, styl: Styl): void;
+  wybierz(narzedzie: NazwaNarzedzia, styl: StylKsztaltu): void;
   /** Zastępuje to, co inni właśnie rysują. `zmieniony` to obszar, w którym coś wygląda inaczej niż poprzednio. */
   pokazRuchInnych(elementy: ElementTablicy[], zmieniony: Obrys): void;
   /** Numer koloru, którym świeci mój laser. Do pierwszego wywołania 0. */
@@ -71,6 +72,8 @@ export interface Plotno {
   naZaznaczeniu(dzialanie: DzialanieNaZaznaczeniu): boolean;
   /** Daje takie groty wszystkim zaznaczonym liniom i strzałkom. W trakcie ruchu wskaźnikiem nic nie robi. */
   zmienGroty(groty: Groty): void;
+  /** Zmienia kolory zaznaczonych kształtów. W trakcie ruchu wskaźnikiem nic nie robi. */
+  zmienKsztalty(zmiana: ZmianaCzesci): void;
   /** Zapamiętuje zaznaczone elementy do wklejenia. Zwraca, czy było co. W trakcie ruchu wskaźnikiem nic nie robi. */
   kopiuj(): boolean;
   /**
@@ -108,6 +111,11 @@ export interface Sluchacze extends SluchaczeWidoku {
    * `poCzyZaznaczono`: tylko po zmianie. Na początku null.
    */
   poGrotach?(groty: WspolneGroty): void;
+  /**
+   * Kolory zaznaczonych kształtów, każde połączenie raz, od najniższego: tylko po zmianie, a w czasie ciągnięcia ramki
+   * wybierania wcale. Pusta lista, gdy nie ma zaznaczonego kształtu, i tak jest na początku.
+   */
+  poKsztaltach?(ksztalty: Czesci[]): void;
 }
 
 /** Bez `poczatek` widać początek tablicy w 100%. */
@@ -323,6 +331,11 @@ export function utworzPlotno(
     zmienGroty(groty) {
       if (wskaznik.trwaRuch()) return;
       const zmiany = zmianyGrotow(zaznaczenie.zaznaczone(), groty);
+      if (zmiany.length > 0) sluchacze.wykonaj([zmiany]);
+    },
+    zmienKsztalty(zmiana) {
+      if (wskaznik.trwaRuch()) return;
+      const zmiany = zmianyKsztaltow(zaznaczenie.zaznaczone(), zmiana);
       if (zmiany.length > 0) sluchacze.wykonaj([zmiany]);
     },
     kopiuj: () => !wskaznik.trwaRuch() && dzialania.kopiuj(),

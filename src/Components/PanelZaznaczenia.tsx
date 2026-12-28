@@ -1,14 +1,18 @@
 /**
- * Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty, a same linie i strzałki mają też wybór grotów.
- * Istnieje tylko, gdy coś jest zaznaczone.
+ * Panel zaznaczenia: przyciski robią z zaznaczonymi elementami to, co skróty. Same linie i strzałki mają też wybór grotów,
+ * a kształty obrys i wypełnienie. Istnieje tylko, gdy coś jest zaznaczone.
  */
 import type { KeyboardEvent, RefObject } from "react";
+import type { ZmianaCzesci } from "../tablica/czesciKsztaltow";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
 import type { WspolneGroty } from "../tablica/groty";
+import type { Czesci } from "../tablica/rodzaje/ksztalt";
 import type { Groty } from "../tablica/rodzaje/strzalka";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { useOddanieFokusu } from "./useOddanieFokusu";
+import type { Ustawienia } from "./ustawieniaRysowania";
 import { NARZEDZIA } from "./wygladKresek";
+import { WygladKsztaltu } from "./WygladKsztaltu";
 
 const GROTY: { groty: Groty; nazwa: string; ikona: string }[] = [
   { groty: "brak", nazwa: "Bez grotu", ikona: NARZEDZIA.linia.ikona },
@@ -22,15 +26,21 @@ export type StanZaznaczenia = {
   naZaznaczeniu: (dzialanie: DzialanieNaZaznaczeniu) => void;
   groty: WspolneGroty;
   zmienGroty: (groty: Groty) => void;
+  /** Kolory zaznaczonych kształtów, od najniższego. Pusta lista, gdy żadnego nie ma. */
+  ksztalty: Czesci[];
+  zmienKsztalty: (zmiana: ZmianaCzesci) => void;
 };
 
-type Props = StanZaznaczenia & {
-  /** Przycisk, który dostaje fokus, gdy panel znika, mając fokus w środku. */
+type Wyglad = Pick<StanZaznaczenia, "ksztalty" | "zmienKsztalty"> & {
+  /** Ustawienia kształtów: z nich bierze się kolor włączanej części i w nich zostaje własny. */
+  styl: Ustawienia;
+  zmienStyl: (styl: Ustawienia) => void;
+  /** Przycisk, który dostaje fokus, gdy panel albo jego część znika, mając fokus w środku. */
   powrotFokusu: RefObject<HTMLButtonElement | null>;
 };
 
-export function PanelZaznaczenia({ naZaznaczeniu, groty, zmienGroty, powrotFokusu }: Props) {
-  const panelRef = useOddanieFokusu(powrotFokusu);
+export function PanelZaznaczenia({ naZaznaczeniu, groty, zmienGroty, ...wyglad }: StanZaznaczenia & Wyglad) {
+  const panelRef = useOddanieFokusu(wyglad.powrotFokusu);
 
   // Przytrzymany Enter naciskałby przycisk raz za razem, a skróty powielania i zmiany kolejności też się nie powtarzają.
   const zatrzymajPowtarzanie = (zdarzenie: KeyboardEvent) => {
@@ -91,6 +101,23 @@ export function PanelZaznaczenia({ naZaznaczeniu, groty, zmienGroty, powrotFokus
           ))}
         </div>
       )}
+      {wyglad.ksztalty.length > 0 && <WygladZaznaczonych {...wyglad} />}
     </div>
+  );
+}
+
+/** Zmiana dotyczy zaznaczonych kształtów, a nie tego, który powstanie następny. */
+function WygladZaznaczonych({ ksztalty, zmienKsztalty, styl, zmienStyl, powrotFokusu }: Wyglad) {
+  return (
+    <WygladKsztaltu
+      ref={useOddanieFokusu(powrotFokusu)}
+      ksztalty={ksztalty}
+      styl={styl}
+      poZatwierdzeniu
+      zmien={(zmiana, wlasny) => {
+        if (wlasny) zmienStyl({ ...styl, ...wlasny });
+        zmienKsztalty(zmiana);
+      }}
+    />
   );
 }

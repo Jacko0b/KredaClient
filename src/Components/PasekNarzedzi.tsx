@@ -9,7 +9,7 @@ import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
 import { PanelZaznaczenia, type StanZaznaczenia } from "./PanelZaznaczenia";
 import { PrzyciskNarzedzia } from "./PrzyciskNarzedzia";
 import { PrzyciskObrazu, type DodawanieZPaska } from "./PrzyciskObrazu";
-import { NARZEDZIA, zKryciem, type NazwaPanelu } from "./wygladKresek";
+import { czesciNarzedzia, NARZEDZIA, paski, rozneKolory, zKryciem, type NazwaPanelu } from "./wygladKresek";
 
 /** „Rysowanie” i „Kształty” to po jednym przycisku dla kilku narzędzi. Które z nich rysuje, wybiera się w panelu. */
 export type WyborWPasku = NazwaPanelu | Exclude<NazwaNarzedzia, NarzedzieRysowania>;
@@ -40,6 +40,12 @@ type Props = DodawanieZPaska & {
   zaznaczenie?: StanZaznaczenia;
 };
 
+/** Kolory tego, co powstanie: obrys, potem wypełnienie, tylko włączone. */
+function paskiStylu({ wybrane, styl }: StanPanelu) {
+  const { kolor, wypelnienie } = czesciNarzedzia(wybrane, styl);
+  return paski(rozneKolory([kolor, wypelnienie]).map((czesc) => zKryciem(czesc, styl.krycie)));
+}
+
 export function PasekNarzedzi({
   wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie, dodajObrazy, obrazRef,
 }: Props) {
@@ -66,9 +72,7 @@ export function PasekNarzedzi({
         const wybrany = wybor === wybrane;
         const otwarty = panel !== undefined && wybrany && panelOtwarty;
         const zaznacza = wybor === "zaznaczanie";
-        const kolor = panel
-          ? zKryciem(panele[panel].styl.kolor, panele[panel].styl.krycie)
-          : wybor === "laser" ? kolorLasera : undefined;
+        const kolor = panel ? paskiStylu(panele[panel]) : wybor === "laser" ? kolorLasera : undefined;
         let ref;
         if (panel && wybrany) ref = otwierajacyRef;
         else if (zaznacza) ref = zaznaczanieRef;
@@ -88,7 +92,14 @@ export function PasekNarzedzi({
             />
             {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
             {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
-            {zaznacza && zaznaczenie && <PanelZaznaczenia {...zaznaczenie} powrotFokusu={zaznaczanieRef} />}
+            {zaznacza && zaznaczenie && (
+              <PanelZaznaczenia
+                {...zaznaczenie}
+                powrotFokusu={zaznaczanieRef}
+                styl={panele.ksztalty.styl}
+                zmienStyl={panele.ksztalty.zmienStyl}
+              />
+            )}
           </Fragment>
         );
       })}

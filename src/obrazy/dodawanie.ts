@@ -1,5 +1,5 @@
 /**
- * Kolejka obrazów do dodania: każdy plik po kolei sprawdza, wysyła i dopiero po przyjęciu przez serwer oddaje na tablicę.
+ * Kolejka obrazów do dodania: każdy plik po kolei sprawdza, wysyła i dopiero gdy serwer go ma, oddaje na tablicę.
  * Mówi ekranowi, co się właśnie dzieje i czego nie udało się dodać.
  */
 import { kodOdmowy, Odmowa } from "../polaczenie/zapytanie";
@@ -30,8 +30,8 @@ export const NIC_SIE_NIE_DZIEJE: StanDodawania = { postep: null, blad: null, dod
 interface OtoczenieDodawania {
   /** Błąd `ZlyPlik` znaczy, że pliku nie da się dodać. */
   przygotuj(plik: Blob): Promise<PlikObrazu>;
-  /** Kończy się, gdy serwer ma plik. Podaje, ile procent wysłano. */
-  wyslij(obraz: PlikObrazu, poPostepie: (procent: number) => void, sygnal: AbortSignal): Promise<void>;
+  /** Kończy się, gdy tablica ma plik, i zwraca obraz do wstawienia. Podaje, ile procent wysłano. */
+  wyslij(obraz: PlikObrazu, poPostepie: (procent: number) => void, sygnal: AbortSignal): Promise<PlikObrazu>;
   /** Kładzie przyjęty obraz na tablicy. `ktory` liczy od zera obrazy dodane przez tę kolejkę. */
   wstaw(obraz: PlikObrazu, ktory: number): void;
   poStanie(stan: StanDodawania): void;
@@ -61,9 +61,9 @@ export function utworzDodawanie({ przygotuj, wyslij, wstaw, poStanie }: Otoczeni
       let obraz: PlikObrazu;
       try {
         pokaz("przygotowanie", 0);
-        obraz = await przygotuj(plik);
+        const przygotowany = await przygotuj(plik);
         sygnal.throwIfAborted();
-        await wyslij(obraz, (procent) => pokaz(procent < 100 ? "wysylanie" : "zapisywanie", procent), sygnal);
+        obraz = await wyslij(przygotowany, (procent) => pokaz(procent < 100 ? "wysylanie" : "zapisywanie", procent), sygnal);
         sygnal.throwIfAborted();
       } catch (blad) {
         if (sygnal.aborted) return;

@@ -55,7 +55,9 @@ export function utworzZaznaczenie(
   let widziane: Polozony[] = [];
   /** Ich obrysy tam, gdzie je teraz widać. */
   let obrysy: Obrys[] = [];
-  /** Niezaznaczone strzałki przypięte do ruszanych elementów, tam, gdzie je teraz widać. */
+  /** Niezaznaczone strzałki przypięte do ruszanych elementów, tam, gdzie są naprawdę. */
+  let przypiete: Polozony[] = [];
+  /** Te same strzałki tam, gdzie je teraz widać, czyli za ruszanymi elementami. */
   let idace: Polozony[] = [];
   /** Końce linii, która jest zaznaczona sama i ma uchwyty na nich zamiast ramki. */
   let konce: Konce | null = null;
@@ -82,13 +84,16 @@ export function utworzZaznaczenie(
     }));
   }
 
-  function strzalkiZaRuszanymi(): Polozony[] {
+  function przypieteDoRuszanych(): Polozony[] {
     if (!ruszane) return [];
-    const { rysowane, droga } = ruszane;
-    const strzalki = elementy
-      .przypieteDo(rysowane.map(({ element }) => element.id))
+    return elementy
+      .przypieteDo(ruszane.rysowane.map(({ element }) => element.id))
       .filter(({ element }) => !zaznaczone.has(element.id));
-    if (strzalki.length === 0) return [];
+  }
+
+  function zaRuszanymi(strzalki: Polozony[]): Polozony[] {
+    if (!ruszane || strzalki.length === 0) return [];
+    const { rysowane, droga } = ruszane;
     return zaCelami(strzalki, rysowane.map(({ element }) => rodzajElementu(element).przesun(element, droga.dx, droga.dy)));
   }
 
@@ -111,7 +116,8 @@ export function utworzZaznaczenie(
     obrysy = widziane.map(({ obrys }) => przesunObrys(obrys, droga));
     konce = wybieranie ? null : konceJedynego(widziane, droga);
     skalowana = widziane.length > 0 && !konce && !wybieranie && !ruszane ? czescSkalowana(widziane) : null;
-    idace = strzalkiZaRuszanymi();
+    przypiete = przypieteDoRuszanych();
+    idace = zaRuszanymi(przypiete);
     zajete = wspolny([...obrysy, ...idace.map(({ obrys }) => obrys), ...(wybieranie ? [wybieranie.ramka] : [])]);
     for (const miejsce of [poprzednie, zajete]) {
       if (miejsce) odswiez(powieksz(miejsce, dlugoscNaTablicy(ZASIEG_RAMKI)));
@@ -167,7 +173,8 @@ export function utworzZaznaczenie(
     /** Element, do którego przypnie się koniec linii, jeśli go teraz puszczę. */
     prowadzonyCel(): string | undefined {
       const koniec = trzymanyKoniec();
-      return koniec ? przypieciaElementu(widziane[0].element)[koniec]?.element : undefined;
+      const [linia] = widziane; // nie ma jej, gdy ktoś ją w tym czasie usunął
+      return koniec && linia ? przypieciaElementu(linia.element)[koniec]?.element : undefined;
     },
     /** Pokazuje zaznaczone elementy przesunięte o tyle od miejsc z chwili, gdy zacząłem. */
     przenies(droga: Odcinek) {
@@ -204,7 +211,7 @@ export function utworzZaznaczenie(
         ruszane.rysowane = ruszane.rysowane.filter(zostaje);
       }
       // Większość zmian dotyczy innych elementów, a odświeżanie dużej ramki kosztuje.
-      if (!teSameElementy(widziane, obecne()) || !teSameElementy(idace, strzalkiZaRuszanymi())) przerysuj();
+      if (!teSameElementy(widziane, obecne()) || !teSameElementy(przypiete, przypieteDoRuszanych())) przerysuj();
       return zniknely.map(({ obrys }) => obrys);
     },
     /** Czy punkt leży w ramce zaznaczenia. Zaznaczona sama linia jej nie ma. */

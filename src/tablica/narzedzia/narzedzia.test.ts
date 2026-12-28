@@ -613,7 +613,7 @@ it("zaznaczona strzałka łapie się tylko za linię i uchwyty, a razem z innym 
 /** Zaznaczanie nad kwadratem „cel” od (3000, 0) do (5000, 2000) i strzałką „s” przypiętą końcem do środka jego lewego boku. */
 function przygotujPrzypieta() {
   const przygotowane = przygotuj();
-  const { elementy, zaznaczenie, otoczenie } = przygotowane;
+  const { elementy, otoczenie } = przygotowane;
   const zmiany: MojaZmiana[][] = [];
   const historia = new Historia(elementy, {
     wykonaj(lista) {
@@ -623,17 +623,24 @@ function przygotujPrzypieta() {
     poZmianie() {},
   });
   const cel = ksztaltMiedzy("cel", "prostokat", STYL, { x: 3000, y: 0 }, { x: 5000, y: 2000 });
-  const strzalka = strzalkaMiedzy("s", "koniec", STYL, { x: 0, y: 1000 }, { x: 3000, y: 1000 }, {
-    koniec: { element: "cel", x: 0, y: 0.5 },
-  });
-  dodaj(elementy, cel, strzalka);
+  const strzalka = {
+    ...strzalkaMiedzy("s", "koniec", STYL, { x: 0, y: 1000 }, { x: 3000, y: 1000 }, {
+      koniec: { element: "cel", x: 0, y: 0.5 },
+    }),
+    kolejnosc: 2,
+    wersja: 1,
+  };
+  elementy.przyjmij([
+    { operacja: "dodaj", element: { ...cel, kolejnosc: 1, wersja: 1 } },
+    { operacja: "dodaj", element: strzalka },
+  ]);
   const narzedzie = zaznaczanie({ ...otoczenie, wykonaj: (listy) => historia.wykonaj(listy) });
   const ciagnij = (od: Punkt, cel: Punkt) => {
     narzedzie.nacisnieto(od);
     narzedzie.przesunieto([cel]);
   };
   const strzalkaTeraz = () => elementy.znajdz("s")!.element;
-  return { zmiany, zaznaczenie, strzalka, narzedzie, ciagnij, historia, strzalkaTeraz };
+  return { ...przygotowane, zmiany, strzalka, narzedzie, ciagnij, historia, strzalkaTeraz };
 }
 
 describe("przypięta strzałka", () => {
@@ -701,6 +708,33 @@ describe("przypięta strzałka", () => {
     expect(zmiany).toHaveLength(1);
     expect(strzalkaTeraz()).toMatchObject({ dx: 2000, dy: 0 });
     expect(strzalkaTeraz()).not.toHaveProperty("przypiecia");
+  });
+
+  it("usunięta przez kogoś w trakcie ciągnięcia końca znika, a po puszczeniu nic nie wychodzi", () => {
+    const { elementy, zmiany, zaznaczenie, ciagnij, narzedzie } = przygotujPrzypieta();
+    zaznaczenie.zaznacz(["s"]);
+    ciagnij({ x: 3080, y: 1000 }, { x: 3080, y: 1200 });
+    expect(zaznaczenie.prowadzonyCel()).toBe("cel");
+
+    elementy.przyjmij([{ operacja: "usun", id: "s" }]);
+    expect(zaznaczenie.prowadzonyCel()).toBeUndefined();
+    narzedzie.przesunieto([{ x: 3080, y: 1400 }]);
+    expect(zaznaczenie.prowadzonyCel()).toBeUndefined();
+    narzedzie.puszczono();
+
+    expect(zmiany).toEqual([]);
+    expect(zaznaczenie.puste()).toBe(true);
+  });
+
+  it("w trakcie ruchu celu rysuje się od nowa po cudzej zmianie jej samej, a nie innego elementu", () => {
+    const { elementy, odswiez, strzalka, ciagnij } = przygotujPrzypieta();
+    ciagnij({ x: 4000, y: 0 }, { x: 4500, y: 300 });
+    odswiez.mockClear();
+
+    elementy.przyjmij([{ operacja: "dodaj", element: { ...pozioma("cudza", 9000), kolejnosc: 3, wersja: 2 } }]);
+    expect(odswiez).not.toHaveBeenCalled();
+    elementy.przyjmij([{ operacja: "zmien", element: { ...strzalka, kolor: "#000000", wersja: 3 } }]);
+    expect(odswiez).toHaveBeenCalled();
   });
 
   it("samo przypięcie końca, który już leży na obrysie, też się zapisuje", () => {

@@ -2,7 +2,7 @@
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import { jakoOsoba, zapytajJakoOsoba } from "./sesja";
 import { adresTablicy } from "./tablice";
-import { kodOdmowy, Odmowa } from "./zapytanie";
+import { Odmowa } from "./zapytanie";
 
 const adresObrazu = (tablica: string, skrot: string) => `${adresTablicy(tablica)}/obrazy/${skrot}`;
 
@@ -10,26 +10,37 @@ export async function pobierzObraz(tablica: string, skrot: string, sygnal: Abort
   return (await zapytajJakoOsoba("GET", adresObrazu(tablica, skrot), undefined, sygnal)).blob();
 }
 
-/** Wysyła plik, chyba że tablica już go ma. `poPostepie` dostaje procent wysłanych bajtów. */
+/**
+ * Dodaje plik na tablicę, a wysyła go tylko wtedy, gdy ta osoba nie ma go jeszcze na żadnej swojej. `poPostepie` dostaje
+ * procent wysłanych bajtów. Zwraca obraz do pokazania: może to być plik, który ta osoba zrobiła wcześniej z tego samego
+ * oryginału w innej przeglądarce.
+ */
 export async function wyslijObraz(
   tablica: string,
-  { skrot, plik }: PlikObrazu,
+  obraz: PlikObrazu,
   poPostepie: (procent: number) => void,
   sygnal: AbortSignal,
-): Promise<void> {
-  const adres = adresObrazu(tablica, skrot);
-  if (await jestNaTablicy(adres, sygnal)) return;
+): Promise<PlikObrazu> {
+  const znany = await uzyjZnanego(tablica, obraz, sygnal);
+  if (znany === obraz.skrot) return obraz;
+  if (znany) return { ...obraz, skrot: znany, plik: await pobierzObraz(tablica, znany, sygnal) };
   poPostepie(0);
-  await jakoOsoba(wyslijZPostepem(adres, plik, poPostepie, sygnal));
+  await jakoOsoba(wyslijZPostepem(adresObrazu(tablica, obraz.skrot), obraz.plik, poPostepie, sygnal));
+  // Serwer wiąże z oryginałem tylko plik, do którego osoba ma dostęp, a ma go dopiero teraz.
+  if (obraz.oryginal) await uzyjZnanego(tablica, obraz, sygnal);
+  return obraz;
 }
 
-async function jestNaTablicy(adres: string, sygnal: AbortSignal): Promise<boolean> {
+/** Dodaje na tablicę plik, który ta osoba już ma, i zwraca jego skrót. Null, gdy trzeba go wysłać. */
+async function uzyjZnanego(tablica: string, { skrot, oryginal }: PlikObrazu, sygnal: AbortSignal): Promise<string | null> {
   try {
-    await zapytajJakoOsoba("HEAD", adres, undefined, sygnal);
-    return true;
+    const odpowiedz = await zapytajJakoOsoba("POST", adresObrazu(tablica, skrot), { oryginal }, sygnal);
+    return (await odpowiedz.json()).skrot;
   } catch (blad) {
-    if (kodOdmowy(blad) === 404) return false;
-    throw blad;
+    if (!(blad instanceof Odmowa && blad.odpowiedz.status === 404)) throw blad;
+    // Bez odczytania treści przeglądarka nie kończy żądania, a ta odmowa przychodzi przy każdym nowym obrazie.
+    await blad.odpowiedz.text();
+    return null;
   }
 }
 

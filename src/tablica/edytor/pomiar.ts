@@ -3,10 +3,15 @@ import type { Punkt } from "../geometria";
 import { najwiekszyRozmiar, podzielNaWiersze, szerokoscTekstu, ustawPismo, WYSOKOSC_WIERSZA } from "../pismo";
 import type { Fragment, Tekst } from "../rodzaje/tekst";
 
+let kontekst: CanvasRenderingContext2D | undefined;
+
+/** Jeden na cały edytor, bo każde naciśnięcie klawisza mierzy kilka razy. */
 function pismo(): CanvasRenderingContext2D {
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  ustawPismo(ctx);
-  return ctx;
+  if (!kontekst) {
+    kontekst = document.createElement("canvas").getContext("2d")!;
+    ustawPismo(kontekst);
+  }
+  return kontekst;
 }
 
 export function zmierz(fragmenty: Fragment[]): Pick<Tekst, "szerokosc" | "wysokosc"> {

@@ -1,6 +1,6 @@
 /**
  * Przygotowuje plik wybrany przez osobę do wysłania: zdjęcie zmniejsza, a z każdego obrazu usuwa dane o nim, w tym miejsce
- * zrobienia. Podaje też wymiary i skrót gotowego pliku.
+ * zrobienia. Podaje też wymiary i skrót gotowego pliku, a przy zmniejszonym także skrót oryginału.
  */
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import { bezMetadanych, rozpoznajFormat, type Format } from "./metadane";
@@ -45,10 +45,11 @@ async function doWyslania(wybrany: Blob, format: Format) {
     const szerokosc = Math.max(1, Math.round(bitmapa.width * skala));
     const wysokosc = Math.max(1, Math.round(bitmapa.height * skala));
     const typ = `image/${format}`;
-    const plik =
-      skala < 1
-        ? await zmniejszony({ bitmapa, szerokosc, wysokosc, typ })
-        : new Blob([bezMetadanych(await bajtyPliku(wybrany), format)], { type: typ });
+    if (skala < 1) {
+      const plik = await zmniejszony({ bitmapa, szerokosc, wysokosc, typ });
+      return { plik, szerokosc, wysokosc, oryginal: await skrotPliku(wybrany) };
+    }
+    const plik = new Blob([bezMetadanych(await bajtyPliku(wybrany), format)], { type: typ });
     return { plik, szerokosc, wysokosc };
   } finally {
     bitmapa.close();

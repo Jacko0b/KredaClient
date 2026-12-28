@@ -11,7 +11,7 @@ const plik = (nazwa: string) => new File([], nazwa);
 /** Każde wysłanie czeka, aż test je zakończy. */
 function przygotuj() {
   let stan: StanDodawania = NIC_SIE_NIE_DZIEJE;
-  const wysylane: { skrot: string; przyjmij: () => void; odrzuc: (blad: unknown) => void; postep: (procent: number) => void }[] = [];
+  const wysylane: { skrot: string; przyjmij: (inny?: PlikObrazu) => void; odrzuc: (blad: unknown) => void; postep: (procent: number) => void }[] = [];
   const wstaw = vi.fn();
   const dodawanie = utworzDodawanie({
     przygotuj: async (wybrany) => {
@@ -19,8 +19,10 @@ function przygotuj() {
       if (skrot === "zly") throw new ZlyPlik("zlyTyp");
       return { skrot } as PlikObrazu;
     },
-    wyslij: ({ skrot }, postep) =>
-      new Promise((przyjmij, odrzuc) => void wysylane.push({ skrot, przyjmij, odrzuc, postep })),
+    wyslij: (obraz, postep) =>
+      new Promise((gotowy, odrzuc) => {
+        wysylane.push({ skrot: obraz.skrot, przyjmij: (inny = obraz) => gotowy(inny), odrzuc, postep });
+      }),
     wstaw,
     poStanie: (nowy) => (stan = nowy),
   });
@@ -54,6 +56,14 @@ it("wysyła po kolei, liczy też pliki dodane w trakcie i wstawia dopiero przyj�
   await koniec();
   expect(wstawione()).toEqual([["a", 0], ["b", 1], ["c", 2]]);
   expect(stan()).toEqual({ postep: null, blad: null, dodano: true });
+});
+
+it("wstawia ten obraz, który podał serwer, a nie ten przygotowany", async () => {
+  const { dodaj, ostatnie, wstawione, koniec } = przygotuj();
+  dodaj([plik("a")]);
+  (await ostatnie("a")).przyjmij({ skrot: "wcześniejszy" } as PlikObrazu);
+  await koniec();
+  expect(wstawione()).toEqual([["wcześniejszy", 0]]);
 });
 
 it("zły plik i odmowa serwera nie zatrzymują następnych, a zdanie dotyczy ostatniego", async () => {

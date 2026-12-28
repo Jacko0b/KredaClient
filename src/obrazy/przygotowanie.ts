@@ -1,12 +1,18 @@
-/** Sprawdza w przeglądarce plik wybrany przez osobę i przygotowuje go do wysłania: bez metadanych, z wymiarami i skrótem. */
+/**
+ * Przygotowuje plik wybrany przez osobę do wysłania: zdjęcie zmniejsza, a z każdego obrazu usuwa dane o nim, w tym miejsce
+ * zrobienia. Podaje też wymiary i skrót gotowego pliku.
+ */
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
-import { bezMetadanych, rozpoznajFormat } from "./metadane";
+import { bezMetadanych, rozpoznajFormat, type Format } from "./metadane";
+import { zmniejszony } from "./zmniejszanie";
 
-// Te same limity ma serwer.
+const NAJDLUZSZY_BOK = 2560;
+/** Ten sam limit ma serwer. */
 const NAJWIECEJ_BAJTOW = 10 * 1024 * 1024;
-const NAJWIECEJ_PIKSELI = 50_000_000;
+/** Tyle pierwszych bajtów wystarcza, żeby rozpoznać format. */
+const POCZATEK_PLIKU = 12;
 
-type Wada = "zaDuzy" | "zlyTyp" | "uszkodzony" | "zaDuzoPikseli";
+type Wada = "zaDuzy" | "zlyTyp" | "uszkodzony";
 
 /** Pliku nie da się dodać i nie ma po co go wysyłać. */
 export class ZlyPlik extends Error {
@@ -19,18 +25,38 @@ export class ZlyPlik extends Error {
 }
 
 export async function przygotujObraz(wybrany: Blob): Promise<PlikObrazu> {
-  if (wybrany.size > NAJWIECEJ_BAJTOW) throw new ZlyPlik("zaDuzy"); // przed odczytem, bo może to być wielki film
-  const bajty = new Uint8Array(await albo(wybrany.arrayBuffer(), "uszkodzony"));
-  const format = rozpoznajFormat(bajty);
+  // Sam początek, bo wybrany może być wielki film.
+  const format = rozpoznajFormat(await albo(bajtyPliku(wybrany.slice(0, POCZATEK_PLIKU)), "uszkodzony"));
   if (!format) throw new ZlyPlik("zlyTyp");
-  const plik = new Blob([bezMetadanych(bajty, format)], { type: `image/${format}` });
+  const gotowy = await albo(doWyslania(wybrany, format), "uszkodzony");
+  if (gotowy.plik.size > NAJWIECEJ_BAJTOW) throw new ZlyPlik("zaDuzy");
+  return { ...gotowy, skrot: await skrotPliku(gotowy.plik) };
+}
 
-  // Dekoder uwzględnia obrót zdjęcia i od razu pokazuje, czy plik jest cały.
-  const bitmapa = await albo(createImageBitmap(plik), "uszkodzony");
-  const { width: szerokosc, height: wysokosc } = bitmapa;
-  bitmapa.close();
-  if (szerokosc * wysokosc > NAJWIECEJ_PIKSELI) throw new ZlyPlik("zaDuzoPikseli");
-  return { plik, szerokosc, wysokosc, skrot: await skrotPliku(plik) };
+/**
+ * Obraz, który mieści się w limicie boku, nie jest zapisywany od nowa, więc nie traci jakości. GIF też nie, bo straciłby
+ * animację.
+ */
+async function doWyslania(wybrany: Blob, format: Format) {
+  // Dekoder uwzględnia obrót zdjęcia i od razu pokazuje, czy plik da się odczytać.
+  const bitmapa = await createImageBitmap(wybrany);
+  try {
+    const skala = format === "gif" ? 1 : Math.min(1, NAJDLUZSZY_BOK / Math.max(bitmapa.width, bitmapa.height));
+    const szerokosc = Math.max(1, Math.round(bitmapa.width * skala));
+    const wysokosc = Math.max(1, Math.round(bitmapa.height * skala));
+    const typ = `image/${format}`;
+    const plik =
+      skala < 1
+        ? await zmniejszony({ bitmapa, szerokosc, wysokosc, typ })
+        : new Blob([bezMetadanych(await bajtyPliku(wybrany), format)], { type: typ });
+    return { plik, szerokosc, wysokosc };
+  } finally {
+    bitmapa.close();
+  }
+}
+
+async function bajtyPliku(plik: Blob): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await plik.arrayBuffer());
 }
 
 async function albo<T>(praca: Promise<T>, wada: Wada): Promise<T> {

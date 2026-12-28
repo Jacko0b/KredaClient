@@ -301,40 +301,50 @@ export class Elementy {
 
   /** Jedyna droga zmiany wpisów: porównuje, co było widać przed zmianą i po niej, i mówi płótnu, co narysować. */
   private popraw(poprawki: [id: string, poprawka: (wpis: Wpis) => void][]) {
-    const nowe = new Set<ElementTablicy>();
-    const zmienione: Obrys[] = [];
-    const popraw = (id: string, poprawka?: (wpis: Wpis) => void) => {
-      const znany = this.wpisy.get(id);
-      const wpis = znany ?? { zSerwera: null, wersja: 0, moje: [], widoczny: null };
-      const przed = wpis.widoczny;
-      const surowyPrzed = bezDociagania(wpis);
-      if (surowyPrzed) this.przypiecia.usun(surowyPrzed.element);
-      miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
-      poprawka?.(wpis);
-      this.przelicz(id, wpis);
-      miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
-      const surowyPo = bezDociagania(wpis);
-      if (surowyPo) this.przypiecia.dodaj(surowyPo.element);
-      const po = wpis.widoczny;
-      if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
-      else this.wpisy.delete(id);
-
-      if (przed?.element !== po?.element) {
-        if (przed) zmienione.push(przed.obrys);
-        // Znany, choć niewidoczny, to usunięty przed chwilą: wraca na swoje miejsce, które może być pod innymi.
-        if (po && !znany && this.naWierzchu(po)) nowe.add(po.element);
-        else if (po) zmienione.push(po.obrys);
-      } else if (przed && po && this.mijaInny(przed, po)) {
-        zmienione.push(po.obrys);
-      }
-      if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
-    };
-    for (const [id, poprawka] of poprawki) popraw(id, poprawka);
+    const doNarysowania: DoNarysowania = { nowe: new Set(), zmienione: [] };
+    for (const [id, poprawka] of poprawki) this.poprawWpis(id, doNarysowania, poprawka);
     // Dopiero po wszystkich, bo cel mógł być na liście za swoją strzałką.
-    this.przypiecia.przypieteDo(poprawki.map(([id]) => id)).forEach((id) => popraw(id));
-    if (nowe.size > 0 || zmienione.length > 0) {
-      this.poZmianie?.({ nowe, zmienione });
+    this.przypiecia.przypieteDo(poprawki.map(([id]) => id)).forEach((id) => this.poprawWpis(id, doNarysowania));
+    if (doNarysowania.nowe.size > 0 || doNarysowania.zmienione.length > 0) {
+      this.poZmianie?.(doNarysowania);
     }
+  }
+
+  /** Bez poprawki tylko przelicza wpis, bo zmienił się cel jego strzałki. To, co trzeba narysować, dopisuje do podanego. */
+  private poprawWpis(id: string, { nowe, zmienione }: DoNarysowania, poprawka?: (wpis: Wpis) => void) {
+    const znany = this.wpisy.get(id);
+    const wpis = znany ?? { zSerwera: null, wersja: 0, moje: [], widoczny: null };
+    const przed = wpis.widoczny;
+    this.wypisz(wpis);
+    poprawka?.(wpis);
+    this.przelicz(id, wpis);
+    this.wpisz(wpis);
+    const po = wpis.widoczny;
+    if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
+    else this.wpisy.delete(id);
+
+    if (przed?.element !== po?.element) {
+      if (przed) zmienione.push(przed.obrys);
+      // Znany, choć niewidoczny, to usunięty przed chwilą: wraca na swoje miejsce, które może być pod innymi.
+      if (po && !znany && this.naWierzchu(po)) nowe.add(po.element);
+      else if (po) zmienione.push(po.obrys);
+    } else if (przed && po && this.mijaInny(przed, po)) {
+      zmienione.push(po.obrys);
+    }
+    if (wpis.zSerwera) this.najwyzszaZSerwera = Math.max(this.najwyzszaZSerwera, wpis.zSerwera.kolejnosc);
+  }
+
+  /** Dodaje wpis do spisów kawałków i przypięć. Przed każdą zmianą wpisu trzeba go z nich wypisać. */
+  private wpisz(wpis: Wpis) {
+    miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
+    const stan = bezDociagania(wpis);
+    if (stan) this.przypiecia.dodaj(stan.element);
+  }
+
+  private wypisz(wpis: Wpis) {
+    miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
+    const stan = bezDociagania(wpis);
+    if (stan) this.przypiecia.usun(stan.element);
   }
 
   /** Czy ten sam element trafił pod coś, nad czym dotąd leżał, albo nad coś, pod czym leżał. */

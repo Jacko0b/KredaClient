@@ -27,7 +27,7 @@ export class Kolejka {
   /** `odwrotne` cofają listę. Bywają od niej dłuższe, a działania, którego nie da się cofnąć, lepiej nie zaczynać. */
   dodaj(lista: Lista, odwrotne: MojaZmiana[]) {
     this.listy.push(lista);
-    const miesciSie = [lista, { ...lista, zmiany: odwrotne }].every((jedna) => naTekst(jedna).length <= MAKS_ROZMIAR);
+    const miesciSie = [lista, { ...lista, zmiany: odwrotne }].every((jedna) => bajty(naTekst(jedna)) <= MAKS_ROZMIAR);
     if (miesciSie) this.wyslijNastepna();
     else this.wysylka.zaDuza(lista); // także bez połączenia, żeby nikt na nią nie czekał
   }
@@ -57,7 +57,11 @@ export class Kolejka {
   }
 }
 
-/** Same znaki ASCII, więc długość to liczba bajtów. */
+/** Limit wiadomości jest w bajtach, a polska litera albo emoji w tekście zajmuje ich kilka. */
+function bajty(tekst: string): number {
+  return new TextEncoder().encode(tekst).length;
+}
+
 function naTekst(lista: Lista): string {
   const wiadomosc: DoSerwera = { typ: "zmiana", ...lista };
   return JSON.stringify(wiadomosc);

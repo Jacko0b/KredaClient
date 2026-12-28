@@ -182,3 +182,16 @@ it("element usunięty i przywrócony tuż przed zerwaniem zostaje, gdy serwer po
 
   expect(widoczne()).toEqual(["a"]);
 });
+
+it("limit wiadomości liczy w bajtach, bo emoji w tekście zajmuje ich kilka", async () => {
+  const { stan } = zacznij();
+  gniazdo().wpusc();
+  const fragmenty = (znak: string) => [{ tekst: znak.repeat(20_000), rozmiar: 240, kolor: "#000000" }];
+  const tekst = { rodzaj: "tekst", x: 0, y: 0, szerokosc: 100, wysokosc: 324 } as const;
+  wykonaj({ operacja: "dodaj", element: { ...tekst, id: "litery", fragmenty: fragmenty("ab") } });
+  expect(stan()).toMatchObject({ odrzucono: null });
+  wykonaj({ operacja: "dodaj", element: { ...tekst, id: "emoji", fragmenty: fragmenty("😀") } });
+  expect(stan()).toMatchObject({ odrzucono: "zaDuza" });
+  await minelo(100);
+  expect(gniazdo().listy()).toMatchObject([{ zmiany: [{ element: { id: "litery" } }] }]);
+});

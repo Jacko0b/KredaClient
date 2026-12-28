@@ -3,7 +3,9 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { Elementy } from "./elementy";
 import { utworzPlotno } from "./plotno";
 import { ctx, przygotuj, STYL, udawajPrzegladarke, zmienRozmiar } from "./plotno.atrapa";
+import type { ElementTablicy } from "./rodzaje";
 import { kreskaZPunktow } from "./rodzaje/kreska";
+import { ksztaltMiedzy } from "./rodzaje/ksztalt";
 import { strzalkaMiedzy, type Groty } from "./rodzaje/strzalka";
 
 udawajPrzegladarke();
@@ -291,6 +293,33 @@ it.each<[string, (p: ReturnType<typeof przygotujPrzenoszenie>) => void]>([
   expect(poKlatce()).toEqual({ kropki: [40], ramka: 31 });
   wskaznik("pointerup", 60, 20, 1, "touch");
   expect(wykonaj).not.toHaveBeenCalled();
+});
+
+it("strzałkę, którą ktoś przypina i odpina, gdy trzymam jej cel w nowym miejscu, widać raz", () => {
+  const { kontener, elementy, plotno, wskaznik } = przygotuj();
+  for (const canvas of kontener.querySelectorAll("canvas")) canvas.width = canvas.height = 100;
+  const cel = ksztaltMiedzy("cel", "prostokat", STYL, { x: 100, y: 100 }, { x: 300, y: 300 });
+  const wolna = strzalkaMiedzy("s", "brak", STYL, { x: 800, y: 200 }, { x: 300, y: 200 });
+  const przypieta = { ...wolna, przypiecia: { koniec: { element: "cel", x: 1, y: 0.5 } } };
+  const przyjmij = (element: ElementTablicy, kolejnosc: number) =>
+    elementy.przyjmij([{ operacja: "zmien", element: { ...element, kolejnosc, wersja: 0 } }]);
+  /** Końce, do których następna klatka rysuje linię strzałki. */
+  const konceWKlatce = () => {
+    ctx.lineTo.mockClear();
+    vi.mocked(requestAnimationFrame).mock.calls.splice(0).forEach(([klatka]) => klatka(0));
+    return [...new Set(ctx.lineTo.mock.calls.map(([x]) => x))];
+  };
+  przyjmij(cel, 1);
+  przyjmij(wolna, 2);
+  plotno.wybierz("zaznaczanie", STYL);
+  wskaznik("pointerdown", 10, 20);
+  wskaznik("pointermove", 30, 20);
+  konceWKlatce();
+
+  przyjmij(przypieta, 2);
+  expect(konceWKlatce()).toEqual([500]);
+  przyjmij(wolna, 2);
+  expect(konceWKlatce()).toEqual([300]);
 });
 
 it("skrót na zaznaczeniu działa dopiero po puszczeniu przenoszonych", () => {

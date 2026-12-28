@@ -250,14 +250,19 @@ export function utworzPlotno(
     if (obrysy.length > 0) warstwaGotowych.odswiez(obrysy.reduce(suma));
   }
 
+  /** Ruszane elementy i strzałki, które za nimi idą, rysują inne warstwy. Do wywołania po każdej zmianie jednych lub drugich. */
+  function ukryjRuszane() {
+    const ruszane = zaznaczenie.ruszane();
+    if (ruszane) ukryj([...ruszane.rysowane, ...zaznaczenie.idace()].map(({ element }) => element.id));
+  }
+
   /** `rusz` przenosi zaznaczone elementy albo zmienia im rozmiar. */
   function pokazRuszane(rusz: () => void) {
     const przedtem = zaznaczenie.ruszane();
     rusz();
     nadazZaCelem();
+    ukryjRuszane();
     const { rysowane, droga } = zaznaczenie.ruszane()!;
-    // Przy każdym ruchu, bo w tym czasie ktoś mógł przypiąć następną strzałkę.
-    ukryj([...rysowane, ...zaznaczenie.idace()].map(({ element }) => element.id));
     Object.assign(widokRuszanych, { ...widok, x: widok.x - droga.dx, y: widok.y - droga.dy });
     if (rysowane === przedtem?.rysowane) {
       warstwaRuszanych.nadaz();
@@ -283,6 +288,7 @@ export function utworzPlotno(
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
     zaznaczenie.nadaz().forEach((miejsce) => warstwaRuszanych.odswiez(miejsce));
+    ukryjRuszane();
     nadazZaCelem();
     bitmapy.nadaz();
   };

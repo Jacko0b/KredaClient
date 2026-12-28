@@ -98,8 +98,11 @@ export interface Sluchacze extends SluchaczeWidoku, SluchaczePisania {
    * rusza narzędzie dopiero po przeciągnięciu.
    */
   zamknijOtwarte?(): boolean;
-  /** Ktoś zmienił tablicę na tym płótnie. Widać to dopiero, gdy zmiany trafią do `Elementy`. */
-  wykonaj(dzialanie: Dzialanie): void;
+  /**
+   * Ktoś zmienił tablicę na tym płótnie. Widać to dopiero, gdy zmiany trafią do `Elementy`. `poOdrzuceniu` woła się, gdy
+   * serwer ich nie przyjmie.
+   */
+  wykonaj(dzialanie: Dzialanie, poOdrzuceniu?: () => void): void;
   /** Pobiera plik obrazu o tym skrócie. */
   pobierzObraz: PobierzObraz;
   /** To, co właśnie powstaje na tym płótnie. Pusta lista, gdy nic. */
@@ -191,7 +194,7 @@ export function utworzPlotno(
     przesunWidok,
     odswiezGotowe: warstwaGotowych.odswiez,
     odswiezNaZywo: warstwaNaZywo.odswiez,
-    wykonaj: (dzialanie) => sluchacze.wykonaj(dzialanie),
+    wykonaj: (dzialanie, poOdrzuceniu) => sluchacze.wykonaj(dzialanie, poOdrzuceniu),
   }, sluchacze);
   const warstwy = [warstwaTla, warstwaGotowych, warstwaRuszanych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem

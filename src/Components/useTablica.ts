@@ -101,7 +101,7 @@ export function useTablica(opcje: OpcjeTablicy) {
     });
     const plotno = utworzPlotno(kontenerRef.current!, elementy, {
       zamknijOtwarte: () => zamknijRef.current(),
-      wykonaj: (dzialanie) => historia.wykonaj(dzialanie),
+      wykonaj: (dzialanie, poOdrzuceniu) => historia.wykonaj(dzialanie, poOdrzuceniu),
       pobierzObraz: (skrot, sygnal) => pobierzObraz(id, skrot, sygnal),
       poRuchu: rozmowa.pokazRuch,
       poPorzuceniu: rozmowa.porzucRuch,

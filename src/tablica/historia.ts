@@ -18,6 +18,8 @@ export interface OtoczenieHistorii {
 interface Czesc {
   /** Numer działania. Późniejsze ma większy. */
   dzialanie: number;
+  /** Co zrobić, gdy serwer nie przyjmie samego wykonania. */
+  poOdrzuceniu?: () => void;
   /** Wykonanie, a po nim na zmianę cofnięcia i ponowienia, bez odrzuconych. O stanie części mówi ostatni krok. */
   kroki: Krok[];
 }
@@ -43,10 +45,11 @@ export class Historia {
     this.otoczenie = otoczenie;
   }
 
-  wykonaj(dzialanie: Dzialanie) {
+  /** `poOdrzuceniu` woła się po odrzuceniu każdej listy z działania, chyba że osoba zdążyła je cofnąć. */
+  wykonaj(dzialanie: Dzialanie, poOdrzuceniu?: () => void) {
     this.najnowsze++;
     for (const zmiany of dzialanie) {
-      const czesc: Czesc = { dzialanie: this.najnowsze, kroki: [] };
+      const czesc: Czesc = { dzialanie: this.najnowsze, poOdrzuceniu, kroki: [] };
       this.czesci.push(czesc);
       this.zrobKrok(czesc, zmiany, false);
     }
@@ -72,6 +75,7 @@ export class Historia {
     if (numer === 0 || zmienialElement(czesc.kroki[numer])) this.czesci = this.czesci.filter((inna) => inna !== czesc);
     else czesc.kroki = czesc.kroki.filter((krok) => krok.idListy !== idListy);
     this.zglos();
+    if (numer === 0 && moznaCofnac(czesc)) czesc.poOdrzuceniu?.();
   }
 
   /** Odwraca te z podanych części, które należą do tego samego działania co pierwsza. */

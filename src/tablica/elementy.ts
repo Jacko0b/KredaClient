@@ -76,8 +76,8 @@ export class Elementy {
   private wKawalkach = new SpisKawalkow<Wpis>();
   private niepotwierdzone = new Set<Lista>();
   /**
-   * Ostatni stan z serwera tych elementów, które sam zmieniałem, bez moich niepotwierdzonych zmian. Zostaje po usunięciu
-   * i po odejściu daleko, więc przywrócony element widać od razu.
+   * Ostatni stan z serwera tych elementów, które sam zmieniałem albo właśnie poprawiam, bez moich niepotwierdzonych zmian.
+   * Zostaje po usunięciu i po odejściu daleko, więc przywrócony element widać od razu.
    */
   private zapamietane = new Map<string, Polozony>();
   /** Zapomnianych po odejściu daleko tu nie ma, bo serwer nadal je ma. */
@@ -135,10 +135,21 @@ export class Elementy {
 
   /** Zmiany bez tych, których serwer na pewno nie wykona, bo zmieniany element ktoś usunął albo jego dodanie zostało odrzucone. */
   wykonalne(zmiany: MojaZmiana[]): MojaZmiana[] {
-    return zmiany.filter((zmiana) => {
-      const id = idZmiany(zmiana);
-      return !zmieniaObecny(zmiana) || (this.ostatniZnany(id) && !this.usunietePrzezInnych.has(id));
-    });
+    return zmiany.filter((zmiana) => !zmieniaObecny(zmiana) || this.moznaZmienic(idZmiany(zmiana)));
+  }
+
+  /**
+   * Czy element, który widzę, zmieniałem albo zapamiętałem przez `zapamietaj`, nadal jest na tablicy, choćby zapomniany po
+   * odejściu daleko. O usunięciu, które karta przegapiła, wie tylko serwer: odrzuci wtedy zmianę.
+   */
+  moznaZmienic(id: string): boolean {
+    return this.ostatniZnany(id) !== undefined && !this.usunietePrzezInnych.has(id);
+  }
+
+  /** Zaczynam dłuższą zmianę tego elementu, więc jego stan ma zostać w pamięci, choćbym w trakcie odszedł daleko. */
+  zapamietaj(id: string) {
+    const zSerwera = this.wpisy.get(id)?.zSerwera;
+    if (zSerwera) this.zapamietane.set(id, zSerwera);
   }
 
   /** Zmiany, które wykonane zaraz po podanej liście przywrócą obecny stan. */

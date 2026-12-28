@@ -75,7 +75,7 @@ export function otworzPole(otoczenie: OtoczeniePola) {
   }
 
   /** Cała treść jednym fragmentem o wyglądzie pierwszego. Czyści ją jeszcze raz, bo klawiatury ekranowej nie da się zatrzymać. */
-  function trescia(wzor: Tekst): Tekst {
+  function zTresciaPola(wzor: Tekst): Tekst {
     const tekst = uciety(oczyszczony(pole.value), NAJWIECEJ_ZNAKOW);
     return { ...wzor, fragmenty: [{ ...wzor.fragmenty[0], tekst }] };
   }
@@ -107,12 +107,13 @@ export function otworzPole(otoczenie: OtoczeniePola) {
       zdarzenie.preventDefault();
       if (wstawiany) document.execCommand("insertText", false, wstawiany);
     }
-    poLimicie(wstawiany !== czysty);
+    if (wstawiany !== czysty) poLimicie(true); // po wstawieniu, bo ono samo zgłasza, że tekst się mieści
   }
 
   pole.addEventListener("beforeinput", przedWpisaniem, { signal });
   pole.addEventListener("input", () => {
-    zmien(trescia(element));
+    zmien(zTresciaPola(element));
+    poLimicie(trescTekstu(element) !== oczyszczony(pole.value));
     odslonKaretke();
   }, { signal });
   pole.addEventListener("keydown", ({ key, isComposing }) => {
@@ -142,7 +143,7 @@ export function otworzPole(otoczenie: OtoczeniePola) {
     },
     /** Ktoś zmienił poprawiany tekst: pole bierze od niego miejsce i wygląd, a treść zostaje moja. */
     przenies(zmieniony: Tekst) {
-      zmien(trescia(zmieniony));
+      zmien(zTresciaPola(zmieniony));
     },
     usun() {
       sluchanie.abort();

@@ -4,7 +4,7 @@
  */
 import type { Czcionka } from "./czcionka";
 import type { Panele } from "./edytor/wolneMiejsce";
-import type { Elementy, MojaZmiana } from "./elementy";
+import type { Elementy } from "./elementy";
 import { suma, type Obrys, type Punkt } from "./geometria";
 import type { Dzialanie } from "./historia";
 import { WYSOKOSC_WIERSZA } from "./pismo";
@@ -37,7 +37,7 @@ interface OtoczeniePisania {
   przesunWidok(dx: number, dy: number): void;
   odswiezGotowe(obszar: Obrys): void;
   odswiezNaZywo(obszar: Obrys): void;
-  wykonaj(dzialanie: Dzialanie): void;
+  wykonaj(dzialanie: Dzialanie, poOdrzuceniu?: () => void): void;
 }
 
 /** Pole do otwarcia: miejsce kliknięcia i to, w który tekst trafiło. */
@@ -86,6 +86,7 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
     if (edytor && prosba) otworz(edytor, prosba);
   }
 
+  /** Null także wtedy, gdy przeglądarka zapomniała tekst po odejściu daleko. Czy ktoś go usunął, mówi `moznaZmienic`. */
   function obecny(id: string): Tekst | null {
     const element = elementy.znajdz(id)?.element;
     return element && jestTekstem(element) ? element : null;
@@ -94,6 +95,7 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
   function otworz({ otworzPole }: Edytor, { miejsce, idTekstu }: Prosba) {
     const przedtem = idTekstu ? obecny(idTekstu) : null;
     if (idTekstu && !przedtem) return; // ktoś go usunął, zanim wczytał się edytor
+    if (przedtem) elementy.zapamietaj(przedtem.id);
     const teraz = przedtem ?? nowyTekst(miejsce);
     const pole = otworzPole({
       ...otoczenie,
@@ -129,10 +131,27 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
     odswiezNaZywo(tekst.obrys(teraz));
     const naTablicy = przedtem && obecny(przedtem.id);
     if (naTablicy) odswiezGotowe(tekst.obrys(naTablicy));
-    const zmiana = zmianaPoPisaniu(teraz, przedtem, naTablicy !== null);
-    if (zmiana) wykonaj([[zmiana]]);
+    zapisz(teraz, przedtem);
     oglosBlad(null);
     sluchacze.poPisaniu?.(false);
+  }
+
+  /** Nietknięty tekst i puste nowe pole niczego nie zmieniają. */
+  function zapisz(teraz: Tekst, przedtem: Tekst | null) {
+    if (przedtem && trescTekstu(teraz) === trescTekstu(przedtem)) return;
+    const pusty = trescTekstu(teraz).trim() === "";
+    if (przedtem && elementy.moznaZmienic(przedtem.id)) {
+      if (pusty) wykonaj([[{ operacja: "usun", id: teraz.id }]]);
+      // Serwer odrzuca poprawkę tekstu, który ktoś usunął, gdy ta karta nie miała połączenia albo na niego nie patrzyła.
+      else wykonaj([[{ operacja: "zmien", element: teraz }]], () => dodajNowy(teraz));
+    } else if (!pusty) {
+      dodajNowy(teraz);
+    }
+  }
+
+  /** Nowy identyfikator, bo tekst usunięty w trakcie poprawiania nie może wrócić pod dawnym. */
+  function dodajNowy(napisany: Tekst) {
+    wykonaj([[{ operacja: "dodaj", element: { ...napisany, id: crypto.randomUUID() } }]]);
   }
 
   return {
@@ -181,14 +200,4 @@ function nowyTekst({ x, y }: Punkt): Tekst {
     wysokosc,
     fragmenty: [{ tekst: "", rozmiar: ROZMIAR, kolor: KOLOR }],
   };
-}
-
-/** Null, gdy nie ma czego zapisać. `jest` mówi, czy poprawiany tekst nadal jest na tablicy. */
-function zmianaPoPisaniu(teraz: Tekst, przedtem: Tekst | null, jest: boolean): MojaZmiana | null {
-  if (przedtem && trescTekstu(teraz) === trescTekstu(przedtem)) return null;
-  const pusty = trescTekstu(teraz).trim() === "";
-  if (przedtem && jest) return pusty ? { operacja: "usun", id: teraz.id } : { operacja: "zmien", element: teraz };
-  if (pusty) return null;
-  // Usunięty przez kogoś w trakcie wraca jako nowy, żeby napisany tekst nie przepadł.
-  return { operacja: "dodaj", element: przedtem ? { ...teraz, id: crypto.randomUUID() } : teraz };
 }

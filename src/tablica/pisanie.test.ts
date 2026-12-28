@@ -1,7 +1,9 @@
 /** Testy pisania na tablicy z prawdziwym polem: co po zakończeniu trafia na tablicę i co się dzieje, gdy ktoś inny zmienia ten sam tekst. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Czcionka } from "./czcionka";
-import { Elementy, type MojaZmiana } from "./elementy";
+import { Elementy, type Lista, type MojaZmiana } from "./elementy";
+import { WSZYSTKO } from "./geometria";
+import { Historia } from "./historia";
 import { udawajPismo } from "./pismo.atrapa";
 import { utworzPisanie } from "./pisanie";
 import type { Tekst } from "./rodzaje/tekst";
@@ -29,6 +31,20 @@ async function przygotuj(wczytaj: () => Promise<void> = async () => {}) {
   const elementy = new Elementy();
   elementy.przyjmij([{ operacja: "dodaj", element: { ...TEKST, kolejnosc: 1 } }]);
   const zmiany: MojaZmiana[][] = [];
+  const listy: Lista[] = [];
+  const historia = new Historia(elementy, {
+    wykonaj(lista) {
+      elementy.wykonaj(lista);
+      listy.push(lista);
+      zmiany.push(lista.zmiany);
+    },
+    poZmianie() {},
+  });
+  /** Serwer odrzuca ostatnią listę, tak jak zmianę elementu, którego nie ma. */
+  const odrzucOstatnia = () => {
+    elementy.wycofaj(listy.at(-1)!);
+    historia.odrzucono(listy.at(-1)!.id);
+  };
   const sluchacze = { poPisaniu: vi.fn(), poEscape: vi.fn(), poBledziePisania: vi.fn() };
   const pisanie = utworzPisanie({
     kontener,
@@ -38,7 +54,7 @@ async function przygotuj(wczytaj: () => Promise<void> = async () => {}) {
     przesunWidok: vi.fn(),
     odswiezGotowe: vi.fn(),
     odswiezNaZywo: vi.fn(),
-    wykonaj: (listy) => void zmiany.push(...listy),
+    wykonaj: (dzialanie, poOdrzuceniu) => historia.wykonaj(dzialanie, poOdrzuceniu),
   }, sluchacze);
   elementy.poZmianie = pisanie.nadazZaZmianami;
   const pole = () => kontener.querySelector("textarea");
@@ -46,7 +62,7 @@ async function przygotuj(wczytaj: () => Promise<void> = async () => {}) {
     pole()!.value = tekst;
     pole()!.dispatchEvent(new InputEvent("input"));
   };
-  return { elementy, zmiany, pisanie, pole, wpisz, ...sluchacze };
+  return { elementy, zmiany, historia, odrzucOstatnia, pisanie, pole, wpisz, ...sluchacze };
 }
 
 /** Pisanie z wczytanym już edytorem. */
@@ -131,6 +147,54 @@ it("gdy ktoś usunie poprawiany tekst, zmieniona treść wraca jako nowy, a niet
   elementy.przyjmij([{ operacja: "usun", id: "t" }]);
   pisanie.zakoncz();
   expect(zmiany).toHaveLength(1);
+});
+
+it("tekst zapomniany po odjechaniu daleko zmienia się i usuwa pod tym samym id, a „Cofnij” oddaje poprzednią treść", async () => {
+  const { elementy, historia, pisanie, wpisz, zmiany } = await przygotujWczytane();
+  pisanie.pisz(MIEJSCE, TEKST);
+  wpisz("nowy");
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
+  pisanie.zakoncz();
+  historia.cofnij();
+  expect(zmiany).toMatchObject([
+    [{ operacja: "zmien", element: { id: "t", fragmenty: [{ tekst: "nowy" }] } }],
+    [{ operacja: "zmien", element: TEKST }],
+  ]);
+
+  pisanie.pisz(MIEJSCE, TEKST);
+  wpisz("");
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO));
+  pisanie.zakoncz();
+  historia.cofnij();
+  expect(zmiany.slice(2)).toEqual([[{ operacja: "usun", id: "t" }], [{ operacja: "dodaj", id: "t" }]]);
+});
+
+it("gdy karta przegapiła usunięcie poprawianego tekstu, po odrzuceniu poprawki treść wraca jako nowy tekst", async () => {
+  const { elementy, historia, odrzucOstatnia, pisanie, wpisz, zmiany } = await przygotujWczytane();
+  pisanie.pisz(MIEJSCE, TEKST);
+  wpisz("nowy");
+  elementy.zapomnij(elementy.zSerwera(WSZYSTKO)); // po powrocie połączenia kawałek przychodzi już bez tego tekstu
+  pisanie.zakoncz();
+  odrzucOstatnia();
+
+  expect(zmiany).toHaveLength(2);
+  expect(zmiany[1]).toMatchObject([{ operacja: "dodaj", element: { fragmenty: [{ tekst: "nowy" }] } }]);
+  expect(elementy.wObszarze(WSZYSTKO)).toMatchObject([{ id: expect.not.stringMatching(/^t$/), fragmenty: [{ tekst: "nowy" }] }]);
+
+  odrzucOstatnia();
+  expect(zmiany, "odrzuconego nowego tekstu nie dodaje bez końca").toHaveLength(2);
+  historia.cofnij();
+  expect(zmiany).toHaveLength(2);
+});
+
+it("mówi o limicie, gdy za długi tekst wpisze klawiatura, której nie da się zatrzymać, a po skróceniu przestaje", async () => {
+  const { pisanie, wpisz, poBledziePisania } = await przygotujWczytane();
+  pisanie.pisz(MIEJSCE);
+  wpisz("a".repeat(10_001));
+  expect(pisanie.pisany()[0].fragmenty[0].tekst).toHaveLength(10_000);
+  expect(poBledziePisania).toHaveBeenLastCalledWith("zaDlugi");
+  wpisz("a".repeat(10_000));
+  expect(poBledziePisania).toHaveBeenLastCalledWith(null);
 });
 
 it("Escape kończy pisanie i oddaje fokus, ale w trakcie składania znaku należy do klawiatury", async () => {

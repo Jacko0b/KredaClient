@@ -316,3 +316,15 @@ it("po odrzuconym cofnięciu przesunięcia „Cofnij” dotyczy wcześniejszego 
 
   expect(wyslane.at(-1)).toEqual([usuniecie("przesuwana")]);
 });
+
+it("po odrzuceniu wykonania mówi o tym temu, kto je zlecił, ale nie, gdy osoba zdążyła je cofnąć", () => {
+  const poOdrzuceniu = vi.fn();
+  historia.wykonaj([[dodanie("a")]], poOdrzuceniu);
+  historia.cofnij();
+  historia.odrzucono(listy[0].id);
+  expect(poOdrzuceniu).not.toHaveBeenCalled();
+
+  historia.wykonaj([[dodanie("b")]], poOdrzuceniu);
+  historia.odrzucono(listy[2].id);
+  expect(poOdrzuceniu).toHaveBeenCalledOnce();
+});

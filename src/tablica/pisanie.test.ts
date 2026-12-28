@@ -1,5 +1,5 @@
 /** Testy pisania na tablicy z prawdziwym polem: co po zakończeniu trafia na tablicę i co się dzieje, gdy ktoś inny zmienia ten sam tekst. */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Czcionka } from "./czcionka";
 import { Elementy, type Lista, type MojaZmiana } from "./elementy";
 import { WSZYSTKO } from "./geometria";
@@ -207,22 +207,63 @@ it("Escape kończy pisanie i oddaje fokus, ale w trakcie składania znaku należ
   expect(poEscape).toHaveBeenCalledOnce();
 });
 
-it("kliknięcie przed końcem wczytywania otwiera pole później, chyba że osoba z niego zrezygnuje", async () => {
-  let wczytano!: () => void;
-  const { pisanie, pole } = await przygotuj(() => new Promise((gotowe) => { wczytano = gotowe; }));
-  pisanie.pisz(MIEJSCE);
-  pisanie.zrezygnuj();
-  pisanie.pisz(MIEJSCE);
-  expect(pole()).toBeNull();
-  wczytano();
-  await vi.waitFor(() => expect(pole()).not.toBeNull());
+describe("kliknięcie przed końcem wczytywania edytora", () => {
+  async function przygotujCzekajace() {
+    let wczytano!: () => void;
+    const przygotowane = await przygotuj(() => new Promise((gotowe) => { wczytano = gotowe; }));
+    const nazwa = document.createElement("input");
+    nazwa.addEventListener("pointerdown", (zdarzenie) => zdarzenie.stopPropagation());
+    document.body.append(nazwa);
+    przygotowane.pisanie.pisz(MIEJSCE);
+    const wczytaj = async () => {
+      wczytano();
+      await import("./edytor/pole");
+      await new Promise((dalej) => setTimeout(dalej));
+    };
+    return { ...przygotowane, nazwa, wczytaj };
+  }
+  const nacisnij = (element: HTMLElement) => element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
 
-  const drugie = await przygotuj(() => new Promise((gotowe) => { wczytano = gotowe; }));
-  drugie.pisanie.pisz(MIEJSCE);
-  drugie.pisanie.zrezygnuj();
-  wczytano();
-  await new Promise((dalej) => setTimeout(dalej));
-  expect(drugie.pole()).toBeNull();
+  it("otwiera pole po wczytaniu, także gdy osoba kliknęła w tablicę jeszcze raz", async () => {
+    const { pisanie, pole, wczytaj } = await przygotujCzekajace();
+    nacisnij(document.body);
+    pisanie.pisz({ x: 900, y: 700 });
+    expect(pole()).toBeNull();
+    await wczytaj();
+    expect(document.activeElement).toBe(pole());
+    expect(pisanie.pisany()).toMatchObject([{ x: 900 }]);
+  });
+
+  it("nie otwiera pola, gdy osoba nacisnęła coś poza tablicą", async () => {
+    const { pole, nazwa, wczytaj } = await przygotujCzekajace();
+    nacisnij(nazwa);
+    await wczytaj();
+    expect(pole()).toBeNull();
+  });
+
+  it("nie zabiera fokusu, który przeszedł gdzie indziej", async () => {
+    const { pole, nazwa, wczytaj } = await przygotujCzekajace();
+    nazwa.focus();
+    await wczytaj();
+    expect(pole()).toBeNull();
+    expect(document.activeElement).toBe(nazwa);
+  });
+
+  it("nie otwiera pola po zmianie narzędzia ani po wyjściu z tablicy", async () => {
+    const { pisanie, pole, wczytaj } = await przygotujCzekajace();
+    pisanie.zakoncz();
+    await wczytaj();
+    expect(pole()).toBeNull();
+  });
+});
+
+it("otwarcie następnego pola najpierw zapisuje i zamyka poprzednie", async () => {
+  const { pisanie, wpisz, zmiany } = await przygotujWczytane();
+  pisanie.pisz(MIEJSCE);
+  wpisz("pierwszy");
+  pisanie.pisz(MIEJSCE);
+  expect(document.querySelectorAll("textarea")).toHaveLength(1);
+  expect(zmiany).toMatchObject([[{ operacja: "dodaj", element: { fragmenty: [{ tekst: "pierwszy" }] } }]]);
 });
 
 it("o nieudanym wczytaniu mówi dopiero po kliknięciu, a następne kliknięcie próbuje od nowa", async () => {

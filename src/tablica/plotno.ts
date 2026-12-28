@@ -206,10 +206,7 @@ export function utworzPlotno(
   });
   const wskaznik = sluchajWskaznika(kontener, widok, {
     wybraneNarzedzie: () => narzedzie,
-    zamknijOtwarte: () => {
-      pisanie.zrezygnuj();
-      return sluchacze.zamknijOtwarte?.() ?? false;
-    },
+    zamknijOtwarte: () => sluchacze.zamknijOtwarte?.() ?? false,
     reka: lapka({ przesunWidok }),
     przerwij: () => {
       sluchacze.poPorzuceniu?.(mojRuch);
@@ -313,7 +310,6 @@ export function utworzPlotno(
 
   return {
     wybierz(nazwa, styl) {
-      pisanie.zrezygnuj();
       pisanie.zakoncz();
       if (nazwa === "tekst") pisanie.przygotuj();
       if (nazwa !== "zaznaczanie") {
@@ -393,7 +389,6 @@ export function utworzPlotno(
     ponowObrazy: bitmapy.ponow,
     zamknijBladPisania: pisanie.zamknijBlad,
     usun() {
-      pisanie.zrezygnuj();
       pisanie.zakoncz();
       elementy.poZmianie = undefined;
       ruchWidoku.usun();

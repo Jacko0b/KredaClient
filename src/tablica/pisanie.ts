@@ -16,6 +16,9 @@ type Edytor = typeof import("./edytor/pole");
 const ROZMIAR = 240;
 const KOLOR = "#000000";
 
+/** Po czym poznać, że osoba zajęła się czymś innym: naciśnięcie albo przejście fokusu gdziekolwiek na stronie. */
+const INNE_ZAJECIA = ["pointerdown", "focusin"] as const;
+
 export type BladPisania = "wczytywanie" | "zaDlugi";
 
 export interface SluchaczePisania {
@@ -71,6 +74,18 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
     sluchacze.poBledziePisania?.(blad);
   }
 
+  function zaczekaj(prosba: Prosba) {
+    czekajaca = prosba;
+    // Przechwytuje, bo panele i pola zatrzymują część zdarzeń u siebie.
+    INNE_ZAJECIA.forEach((typ) => document.addEventListener(typ, zrezygnuj, { capture: true }));
+  }
+
+  /** Pole, które czeka na wczytanie edytora, już się nie otworzy. */
+  function zrezygnuj() {
+    czekajaca = null;
+    INNE_ZAJECIA.forEach((typ) => document.removeEventListener(typ, zrezygnuj, { capture: true }));
+  }
+
   /** Czeka też na czcionkę, bo rozmiar pola zmierzony inną byłby zły u wszystkich. */
   async function przygotuj() {
     if (edytor || trwaWczytywanie) return;
@@ -82,7 +97,7 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
     }
     trwaWczytywanie = false;
     const prosba = czekajaca;
-    czekajaca = null;
+    zrezygnuj();
     if (edytor && prosba) otworz(edytor, prosba);
   }
 
@@ -93,6 +108,7 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
   }
 
   function otworz({ otworzPole }: Edytor, { miejsce, idTekstu }: Prosba) {
+    zakoncz();
     const przedtem = idTekstu ? obecny(idTekstu) : null;
     if (idTekstu && !przedtem) return; // ktoś go usunął, zanim wczytał się edytor
     if (przedtem) elementy.zapamietaj(przedtem.id);
@@ -124,6 +140,7 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
   }
 
   function zakoncz() {
+    zrezygnuj();
     if (!pisane) return;
     const { pole, teraz, przedtem } = pisane;
     pisane = null; // przed zapisem, bo dopóki pole jest otwarte, płótno nie rysuje poprawianego tekstu
@@ -162,14 +179,10 @@ export function utworzPisanie(otoczenie: OtoczeniePisania, sluchacze: SluchaczeP
       oglosBlad(null);
       const prosba = { miejsce, idTekstu: poprawiany?.id };
       if (edytor) return otworz(edytor, prosba);
-      czekajaca = prosba;
+      zaczekaj(prosba);
       void przygotuj();
     },
-    /** Pole, które czeka na wczytanie edytora, już się nie otworzy. */
-    zrezygnuj() {
-      czekajaca = null;
-    },
-    /** Zapisuje to, co napisano, i zamyka pole, jeśli jest otwarte. */
+    /** Zapisuje to, co napisano, i zamyka pole. Jeśli dopiero czeka na wczytanie edytora, już się nie otworzy. */
     zakoncz,
     zamknijBlad: () => oglosBlad(null),
     /** Tekst w trakcie pisania do narysowania. Pusta lista, gdy pole jest zamknięte. */

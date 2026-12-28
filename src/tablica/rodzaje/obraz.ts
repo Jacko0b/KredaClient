@@ -1,5 +1,5 @@
 /** Obraz: plik z serwera pokazany w prostokącie. Dopóki nie ma go w przeglądarce, widać szare pole. Pola opisuje PROTOKOL.md serwera. */
-import { nachodza, otoczenie, przeskalowany } from "../geometria";
+import { nachodza, otoczenie, przeskalowany, przeskalowanyBok } from "../geometria";
 import type { Rodzaj } from "./rodzaj";
 
 const KOLOR_POLA = "#e6e6e6";
@@ -20,7 +20,7 @@ export interface Obraz {
 export type ZnajdzBitmape = (element: Obraz) => ImageBitmap | undefined;
 
 export const obraz: Rodzaj<Obraz> = {
-  narysuj(ctx, element, _obszar, znajdzBitmape) {
+  narysuj(ctx, element, _obszar, { znajdzBitmape }) {
     const { x, y, szerokosc, wysokosc } = element;
     const bitmapa = znajdzBitmape(element);
     if (bitmapa) {
@@ -54,8 +54,3 @@ export const obraz: Rodzaj<Obraz> = {
 
   trzymaProporcje: true,
 };
-
-/** Bardzo wąski obraz nie może zniknąć, bo serwer nie przyjmuje boku o zerowej długości. */
-function przeskalowanyBok(bok: number, skala: number): number {
-  return skala === 0 ? 0 : Math.max(1, Math.round(bok * skala));
-}

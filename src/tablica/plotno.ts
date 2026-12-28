@@ -3,6 +3,7 @@
  * Reacta ani serwera.
  */
 import { utworzBitmapy, type PobierzObraz } from "./bitmapy";
+import { utworzCzcionke } from "./czcionka";
 import { zmianyKsztaltow, type ZmianaCzesci } from "./czesciKsztaltow";
 import { ODSTEP_KOPII, utworzDzialaniaNaZaznaczeniu, type DzialanieNaZaznaczeniu } from "./dzialaniaNaZaznaczeniu";
 import type { DoNarysowania, Elementy } from "./elementy";
@@ -15,10 +16,12 @@ import { obrazNaSrodku, type PlikObrazu } from "./miejsceObrazu";
 import { narzedzia, type NazwaNarzedzia } from "./narzedzia";
 import { lapka } from "./narzedzia/lapka";
 import type { Narzedzie } from "./narzedzia/narzedzie";
+import { utworzPisanie, type SluchaczePisania } from "./pisanie";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import type { Czesci, StylKsztaltu } from "./rodzaje/ksztalt";
-import type { ZnajdzBitmape } from "./rodzaje/obraz";
+import type { Zasoby } from "./rodzaje/rodzaj";
 import type { Groty } from "./rodzaje/strzalka";
+import { jestTekstem } from "./rodzaje/tekst";
 import { pilnujRozmiaru } from "./rozmiar";
 import { utworzRuchWidoku, type SluchaczeWidoku } from "./ruchWidoku";
 import { MOJA_KARTA, utworzSlady } from "./slady";
@@ -83,10 +86,13 @@ export interface Plotno {
   wstawObraz(obraz: PlikObrazu, ktory: number): void;
   /** Próbuje jeszcze raz pobrać obrazy, których się nie udało. */
   ponowObrazy(): void;
+  /** Osoba przeczytała, dlaczego nie da się pisać, więc powodu już nie ma. */
+  zamknijBladPisania(): void;
+  /** Najpierw zapisuje tekst, który jest właśnie pisany. */
   usun(): void;
 }
 
-export interface Sluchacze extends SluchaczeWidoku {
+export interface Sluchacze extends SluchaczeWidoku, SluchaczePisania {
   /**
    * Płótno naciśnięto. Ekran zamyka to, co ma nad nim otwarte, i zwraca true, jeśli coś zamknął: takie naciśnięcie
    * rusza narzędzie dopiero po przeciągnięciu.
@@ -142,34 +148,51 @@ export function utworzPlotno(
 
   const warstwaTla = utworzWarstwe(kontener, widok, narysujKropki);
   const warstwaGotowych = utworzWarstwe(kontener, widok, (ctx, obszar) =>
-    narysuj(ctx, nieukryte(obszar), obszar, bitmapy.znajdz),
+    narysuj(ctx, nieukryte(obszar), obszar, zasoby),
   );
   /** Widok cofnięty o drogę ruszanych elementów: w nim ich dawne miejsca wypadają tam, gdzie mają być teraz widoczne. */
   const widokRuszanych = { ...widok };
   // Rysowanie setek kresek trwa dłużej niż klatka, a warstwa, której widok się przesuwa, przesuwa gotowy obraz.
   const warstwaRuszanych = utworzWarstwe(kontener, widokRuszanych, (ctx, obszar) => {
     const widoczne = zaznaczenie.ruszane()?.rysowane.filter(({ obrys }) => nachodza(obrys, obszar)) ?? [];
-    narysuj(ctx, widoczne.map(({ element }) => element), obszar, bitmapy.znajdz);
+    narysuj(ctx, widoczne.map(({ element }) => element), obszar, zasoby);
   });
   warstwaRuszanych.pokaz(false);
   const warstwaNaZywo = utworzWarstwe(kontener, widok, (ctx, obszar, uklad) => {
-    narysuj(ctx, [...ruchInnych, ...mojRuch], obszar, bitmapy.znajdz);
+    narysuj(ctx, [...ruchInnych, ...mojRuch, ...pisanie.pisany()], obszar, zasoby);
     slady.narysuj(ctx);
     zaznaczenie.narysuj(ctx, obszar, uklad);
   });
   const naTablicy = (piksele: number) => dlugoscNaTablicy(widok, piksele);
   const slady = utworzSlady(warstwaNaZywo.odswiez, naTablicy);
   const zaznaczenie = utworzZaznaczenie(elementy, warstwaNaZywo.odswiez, naTablicy, sluchacze);
+  /** Do elementów, które właśnie dostały plik lub czcionkę. Bez obszaru rysuje wszystko. */
+  function odswiezElementy(obszar?: Obrys) {
+    warstwaGotowych.odswiez(obszar);
+    if (zaznaczenie.ruszane()) warstwaRuszanych.odswiez();
+  }
   const bitmapy = utworzBitmapy({
     elementy,
     pobierz: sluchacze.pobierzObraz,
     widocznyObszar: ruchWidoku.widocznyObszar,
     skala: () => ukladWidoku(widok, devicePixelRatio).a,
-    odswiez(obszar) {
-      warstwaGotowych.odswiez(obszar);
-      if (zaznaczenie.ruszane()) warstwaRuszanych.odswiez();
-    },
+    odswiez: odswiezElementy,
   });
+  const czcionka = utworzCzcionke(() => {
+    odswiezElementy();
+    warstwaNaZywo.odswiez();
+  });
+  const zasoby: Zasoby = { znajdzBitmape: bitmapy.znajdz, czcionkaGotowa: czcionka.gotowa };
+  const pisanie = utworzPisanie({
+    kontener,
+    widok,
+    elementy,
+    czcionka,
+    przesunWidok,
+    odswiezGotowe: warstwaGotowych.odswiez,
+    odswiezNaZywo: warstwaNaZywo.odswiez,
+    wykonaj: (dzialanie) => sluchacze.wykonaj(dzialanie),
+  }, sluchacze);
   const warstwy = [warstwaTla, warstwaGotowych, warstwaRuszanych, warstwaNaZywo];
   const kursory = utworzKursory(kontener, widok); // po warstwach, więc leżą nad rysunkiem
 
@@ -180,7 +203,10 @@ export function utworzPlotno(
   });
   const wskaznik = sluchajWskaznika(kontener, widok, {
     wybraneNarzedzie: () => narzedzie,
-    zamknijOtwarte: () => sluchacze.zamknijOtwarte?.() ?? false,
+    zamknijOtwarte: () => {
+      pisanie.zrezygnuj();
+      return sluchacze.zamknijOtwarte?.() ?? false;
+    },
     reka: lapka({ przesunWidok }),
     przerwij: () => {
       sluchacze.poPorzuceniu?.(mojRuch);
@@ -209,10 +235,12 @@ export function utworzPlotno(
     warstwaTla.nadaz();
     warstwaGotowych.nadaz();
     // Pustej warstwy nie ruszamy, bo kopiowanie pustego obrazu kosztuje tyle samo. Nadąży przy następnym rysowaniu.
-    const pusta = mojRuch.length === 0 && ruchInnych.length === 0 && !slady.swieca() && zaznaczenie.puste();
+    const bezElementow = [mojRuch, ruchInnych, pisanie.pisany()].every((lista) => lista.length === 0);
+    const pusta = bezElementow && !slady.swieca() && zaznaczenie.puste();
     if (!pusta) warstwaNaZywo.nadaz();
     kursory.nadaz();
     bitmapy.nadaz();
+    pisanie.nadaz();
   }
 
   function pokazMojRuch(ruch: ElementTablicy[], zmieniony?: Obrys) {
@@ -222,7 +250,13 @@ export function utworzPlotno(
   }
 
   function nieukryte(obszar: Obrys): ElementTablicy[] {
-    return elementy.wObszarze(obszar).filter(({ id }) => !ukryte.has(id));
+    return elementy.wObszarze(obszar).filter(({ id }) => !ukryte.has(id) && !pisanie.poprawia(id));
+  }
+
+  /** Zaznaczony tekst osoba może zaraz otworzyć do poprawy. */
+  function zaznacz(identyfikatory: string[]) {
+    zaznaczenie.zaznacz(identyfikatory);
+    if (zaznaczenie.zaznaczone().some(jestTekstem)) pisanie.przygotuj();
   }
 
   /** Od nowa rysuje się tylko okolica elementów, które właśnie zniknęły albo wróciły. */
@@ -265,16 +299,20 @@ export function utworzPlotno(
   elementy.poZmianie = ({ nowe, zmienione }: DoNarysowania) => {
     if (nowe.size > 0) {
       warstwaGotowych.dorysuj((ctx, obszar) =>
-        narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar, bitmapy.znajdz),
+        narysuj(ctx, nieukryte(obszar).filter((element) => nowe.has(element)), obszar, zasoby),
       );
     }
     zmienione.forEach((obszar) => warstwaGotowych.odswiez(obszar));
     zaznaczenie.nadaz().forEach((miejsce) => warstwaRuszanych.odswiez(miejsce));
     bitmapy.nadaz();
+    pisanie.nadazZaZmianami();
   };
 
   return {
     wybierz(nazwa, styl) {
+      pisanie.zrezygnuj();
+      pisanie.zakoncz();
+      if (nazwa === "tekst") pisanie.przygotuj();
       if (nazwa !== "zaznaczanie") {
         if (!zaznaczenie.puste()) wskaznik.przerwijZmienianie();
         zaznaczenie.zaznacz([]);
@@ -286,7 +324,7 @@ export function utworzPlotno(
         trafione: (punkt, promien) => elementy.trafione(punkt, promien),
         pokazNaZywo: pokazMojRuch,
         ukryj,
-        zaznacz: zaznaczenie.zaznacz,
+        zaznacz,
         przelacz: zaznaczenie.przelacz,
         zaznaczony: zaznaczenie.zaznaczony,
         wRamce: zaznaczenie.obejmuje,
@@ -299,6 +337,10 @@ export function utworzPlotno(
         swiec(punkty) {
           slady.dodaj(MOJA_KARTA, punkty, kolorOsoby(mojKolor));
           sluchacze.poSwieceniu?.(punkty);
+        },
+        pisz(miejsce, poprawiany) {
+          zaznaczenie.zaznacz([]);
+          pisanie.pisz(miejsce, poprawiany);
         },
         przesunWidok,
         wykonaj: (listy) => sluchacze.wykonaj(listy),
@@ -346,7 +388,10 @@ export function utworzPlotno(
       if (nazwaNarzedzia === "zaznaczanie" && !wskaznik.trwaRuch()) zaznaczenie.zaznacz([element.id]);
     },
     ponowObrazy: bitmapy.ponow,
+    zamknijBladPisania: pisanie.zamknijBlad,
     usun() {
+      pisanie.zrezygnuj();
+      pisanie.zakoncz();
       elementy.poZmianie = undefined;
       ruchWidoku.usun();
       slady.usun();
@@ -355,6 +400,7 @@ export function utworzPlotno(
       warstwy.forEach((warstwa) => warstwa.usun());
       kursory.usun();
       bitmapy.usun();
+      czcionka.usun();
     },
   };
 }
@@ -363,7 +409,7 @@ function narysuj(
   ctx: CanvasRenderingContext2D,
   elementy: ElementTablicy[],
   obszar: Obrys,
-  znajdzBitmape: ZnajdzBitmape,
+  zasoby: Zasoby,
 ) {
-  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element, obszar, znajdzBitmape);
+  for (const element of elementy) rodzajElementu(element).narysuj(ctx, element, obszar, zasoby);
 }

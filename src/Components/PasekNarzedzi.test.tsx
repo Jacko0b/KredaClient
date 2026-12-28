@@ -16,6 +16,7 @@ it("Escape zamyka panel rysowania, ale nie ten z okna dialogowego", () => {
       <PasekNarzedzi
         wybrane="rysowanie"
         wybierz={vi.fn()}
+        wybranyRef={{ current: document.createElement("button") }}
         panele={PANELE}
         panelOtwarty
         pokazPanel={pokazPanel}
@@ -39,6 +40,7 @@ it("przy otwartym panelu jego przycisk go zamyka, a przycisk z innym panelem od 
     <PasekNarzedzi
       wybrane="rysowanie"
       wybierz={vi.fn()}
+      wybranyRef={{ current: document.createElement("button") }}
       panele={PANELE}
       panelOtwarty
       pokazPanel={pokazPanel}

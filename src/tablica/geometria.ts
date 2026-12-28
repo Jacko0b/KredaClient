@@ -97,6 +97,11 @@ export function przeskalowany({ x, y }: Punkt, skalaX: number, skalaY: number, w
   };
 }
 
+/** Bok po zmianie skali. Bardzo krótki nie może zniknąć, bo serwer nie przyjmuje boku o zerowej długości. */
+export function przeskalowanyBok(bok: number, skala: number): number {
+  return skala === 0 ? 0 : Math.max(1, Math.round(bok * skala));
+}
+
 export function odleglosc(a: Punkt, b: Punkt): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }

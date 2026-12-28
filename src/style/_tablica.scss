@@ -481,6 +481,7 @@ $szerokosc-listy-osob: 328px;
     &.prostokat, &.kolo, &.linia, &.strzalka, &.strzalkaWstecz, &.strzalkaObustronna { cursor: crosshair; }
     &.zakreslacz { cursor: url(/zakreslacz.svg) 4 18, crosshair; }
     &.gumka { cursor: url(/gumka-kursor.svg) 12 12, crosshair; }
+    &.tekst { cursor: text; }
     &.laser { cursor: url(/laser-kursor.svg) 12 12, crosshair; }
     // Przed przesuwaniem, bo grab i grabbing mają pierwszeństwo.
     &[data-mozna-zlapac="element"] { cursor: move; }
@@ -545,6 +546,43 @@ $szerokosc-listy-osob: 328px;
       font-size: 12px;
       font-weight: 600;
       line-height: 20px;
+    }
+  }
+
+  // Pole do pisania nad płótnem i pod panelami. Miejsce i rozmiar ustawia tablica/edytor/pole.ts, a litery rysuje płótno.
+  .pisanie {
+    position: absolute;
+    inset: 0;
+    overflow: clip; // nie `hidden`, które przeglądarka przewijałaby do karetki
+    pointer-events: none;
+
+    textarea {
+      position: absolute;
+      box-sizing: content-box;
+      padding: 0;
+      border: none;
+      // Ramka ma stałą grubość na ekranie, więc odwraca skalę, z jaką pole pokazuje małe litery.
+      border-radius: calc(4px / var(--skala));
+      outline: calc(2px / var(--skala)) solid $color-field;
+      outline-offset: calc(6px / var(--skala));
+      overflow: hidden;
+      resize: none;
+      transform-origin: 0 0;
+      background: none;
+      color: transparent;
+      caret-color: $color-text;
+      text-rendering: geometricPrecision; // jak na płótnie, inaczej karetka rozchodzi się z literami
+      white-space: pre;
+      pointer-events: auto;
+
+      &::selection {
+        background-color: rgba($color-active, 0.4);
+        color: transparent;
+      }
+      &::placeholder {
+        color: $color-text-soft;
+        opacity: 1; // Firefox ją rozjaśnia
+      }
     }
   }
 

@@ -7,11 +7,11 @@ const OBRAZ: Obraz = { id: "a", rodzaj: "obraz", skrot: "s", x: 100, y: 200, sze
 
 it("bez pliku rysuje pole, a z plikiem sam obraz, w tym samym prostokącie", () => {
   const ctx = { fillRect: vi.fn(), drawImage: vi.fn() };
-  obraz.narysuj(ctx as never, OBRAZ, WSZYSTKO, () => undefined);
+  obraz.narysuj(ctx as never, OBRAZ, WSZYSTKO, { znajdzBitmape: () => undefined, czcionkaGotowa: () => true });
   expect(ctx.fillRect).toHaveBeenCalledExactlyOnceWith(100, 200, 2000, 1000);
 
   const bitmapa = {} as ImageBitmap;
-  obraz.narysuj(ctx as never, OBRAZ, WSZYSTKO, () => bitmapa);
+  obraz.narysuj(ctx as never, OBRAZ, WSZYSTKO, { znajdzBitmape: () => bitmapa, czcionkaGotowa: () => true });
   expect(ctx.drawImage).toHaveBeenCalledExactlyOnceWith(bitmapa, 100, 200, 2000, 1000);
   expect(ctx.fillRect).toHaveBeenCalledOnce();
 });

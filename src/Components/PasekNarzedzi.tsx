@@ -3,7 +3,7 @@
  * i „Kształty”, oraz zaznaczenia, widoczny, gdy coś jest zaznaczone. Widać najwyżej jeden. Czy pasek stoi pionowo, czy leży
  * poziomo, decyduje style/_tablica.scss.
  */
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, type RefObject } from "react";
 import type { NarzedzieRysowania, NazwaNarzedzia } from "../tablica/narzedzia";
 import { PanelRysowania, type StanPanelu } from "./PanelRysowania";
 import { PanelZaznaczenia, type StanZaznaczenia } from "./PanelZaznaczenia";
@@ -26,10 +26,13 @@ const przyciski = ({ rysowanie, ksztalty }: Panele): Przycisk[] => [
   { nazwa: "Gumka", ikona: "/Rubber.svg", wybor: "gumka" },
   { nazwa: "Laser", ikona: "/laser.svg", wybor: "laser" },
 ];
+const TEKST: Przycisk = { nazwa: "Tekst", ikona: "/Text.svg", wybor: "tekst" };
 
 type Props = DodawanieZPaska & {
   wybrane: WyborWPasku;
   wybierz: (wybor: WyborWPasku) => void;
+  /** Dostaje wybrany przycisk. */
+  wybranyRef: RefObject<HTMLButtonElement | null>;
   panele: Panele;
   /** Czy otwarty jest panel wybranego przycisku. */
   panelOtwarty: boolean;
@@ -47,12 +50,8 @@ function paskiStylu({ wybrane, styl }: StanPanelu) {
 }
 
 export function PasekNarzedzi({
-  wybrane, wybierz, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie, dodajObrazy, obrazRef,
+  wybrane, wybierz, wybranyRef, panele, panelOtwarty, pokazPanel, kolorLasera, zaznaczenie, dodajObrazy, obrazRef,
 }: Props) {
-  /** Wybrany przycisk, jeśli ma panel. */
-  const otwierajacyRef = useRef<HTMLButtonElement>(null);
-  const zaznaczanieRef = useRef<HTMLButtonElement>(null);
-
   // Na oknie, bo po kliknięciu tła panelu fokus nie jest na żadnym przycisku.
   useEffect(() => {
     if (!panelOtwarty) return;
@@ -60,52 +59,49 @@ export function PasekNarzedzi({
       // Escape w oknie dialogowym zamyka tylko to okno.
       if (key !== "Escape" || (target instanceof Element && target.closest("dialog"))) return;
       pokazPanel(false);
-      otwierajacyRef.current!.focus();
+      wybranyRef.current!.focus();
     };
     window.addEventListener("keydown", zamknijEscapem);
     return () => window.removeEventListener("keydown", zamknijEscapem);
-  }, [panelOtwarty, pokazPanel]);
+  }, [panelOtwarty, pokazPanel, wybranyRef]);
+
+  const przycisk = ({ nazwa, ikona, wybor, panel }: Przycisk) => {
+    const wybrany = wybor === wybrane;
+    const otwarty = panel !== undefined && wybrany && panelOtwarty;
+    const kolor = panel ? paskiStylu(panele[panel]) : wybor === "laser" ? kolorLasera : undefined;
+    return (
+      <Fragment key={nazwa}>
+        <PrzyciskNarzedzia
+          ref={wybrany ? wybranyRef : undefined}
+          nazwa={nazwa}
+          ikona={ikona}
+          kolor={kolor}
+          wybrany={wybrany}
+          rozwiniety={panel ? otwarty : undefined}
+          onClick={() => {
+            wybierz(wybor);
+            pokazPanel(panel !== undefined && !otwarty);
+          }}
+        />
+        {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
+        {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
+        {wybor === "zaznaczanie" && zaznaczenie && (
+          <PanelZaznaczenia
+            {...zaznaczenie}
+            powrotFokusu={wybranyRef}
+            styl={panele.ksztalty.styl}
+            zmienStyl={panele.ksztalty.zmienStyl}
+          />
+        )}
+      </Fragment>
+    );
+  };
 
   return (
     <div className="panel pasek-narzedzi" role="group" aria-label="Narzędzia">
-      {przyciski(panele).map(({ nazwa, ikona, wybor, panel }) => {
-        const wybrany = wybor === wybrane;
-        const otwarty = panel !== undefined && wybrany && panelOtwarty;
-        const zaznacza = wybor === "zaznaczanie";
-        const kolor = panel ? paskiStylu(panele[panel]) : wybor === "laser" ? kolorLasera : undefined;
-        let ref;
-        if (panel && wybrany) ref = otwierajacyRef;
-        else if (zaznacza) ref = zaznaczanieRef;
-        return (
-          <Fragment key={nazwa}>
-            <PrzyciskNarzedzia
-              ref={ref}
-              nazwa={nazwa}
-              ikona={ikona}
-              kolor={kolor}
-              wybrany={wybrany}
-              rozwiniety={panel ? otwarty : undefined}
-              onClick={() => {
-                wybierz(wybor);
-                pokazPanel(panel !== undefined && !otwarty);
-              }}
-            />
-            {/* Panele stoją zaraz za swoim przyciskiem, żeby klawisz Tab szedł z niego do panelu. */}
-            {otwarty && <PanelRysowania panel={panel} {...panele[panel]} />}
-            {zaznacza && zaznaczenie && (
-              <PanelZaznaczenia
-                {...zaznaczenie}
-                powrotFokusu={zaznaczanieRef}
-                styl={panele.ksztalty.styl}
-                zmienStyl={panele.ksztalty.zmienStyl}
-              />
-            )}
-          </Fragment>
-        );
-      })}
+      {przyciski(panele).map(przycisk)}
       <PrzyciskObrazu dodajObrazy={dodajObrazy} obrazRef={obrazRef} />
-      {/* Czeka na swoje zadanie. */}
-      <PrzyciskNarzedzia nazwa="Tekst" ikona="/Text.svg" wybrany={false} disabled onClick={() => {}} />
+      {przycisk(TEKST)}
     </div>
   );
 }

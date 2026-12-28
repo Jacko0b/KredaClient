@@ -8,13 +8,19 @@ export interface Konce {
   koniec: Punkt;
 }
 
+/** To, co przeglądarka musi najpierw pobrać, żeby narysować niektóre rodzaje. Pierwsze pytanie zaczyna pobieranie. */
+export interface Zasoby {
+  znajdzBitmape: ZnajdzBitmape;
+  /** Dopóki nie jest gotowa, tekstu nie widać. */
+  czcionkaGotowa(): boolean;
+}
+
 /** Elementy się nie zmieniają: przesunięcie lub nowy wygląd to nowy obiekt z tym samym `id`. */
 export interface Rodzaj<Element> {
   /**
    * Rysuje element na płótnie ustawionym na współrzędne tablicy. Tego, co leży poza `obszar`, i tak nie będzie widać.
-   * `znajdzBitmape` jest dla rodzaju, który pokazuje plik.
    */
-  narysuj(ctx: CanvasRenderingContext2D, element: Element, obszar: Obrys, znajdzBitmape: ZnajdzBitmape): void;
+  narysuj(ctx: CanvasRenderingContext2D, element: Element, obszar: Obrys, zasoby: Zasoby): void;
   obrys(element: Element): Obrys;
   /** Czy element leży nie dalej od punktu niż `promien`. */
   trafiony(element: Element, punkt: Punkt, promien: number): boolean;

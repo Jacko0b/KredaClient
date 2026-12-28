@@ -6,7 +6,7 @@ import { odleglosc, type Punkt } from "../geometria";
 import type { Narzedzie, PunktWskaznika } from "./narzedzie";
 
 /** W pikselach ekranu. Dopóki wskaźnik nie odejdzie dalej, to jeszcze kliknięcie. */
-const PROG_PRZECIAGANIA = 5;
+export const PROG_PRZECIAGANIA = 5;
 
 export function przeciagnieto(
   poczatek: Punkt,

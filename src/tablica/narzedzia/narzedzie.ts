@@ -4,6 +4,7 @@ import type { Obrys, Odcinek, Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import type { PunktKreski } from "../rodzaje/kreska";
 import type { StylKsztaltu } from "../rodzaje/ksztalt";
+import type { Tekst } from "../rodzaje/tekst";
 import type { ZmianaRozmiaru } from "../skalowanie";
 import type { DowolnyUchwyt } from "../uchwyty";
 
@@ -83,6 +84,8 @@ export interface Otoczenie {
    * się w wiadomości.
    */
   wykonaj(listy: MojaZmiana[][]): void;
+  /** Otwiera pole do pisania: nowe w miejscu kliknięcia albo z podanym tekstem do poprawy. */
+  pisz(miejsce: Punkt, poprawiany?: Tekst): void;
   /** Dopisuje część mojego śladu lasera. Pierwszy punkt to koniec poprzedniej części tego samego ruchu. */
   swiec(punkty: Punkt[]): void;
   /** Przesuwa widok o podany odcinek tablicy. */

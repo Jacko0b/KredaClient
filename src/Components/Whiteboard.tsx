@@ -8,6 +8,7 @@ import type { KoniecRozmowy } from "../polaczenie/rozmowa";
 import type { OpisTablicy } from "../polaczenie/tablice";
 import { kolorOsoby } from "../tablica/koloryOsob";
 import type { NarzedzieRysowania } from "../tablica/narzedzia";
+import type { BladPisania } from "../tablica/pisanie";
 import { CofnijPonow } from "./CofnijPonow";
 import { KartaWysylania } from "./KartaWysylania";
 import { Komunikat } from "./Komunikat";
@@ -21,6 +22,11 @@ import { UpuszczanieObrazow } from "./UpuszczanieObrazow";
 import { useTablica } from "./useTablica";
 import { NARZEDZIA, type NazwaPanelu } from "./wygladKresek";
 import { Zapros } from "./Zapros";
+
+const ZDANIA_BLEDU_PISANIA: Record<BladPisania, string> = {
+  wczytywanie: "Nie udało się wczytać pola tekstowego. Sprawdź połączenie i kliknij jeszcze raz.",
+  zaDlugi: "Tekst może mieć najwyżej 10 000 znaków.",
+};
 
 interface WhiteboardProps extends OpisTablicy {
   id: string;
@@ -56,16 +62,24 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
     return panelOtwarty;
   };
 
+  const wybranyRef = useRef<HTMLButtonElement>(null);
+  const oddajFokus = useCallback(() => wybranyRef.current!.focus(), []);
   const tablica = useTablica({
     id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl, zamknijOtwarte: zamknijPanel,
+    oddajFokus,
   });
   const { mojKolor } = tablica.stan;
-  const { obrazy } = tablica;
+  const { obrazy, bladPisania } = tablica;
   const obrazRef = useRef<HTMLButtonElement>(null);
 
   const zamknijBladObrazu = () => {
     obrazy.zamknijBlad();
     obrazRef.current!.focus(); // przycisk z fokusem znika razem z komunikatem
+  };
+
+  const zamknijBladPisania = () => {
+    tablica.zamknijBladPisania();
+    oddajFokus(); // jak wyżej
   };
 
   function stanPanelu(panel: NazwaPanelu): StanPanelu {
@@ -107,11 +121,15 @@ export function Whiteboard({ id, nazwa, rola, nick, ostatniWidok, poKoncu, poNaz
       >
         <KartaWysylania stan={obrazy.stan} anuluj={obrazy.anuluj} powrotFokusu={obrazRef} />
         {obrazy.stan.blad && <Komunikat rodzaj="blad" zamknij={zamknijBladObrazu}>{obrazy.stan.blad}</Komunikat>}
+        {bladPisania && (
+          <Komunikat rodzaj="blad" zamknij={zamknijBladPisania}>{ZDANIA_BLEDU_PISANIA[bladPisania]}</Komunikat>
+        )}
       </PanelOsob>
       <div ref={tablica.kontenerRef} className={`plotno ${narzedzie}`} />
       <PasekNarzedzi
         wybrane={wybrane}
         wybierz={setWybrane}
+        wybranyRef={wybranyRef}
         panele={panele}
         panelOtwarty={panelOtwarty}
         pokazPanel={setPanelOtwarty}

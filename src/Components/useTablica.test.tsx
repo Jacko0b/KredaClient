@@ -16,6 +16,7 @@ const OPCJE: OpcjeTablicy = {
   narzedzie: "olowek",
   styl: STYL,
   zamknijOtwarte: () => false,
+  oddajFokus: vi.fn(),
 };
 
 function Ekran() {

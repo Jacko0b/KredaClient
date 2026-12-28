@@ -14,9 +14,10 @@ type Props = {
   onClick: () => void;
   /** Tylko dla przełączników, takich jak narzędzia. */
   wybrany?: boolean | "mixed";
-  /** Nie ma i nie będzie czego nacisnąć, bo działania jeszcze nie napisano: klawisz Tab pomija przycisk. */
-  disabled?: boolean;
-  /** Chwilowo nie ma nic do zrobienia: przycisk zostaje w kolejności Tab i zachowuje fokus. */
+  /**
+   * Chwilowo nie ma nic do zrobienia: przycisk zostaje w kolejności Tab i zachowuje fokus, a naciśnięcie nie zabiera go
+   * innym. Inaczej kończyłoby pisanie tekstu, po którym przycisk znów działa.
+   */
   niedostepny?: boolean;
   /** Tylko dla przycisku, który otwiera panel: czy panel jest otwarty. */
   rozwiniety?: boolean;
@@ -24,7 +25,7 @@ type Props = {
   skroty?: string;
 };
 
-export function PrzyciskNarzedzia({ nazwa, title, opis, ikona, kolor, onClick, wybrany, disabled, niedostepny, rozwiniety, skroty, ref }: Props) {
+export function PrzyciskNarzedzia({ nazwa, title, opis, ikona, kolor, onClick, wybrany, niedostepny, rozwiniety, skroty, ref }: Props) {
   return (
     <button
       ref={ref}
@@ -36,8 +37,8 @@ export function PrzyciskNarzedzia({ nazwa, title, opis, ikona, kolor, onClick, w
       aria-pressed={wybrany}
       aria-expanded={rozwiniety}
       aria-keyshortcuts={skroty}
-      disabled={disabled}
       aria-disabled={niedostepny}
+      onMouseDown={niedostepny ? (zdarzenie) => zdarzenie.preventDefault() : undefined}
       onClick={niedostepny ? undefined : onClick}
     >
       <img src={ikona} alt="" />

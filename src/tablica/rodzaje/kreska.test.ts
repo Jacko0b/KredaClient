@@ -79,7 +79,7 @@ describe("rysowanie fragmentu", () => {
       ...{ beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(), stroke: vi.fn() },
       ...{ arc: vi.fn(), quadraticCurveTo: vi.fn(), getTransform: () => ({ a: 0.1 }) },
     };
-    kreska.narysuj(ctx as never, element, obszar, vi.fn());
+    kreska.narysuj(ctx as never, element, obszar, {} as never);
     return ctx;
   }
 
@@ -193,7 +193,7 @@ describe("kreska z największą liczbą punktów i skrajnymi współrzędnymi", 
       ...{ arc: vi.fn(), quadraticCurveTo: vi.fn(), getTransform: () => ({ a: 0.05 }) },
     };
 
-    kreska.narysuj(ctx as never, element, EKRAN, vi.fn());
+    kreska.narysuj(ctx as never, element, EKRAN, {} as never);
 
     const odcinki = ctx.arc.mock.calls.length + ctx.quadraticCurveTo.mock.calls.length;
     expect(odcinki).toBeGreaterThan(0);

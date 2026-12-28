@@ -7,11 +7,14 @@ import { pobierzObraz } from "../polaczenie/obrazy";
 import { STAN_POCZATKOWY, utworzRozmowe, type KoniecRozmowy, type Rozmowa } from "../polaczenie/rozmowa";
 import type { ZmianaCzesci } from "../tablica/czesciKsztaltow";
 import type { DzialanieNaZaznaczeniu } from "../tablica/dzialaniaNaZaznaczeniu";
+import type { Panele } from "../tablica/edytor/wolneMiejsce";
 import { Elementy } from "../tablica/elementy";
+import type { Obrys } from "../tablica/geometria";
 import type { WspolneGroty } from "../tablica/groty";
 import { Historia } from "../tablica/historia";
 import type { PlikObrazu } from "../tablica/miejsceObrazu";
 import type { NazwaNarzedzia } from "../tablica/narzedzia";
+import type { BladPisania } from "../tablica/pisanie";
 import { utworzPlotno, type Plotno } from "../tablica/plotno";
 import type { Czesci, StylKsztaltu } from "../tablica/rodzaje/ksztalt";
 import type { Groty } from "../tablica/rodzaje/strzalka";
@@ -38,10 +41,12 @@ export interface OpcjeTablicy {
   styl: StylKsztaltu;
   /** Zamyka to, co ekran ma otwarte nad płótnem, i mówi, czy coś zamknął. */
   zamknijOtwarte: () => boolean;
+  /** Oddaje fokus wybranemu narzędziu. Musi być stała między odświeżeniami. */
+  oddajFokus: () => void;
 }
 
 export function useTablica(opcje: OpcjeTablicy) {
-  const { id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl, zamknijOtwarte } = opcje;
+  const { id, nick, ostatniWidok, poKoncu, poNazwie, poZaznaczeniu, narzedzie, styl, zamknijOtwarte, oddajFokus } = opcje;
   const ekranRef = useRef<HTMLDivElement>(null);
   const kontenerRef = useRef<HTMLDivElement>(null);
   const plotnoRef = useRef<Plotno | null>(null);
@@ -57,6 +62,8 @@ export function useTablica(opcje: OpcjeTablicy) {
   const [zaznaczono, setZaznaczono] = useState(false);
   const [groty, setGroty] = useState<WspolneGroty>(null);
   const [ksztalty, setKsztalty] = useState<Czesci[]>([]);
+  const [pisze, setPisze] = useState(false);
+  const [bladPisania, setBladPisania] = useState<BladPisania | null>(null);
 
   useEffect(() => {
     zamknijRef.current = zamknijOtwarte;
@@ -107,6 +114,13 @@ export function useTablica(opcje: OpcjeTablicy) {
       poGrotach: setGroty,
       poKsztaltach: setKsztalty,
       poMoznaWrocic: setMoznaWrocic,
+      poPisaniu(trwa) {
+        setPisze(trwa);
+        if (trwa) rozmowa.podazajZa(null); // cudzy widok zabierałby pole spod palców
+      },
+      poEscape: oddajFokus,
+      poBledziePisania: setBladPisania,
+      panele: () => miejscaPaneli(ekranRef.current!),
     }, ostatniWidok);
     plotnoRef.current = plotno;
     rozmowaRef.current = rozmowa;
@@ -115,7 +129,7 @@ export function useTablica(opcje: OpcjeTablicy) {
       plotno.usun();
       rozmowa.zakoncz();
     };
-  }, [id, nick, ostatniWidok, poKoncu, poNazwie]);
+  }, [id, nick, ostatniWidok, poKoncu, poNazwie, oddajFokus]);
 
   useEffect(() => {
     plotnoRef.current?.wybierz(narzedzie, styl);
@@ -186,9 +200,12 @@ export function useTablica(opcje: OpcjeTablicy) {
     kontenerRef,
     stan,
     procent,
-    moznaCofnac,
-    moznaPonowic,
+    /** W trakcie pisania cofanie należy do pola. */
+    moznaCofnac: moznaCofnac && !pisze,
+    moznaPonowic: moznaPonowic && !pisze,
     moznaWrocic,
+    bladPisania,
+    zamknijBladPisania: () => plotnoRef.current!.zamknijBladPisania(),
     /** Tylko gdy coś jest zaznaczone. */
     zaznaczenie: zaznaczono ? { naZaznaczeniu, groty, zmienGroty, ksztalty, zmienKsztalty } : undefined,
     cofnij,
@@ -200,4 +217,18 @@ export function useTablica(opcje: OpcjeTablicy) {
     wroc: () => plotnoRef.current!.wroc(),
     polaczPonownie: () => rozmowaRef.current?.polaczPonownie(),
   };
+}
+
+/** Miejsca paneli, pod którymi nie widać pisanego tekstu. */
+function miejscaPaneli(ekran: HTMLElement): Panele {
+  return {
+    pasekNarzedzi: miejsce(ekran, ".pasek-narzedzi"),
+    listaOsob: miejsce(ekran, ".lista-osob"),
+    przyblizanie: miejsce(ekran, ".przyblizanie"),
+  };
+}
+
+function miejsce(ekran: HTMLElement, panel: string): Obrys {
+  const { left, top, right, bottom } = ekran.querySelector(panel)!.getBoundingClientRect();
+  return { x0: left, y0: top, x1: right, y1: bottom };
 }

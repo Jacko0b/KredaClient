@@ -1,13 +1,14 @@
 /**
- * Zaznaczanie: kliknięcie zaznacza element, przeciągnięcie przesuwa zaznaczone albo za uchwyt zmienia im rozmiar,
- * a z pustego miejsca albo z Shiftem ciągnie ramkę wybierania. Inni widzą wynik po puszczeniu.
+ * Zaznaczanie: kliknięcie zaznacza element, a podwójne otwiera tekst do poprawy. Przeciągnięcie przesuwa zaznaczone albo za
+ * uchwyt zmienia im rozmiar, a z pustego miejsca albo z Shiftem ciągnie ramkę wybierania. Inni widzą wynik po puszczeniu.
  */
 import type { MojaZmiana, Polozony } from "../elementy";
-import { prostokat, tenSamObrys, type Odcinek } from "../geometria";
+import { odleglosc, prostokat, tenSamObrys, type Odcinek, type Punkt } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
+import { jestTekstem } from "../rodzaje/tekst";
 import type { DowolnyUchwyt } from "../uchwyty";
 import type { Narzedzie, Otoczenie, PunktWskaznika, Zlapane } from "./narzedzie";
-import { przeciagnieto } from "./przeciaganie";
+import { PROG_PRZECIAGANIA, przeciagnieto } from "./przeciaganie";
 
 // W pikselach ekranu.
 const PROMIEN = 6;
@@ -15,6 +16,16 @@ const PROMIEN_UCHWYTU = 10;
 const PROMIEN_PALCA = 22;
 /** Do takiego boku albo długości linii można zmniejszyć zaznaczenie, nie licząc grubości linii. */
 const NAJMNIEJSZY_BOK = 8;
+
+/** Najdłużej tyle milisekund mija między kliknięciami, które razem są podwójnym. */
+const PODWOJNE = 400;
+
+/** Kliknięcie w element, od którego może się zacząć podwójne. */
+interface Klikniecie {
+  id: string;
+  miejsce: Punkt;
+  kiedy: number;
+}
 
 export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   /** Miejsce naciśnięcia. Ono też mówi, czy Shift zmienia zaznaczenie. */
@@ -25,6 +36,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
   let zlapane: DowolnyUchwyt | "element" | null = null;
   /** Droga od naciśnięcia. Null, dopóki to kliknięcie. */
   let droga: Odcinek | null = null;
+  let poprzednie: Klikniecie | null = null;
 
   function najwyzszyPod(punkt: PunktWskaznika): ElementTablicy | undefined {
     const wPromieniu = (piksele: number) => otoczenie.trafione(punkt, otoczenie.dlugoscNaTablicy(piksele)).at(-1);
@@ -39,10 +51,22 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     return !punkt.shift && (element || otoczenie.wRamce(punkt)) ? "element" : null;
   }
 
-  function kliknij() {
+  /** Liczy je narzędzie, bo po dotknięciu płótna przeglądarka nie zgłasza `dblclick`. */
+  function podwojne(przed: Klikniecie | null, teraz: Klikniecie): boolean {
+    if (przed?.id !== teraz.id || teraz.kiedy - przed.kiedy > PODWOJNE) return false;
+    const najdalej = otoczenie.dlugoscNaTablicy(poczatek.palec ? PROMIEN_PALCA : PROG_PRZECIAGANIA);
+    return odleglosc(przed.miejsce, teraz.miejsce) <= najdalej;
+  }
+
+  function kliknij(przed: Klikniecie | null) {
     if (poczatek.shift) {
       if (trafiony) otoczenie.przelacz(trafiony.id);
-    } else if (trafiony) otoczenie.zaznacz([trafiony.id]);
+    } else if (trafiony) {
+      const teraz = { id: trafiony.id, miejsce: poczatek, kiedy: performance.now() };
+      if (jestTekstem(trafiony) && podwojne(przed, teraz)) return otoczenie.pisz(poczatek, trafiony);
+      poprzednie = teraz;
+      otoczenie.zaznacz([trafiony.id]);
+    }
     // Kto nie trafił w uchwyt na tyle, żeby go pociągnąć, nie chce stracić zaznaczenia.
     else if (!jestUchwytem(zlapane)) otoczenie.zaznacz([]);
   }
@@ -85,7 +109,9 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
       rusz(teraz, droga);
     },
     puszczono() {
-      if (!droga) kliknij();
+      const przed = poprzednie;
+      poprzednie = null; // liczą się tylko kliknięcia zaraz po sobie, bez ruchu pomiędzy
+      if (!droga) kliknij(przed);
       else if (zlapane) zapisz(droga);
       else otoczenie.wybieraj(null);
     },

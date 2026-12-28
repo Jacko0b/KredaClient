@@ -1,10 +1,11 @@
 /** Testy ołówka, zakreślacza, gumki, lasera i zaznaczania na prawdziwych elementach, bez płótna i zdarzeń przeglądarki. */
-import { expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Elementy, type MojaZmiana } from "../elementy";
 import { WSZYSTKO } from "../geometria";
 import type { ElementTablicy } from "../rodzaje";
 import { kreskaZPunktow, punktyKreski, type Kreska } from "../rodzaje/kreska";
 import { strzalkaMiedzy } from "../rodzaje/strzalka";
+import type { Tekst } from "../rodzaje/tekst";
 import { utworzZaznaczenie } from "../zaznaczenie";
 import { gumka, NAJWIECEJ_ELEMENTOW } from "./gumka";
 import { laser } from "./laser";
@@ -42,6 +43,7 @@ function przygotuj() {
     zmienRozmiar: vi.fn(zaznaczenie.zmienRozmiar),
     ruszane: zaznaczenie.ruszane,
     przestanRuszac: zaznaczenie.przestanRuszac,
+    pisz: vi.fn(),
     wykonaj(listy: MojaZmiana[][]) {
       listy.forEach((lista) => elementy.wykonaj({ id: crypto.randomUUID(), zmiany: lista }));
       zmiany.push(...listy);
@@ -606,4 +608,63 @@ it("zaznaczona strzałka łapie się tylko za linię i uchwyty, a razem z innym 
   zaznaczenie.zaznacz(["s", "k"]);
   expect(zlapie(1500, 1000)).toBe("element");
   expect(zlapie(3080, 0)).toBe("element");
+});
+
+describe("podwójne kliknięcie zaznaczaniem", () => {
+  const TEKST: Tekst = {
+    id: "t", rodzaj: "tekst", x: 0, y: 0, szerokosc: 3000, wysokosc: 324,
+    fragmenty: [{ tekst: "abc", rozmiar: 240, kolor: "#000000" }],
+  };
+
+  function przygotujKlikanie() {
+    let teraz = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => teraz);
+    const { elementy, zaznaczenie, otoczenie } = przygotuj();
+    dodaj(elementy, TEKST, pozioma("k", 2000));
+    const narzedzie = zaznaczanie(otoczenie);
+    const kliknij = (x: number, y: number, { po = 100, ...reszta }: { po?: number; palec?: true; shift?: true } = {}) => {
+      teraz += po;
+      narzedzie.nacisnieto({ x, y, ...reszta });
+      narzedzie.puszczono();
+    };
+    return { kliknij, narzedzie, zaznaczenie, pisz: otoczenie.pisz };
+  }
+
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("otwiera tekst z karetką w miejscu drugiego kliknięcia", () => {
+    const { kliknij, pisz, zaznaczenie } = przygotujKlikanie();
+    kliknij(1000, 100);
+    expect(pisz).not.toHaveBeenCalled();
+    expect(zaznaczenie.zaznaczony("t")).toBe(true);
+    kliknij(1040, 100, { po: 400 });
+    expect(pisz).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ x: 1040, y: 100 }), TEKST);
+  });
+
+  it("nie otwiera, gdy kliknięcia są za wolne, za daleko, w coś innego, z Shiftem albo przedzielone ruchem", () => {
+    const { kliknij, narzedzie, pisz } = przygotujKlikanie();
+    kliknij(1000, 100);
+    kliknij(1000, 100, { po: 401 });
+    kliknij(1060, 100);
+    kliknij(1000, 2000, { po: 1000 });
+    kliknij(1000, 2000);
+    kliknij(1000, 100);
+    kliknij(1000, 100, { shift: true });
+    expect(pisz).not.toHaveBeenCalled();
+
+    kliknij(1000, 100, { po: 1000 });
+    narzedzie.nacisnieto({ x: 1000, y: 100 });
+    narzedzie.przesunieto([{ x: 1100, y: 100 }]);
+    narzedzie.przesunieto([{ x: 1000, y: 100 }]);
+    narzedzie.puszczono();
+    kliknij(1000, 100);
+    expect(pisz).not.toHaveBeenCalled();
+  });
+
+  it("palcem mogą być dalej od siebie", () => {
+    const { kliknij, pisz } = przygotujKlikanie();
+    kliknij(1000, 100, { palec: true });
+    kliknij(1220, 100, { palec: true });
+    expect(pisz).toHaveBeenCalledOnce();
+  });
 });

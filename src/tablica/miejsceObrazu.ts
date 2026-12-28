@@ -10,6 +10,8 @@ export interface PlikObrazu {
   plik: Blob;
   /** SHA-256 treści pliku. */
   skrot: string;
+  /** SHA-256 wybranego pliku. Tylko gdy `plik` jest zapisany od nowa, bo wtedy w innej przeglądarce może mieć inny skrót. */
+  oryginal?: string;
   szerokosc: number;
   wysokosc: number;
 }

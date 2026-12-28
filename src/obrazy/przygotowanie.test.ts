@@ -1,5 +1,6 @@
 // @vitest-environment node
 /** Testy przygotowania obrazu: kiedy plik jest zapisywany od nowa, w jakich wymiarach, i który limit go dotyczy. */
+import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { przygotujObraz } from "./przygotowanie";
 
@@ -46,6 +47,15 @@ it.each([
   const zapisane = przegladarka(width, height);
   await expect(przygotujObraz(plik(poczatek))).resolves.toMatchObject({ szerokosc: width, wysokosc: height });
   expect(zapisane).toEqual([]);
+});
+
+it("skrót oryginału podaje tylko przy pliku zapisanym od nowa", async () => {
+  const wybrany = plik(PNG);
+  const skrot = createHash("sha256").update(new Uint8Array(await wybrany.arrayBuffer())).digest("hex");
+  przegladarka(6000, 4000);
+  expect((await przygotujObraz(wybrany)).oryginal).toBe(skrot);
+  przegladarka(100, 100);
+  expect((await przygotujObraz(wybrany)).oryginal).toBeUndefined();
 });
 
 it("limit 10 MB dotyczy pliku po zmniejszeniu", async () => {

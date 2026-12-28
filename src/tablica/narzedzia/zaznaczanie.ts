@@ -62,7 +62,7 @@ export function zaznaczanie(otoczenie: Otoczenie): Narzedzie {
     const ruszane = otoczenie.ruszane();
     if (ruszane) {
       const { zlapane: przed, rysowane: po } = ruszane;
-      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(przed, po) : przesuniecia(przed, po, przebyta);
+      const zmiany = jestUchwytem(zlapane) ? zmianyRozmiaru(zlapane, przed, po) : przesuniecia(przed, po, przebyta);
       if (zmiany.length > 0) otoczenie.wykonaj([zmiany]);
     }
     otoczenie.przestanRuszac(); // dopiero po zmianie, bo inaczej elementy mignęłyby w dawnym stanie
@@ -118,8 +118,11 @@ function przesuniecia(przed: Polozony[], po: Polozony[], { dx, dy }: Odcinek): M
 }
 
 /** Bez elementów, których rozmiar, miejsce i przypięcia się nie zmieniły. */
-function zmianyRozmiaru(przed: Polozony[], po: Polozony[]): MojaZmiana[] {
+function zmianyRozmiaru(uchwyt: DowolnyUchwyt, przed: Polozony[], po: Polozony[]): MojaZmiana[] {
+  const wMiejscu = ({ obrys }: Polozony, i: number) => tenSamObrys(obrys, przed[i].obrys);
+  // Ramka, która wróciła do dawnego rozmiaru, tak jak elementy odłożone na miejsce, nie odpina strzałek.
+  if (typeof uchwyt === "object" && po.every(wMiejscu)) return [];
   return po
-    .filter(({ obrys, element }, i) => !tenSamObrys(obrys, przed[i].obrys) || !teSameCele(element, przed[i].element))
+    .filter((polozony, i) => !wMiejscu(polozony, i) || !teSameCele(polozony.element, przed[i].element))
     .map(({ element }) => ({ operacja: "zmien", element }));
 }

@@ -679,6 +679,22 @@ describe("przypięta strzałka", () => {
     expect(strzalkaTeraz()).toEqual(strzalka);
   });
 
+  it.each([
+    ["przesunięta", { x: 1000, y: 1000 }],
+    ["rozciągnięta uchwytem ramki", { x: 5085, y: 4085 }],
+  ])("%s bez celu tam i z powrotem niczego nie zmienia", (_, chwyt) => {
+    const { elementy, zmiany, zaznaczenie, ciagnij, narzedzie } = przygotujPrzypieta();
+    dodaj(elementy, pozioma("k", 4000));
+    zaznaczenie.zaznacz(["s", "k"]);
+
+    ciagnij(chwyt, { x: chwyt.x + 500, y: chwyt.y + 500 });
+    expect(zaznaczenie.ruszane()?.rysowane[0].element).not.toHaveProperty("przypiecia");
+    narzedzie.przesunieto([chwyt]);
+    narzedzie.puszczono();
+
+    expect(zmiany).toEqual([]);
+  });
+
   it("przesunięta razem z celem zostaje przypięta", () => {
     const { zmiany, zaznaczenie, ciagnij, narzedzie, strzalka, strzalkaTeraz } = przygotujPrzypieta();
     zaznaczenie.zaznacz(["cel", "s"]);

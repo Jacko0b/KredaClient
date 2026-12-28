@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Elementy, type ElementZSerwera, type Lista, type MojaZmiana, type Zmiana } from "./elementy";
 import { WSZYSTKO } from "./geometria";
+import { zInnymiCelami } from "./przypiecia";
 import { kreska, kreskaZPunktow, type Kreska } from "./rodzaje/kreska";
 import { ksztaltMiedzy } from "./rodzaje/ksztalt";
 import { strzalkaMiedzy } from "./rodzaje/strzalka";
@@ -463,5 +464,96 @@ describe("strzałka przypięta końcem do lewego boku kształtu", () => {
     elementy.wykonaj(przesunCel(1700));
 
     expect(koniec()).toBe(1700);
+  });
+
+  describe("pamięta przypięcie do celu, który usunąłem bez połączenia", () => {
+    const wykonaj = (...zmiany: MojaZmiana[]) => {
+      const moja = lista(...zmiany);
+      const odwrotne = elementy.odwroc(moja);
+      elementy.wykonaj(moja);
+      return { moja, cofnij: () => elementy.wykonaj(lista(...odwrotne)) };
+    };
+    const przypiecia = () => (elementy.znajdz("s")!.element as typeof strzalka).przypiecia;
+    const usunCel = () => wykonaj({ operacja: "usun", id: "cel" });
+    const idzieZaCelem = () => {
+      expect(przypiecia()).toEqual(strzalka.przypiecia);
+      elementy.wykonaj(przesunCel(1700));
+      expect(koniec()).toBe(1700);
+      expect(elementy.przypieteDo(["cel"]).map(({ element }) => element.id)).toEqual(["s"]);
+    };
+
+    it.each([["s", "cel"], ["cel", "s"]])("gdy usunąłem ich razem: najpierw %s, potem %s", (...oba) => {
+      wykonaj(...oba.map((id): MojaZmiana => ({ operacja: "usun", id }))).cofnij();
+
+      idzieZaCelem();
+    });
+
+    it("gdy w tym czasie dałem ją na wierzch", () => {
+      const usuniecie = usunCel();
+      const naWierzch = wykonaj({ operacja: "naWierzch", id: "s" });
+      expect(przypiecia()).toBeUndefined();
+      expect(elementy.przypieteDo(["cel"])).toEqual([]);
+      naWierzch.cofnij();
+      usuniecie.cofnij();
+
+      idzieZaCelem();
+    });
+
+    it("gdy w tym czasie dałem ją na wierzch, a serwer odrzucił usunięcie", () => {
+      const { moja } = usunCel();
+      wykonaj({ operacja: "naWierzch", id: "s" });
+      elementy.wycofaj(moja);
+
+      idzieZaCelem();
+    });
+
+    it("gdy w tym czasie zmieniłem jej groty", () => {
+      const usuniecie = usunCel();
+      wykonaj({ operacja: "zmien", element: { ...(elementy.znajdz("s")!.element as typeof strzalka), groty: "oba" } });
+      usuniecie.cofnij();
+
+      idzieZaCelem();
+      expect(elementy.znajdz("s")!.element).toMatchObject({ groty: "oba" });
+    });
+
+    it("gdy cel ruszył się, kiedy jej nie było", () => {
+      const usuniecie = wykonaj({ operacja: "usun", id: "s" });
+      elementy.wykonaj(przesunCel(1500));
+      usuniecie.cofnij();
+      expect(koniec()).toBe(1500);
+
+      idzieZaCelem();
+    });
+
+    it("ale go nie pokazuje także po potwierdzeniu, dopóki cel nie wróci", () => {
+      const strzalki = wykonaj({ operacja: "usun", id: "s" });
+      const cel = usunCel();
+      const powrot = lista({ operacja: "dodaj", id: "s" });
+      elementy.wykonaj(powrot);
+      elementy.zatwierdz(strzalki.moja, {}, 2);
+      elementy.zatwierdz(cel.moja, {}, 3);
+      elementy.zatwierdz(powrot, { s: 1 }, 4);
+      expect(przypiecia()).toBeUndefined();
+      cel.cofnij();
+
+      idzieZaCelem();
+    });
+
+    it("ale zapomina, gdy cel wraca, a koniec leży już gdzie indziej", () => {
+      const usuniecie = usunCel();
+      wykonaj({ operacja: "przesun", id: "s", x: 10, y: 100 });
+      usuniecie.cofnij();
+      expect(przypiecia()).toBeUndefined();
+
+      elementy.wykonaj(przesunCel(1700));
+      expect(koniec()).toBe(1010);
+    });
+  });
+
+  it("odpięta przy celu, który jest na tablicy, już za nim nie idzie", () => {
+    elementy.wykonaj(lista({ operacja: "zmien", element: zInnymiCelami(strzalka, () => undefined) }));
+    elementy.wykonaj(przesunCel(1700));
+
+    expect(koniec()).toBe(1000);
   });
 });

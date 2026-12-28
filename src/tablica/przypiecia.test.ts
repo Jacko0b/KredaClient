@@ -1,7 +1,7 @@
 /** Testy przypięć: do czego i skąd koniec się przyciąga, jak idzie za celem i co zostaje z przypięcia bez niego. */
 import { describe, expect, it } from "vitest";
 import type { Punkt } from "./geometria";
-import { dociagniety, przyciagniety, zInnymiCelami } from "./przypiecia";
+import { dociagniety, przyciagniety, zInnymiCelami, zZachowanymi } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import { kreskaZPunktow } from "./rodzaje/kreska";
 import { ksztaltMiedzy } from "./rodzaje/ksztalt";
@@ -67,16 +67,26 @@ describe("strzałka za celami", () => {
     expect(dociagniety(obustronna, (id) => cele[id])).toEqual({ ...obustronna, x: 100, y: 500, dx: 2067, dy: 0 });
   });
 
-  it("koniec nieznanego celu stoi z przypięciem, a usuniętego bez przypięcia", () => {
-    const { przypiecia, ...wolna } = obustronna;
-
+  it("koniec nieznanego celu stoi z przypięciem", () => {
     expect(dociagniety(obustronna, () => undefined)).toBe(obustronna);
-    expect(dociagniety(obustronna, (id) => (id === "a" ? null : undefined))).toEqual({
-      ...wolna, przypiecia: { koniec: przypiecia!.koniec },
-    });
-    expect(dociagniety(obustronna, () => null)).toEqual(wolna);
-    expect(dociagniety(obustronna, () => null)).not.toHaveProperty("przypiecia");
   });
+
+  it("gdy cel wrócił, przypięty zostaje tylko koniec, który leży na swoim miejscu", () => {
+    const cele: Record<string, ElementTablicy> = { a: prostokat("a", 100), b: prostokat("b", 2000) };
+
+    expect(dociagniety(obustronna, (id) => cele[id], () => true)).toEqual({
+      ...obustronna, przypiecia: { koniec: obustronna.przypiecia!.koniec },
+    });
+  });
+});
+
+it("wolny koniec zachowuje tylko dawne przypięcie do wskazanego celu", () => {
+  const { przypiecia, ...wolna } = obustronna;
+
+  expect(zZachowanymi(wolna, obustronna, (cel) => cel === "a")).toEqual({
+    ...wolna, przypiecia: { poczatek: przypiecia!.poczatek },
+  });
+  expect(zZachowanymi(wolna, obustronna, () => false)).toBe(wolna);
 });
 
 it("z innymi celami końce stoją, a ten bez nowego celu jest wolny", () => {

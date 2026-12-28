@@ -1,23 +1,20 @@
 /** Spis strzałek według elementów, do których są przypięte. Dzięki niemu ruch celu nie wymaga przeglądania wszystkich. */
-import { celePrzypiec } from "./przypiecia";
-import type { ElementTablicy } from "./rodzaje";
-
 export class SpisPrzypiec {
   private strzalkiCelu = new Map<string, Set<string>>();
 
-  dodaj(element: ElementTablicy) {
-    for (const cel of celePrzypiec(element)) {
+  dodaj(strzalka: string, cele: string[]) {
+    for (const cel of cele) {
       const strzalki = this.strzalkiCelu.get(cel);
-      if (strzalki) strzalki.add(element.id);
-      else this.strzalkiCelu.set(cel, new Set([element.id]));
+      if (strzalki) strzalki.add(strzalka);
+      else this.strzalkiCelu.set(cel, new Set([strzalka]));
     }
   }
 
-  /** Element musi mieć te same przypięcia, co przy dodawaniu. */
-  usun(element: ElementTablicy) {
-    for (const cel of celePrzypiec(element)) {
+  /** Cele muszą być te same, co przy dodawaniu. */
+  usun(strzalka: string, cele: string[]) {
+    for (const cel of cele) {
       const strzalki = this.strzalkiCelu.get(cel);
-      strzalki?.delete(element.id);
+      strzalki?.delete(strzalka);
       if (strzalki?.size === 0) this.strzalkiCelu.delete(cel);
     }
   }

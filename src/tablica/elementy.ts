@@ -5,7 +5,7 @@
  */
 import { nachodza, otoczenie, type Obrys, type Punkt } from "./geometria";
 import { obrysKawalka, type NumerKawalka } from "./kawalki";
-import { dociagniety } from "./przypiecia";
+import { celePrzypiec, dociagniety, zInnymiCelami, zZachowanymi } from "./przypiecia";
 import { rodzajElementu, type ElementTablicy } from "./rodzaje";
 import { SpisKawalkow } from "./spisKawalkow";
 import { SpisPrzypiec } from "./spisPrzypiec";
@@ -58,7 +58,7 @@ interface Moja {
   numerListy: number;
   /** Miejsce w kolejności, jeśli ta zmiana daje elementowi nowe. Prawdziwe poda dopiero serwer. */
   tymczasowe: number;
-  /** Element po tej zmianie. */
+  /** Element po liście z tą zmianą, z przypięciami także do usuniętych celów, bo serwer też je pamięta. */
   stan: Polozony | null;
 }
 
@@ -69,7 +69,7 @@ interface Wpis {
   wersja: number;
   /** Od najstarszej. */
   moje: Moja[];
-  /** To, co widać: ostatnia moja zmiana albo stan z serwera, z końcami na celach, które ruszyłem. */
+  /** To, co widać: ostatnia moja zmiana albo stan z serwera, z końcami na celach, które ruszyłem, i bez przypięć do usuniętych. */
   widoczny: Polozony | null;
 }
 
@@ -93,6 +93,8 @@ export class Elementy {
   private zapamietane = new Map<string, Polozony>();
   /** Zapomnianych po odejściu daleko tu nie ma, bo serwer nadal je ma. */
   private usunietePrzezInnych = new Set<string>();
+  /** Usunięte moimi potwierdzonymi listami. Mogę je przywrócić, a serwer pamięta przypięte do nich strzałki. */
+  private usunietePrzezeMnie = new Set<string>();
   /**
    * Miejsca w kolejności sprzed moich list, które ją zmieniły. Kluczem jest `kluczMiejsca`. Służą tylko do pokazania
    * cofnięcia, zanim serwer poda prawdziwe miejsce. Gdy potwierdzenie listy przepadło razem z połączeniem, kawałek przynosi
@@ -121,33 +123,59 @@ export class Elementy {
     if (wpis.zSerwera && (wpis.moje.length > 0 || this.zapamietane.has(id))) this.zapamietane.set(id, wpis.zSerwera);
     let ostatni = this.zapamietane.get(id);
     let jest = wpis.zSerwera !== null;
+    let numerOstatniej = 0;
     for (const moja of wpis.moje) {
       if (ostatni) {
-        ostatni = this.zaMoimiCelami(ostatni, moja.numerListy);
+        // Usuniętej strzałki serwer nie dopasowuje. Dogoni cel, gdy wróci.
+        if (jest) ostatni = this.zaMoimiCelami(ostatni, numerOstatniej, moja.numerListy);
         this.zapamietajMiejsce(moja, ostatni);
       }
-      moja.stan = this.poMojej(moja, ostatni, jest);
+      const stan = this.poMojej(moja, ostatni, jest);
+      moja.stan = stan && this.dopasowany(stan, moja.numerListy);
       ostatni = moja.stan ?? ostatni;
       jest = moja.stan !== null;
+      numerOstatniej = moja.numerListy;
     }
-    const surowy = bezDociagania(wpis);
-    wpis.widoczny = surowy && this.zaMoimiCelami(surowy, Infinity);
+    const koncowy = wpis.moje.length > 0 ? wpis.moje[wpis.moje.length - 1].stan : wpis.zSerwera;
+    wpis.widoczny = koncowy && this.bezUsunietychCelow(this.zaMoimiCelami(koncowy, numerOstatniej, Infinity));
   }
 
-  /** Strzałka z końcami tam, gdzie dopasowałby je serwer po moich listach wcześniejszych niż podana. */
-  private zaMoimiCelami(polozony: Polozony, przedLista: number): Polozony {
-    const element = dociagniety(polozony.element, (id) => this.mojCel(id, przedLista));
-    return element === polozony.element ? polozony : poloz(element, polozony.kolejnosc);
+  /** Strzałka dopasowana po każdej mojej liście między podanymi, która zmieniła jej cel. */
+  private zaMoimiCelami(strzalka: Polozony, poLiscie: number, przedLista: number): Polozony {
+    const numery = celePrzypiec(strzalka.element)
+      .flatMap((cel) => this.wpisy.get(cel)?.moje ?? [])
+      .map(({ numerListy }) => numerListy)
+      .filter((numer) => numer > poLiscie && numer < przedLista);
+    return [...new Set(numery)].sort((a, b) => a - b).reduce((stan, numer) => this.dopasowany(stan, numer), strzalka);
   }
 
   /**
-   * Null, gdy celu już nie ma. Undefined, gdy go nie ruszałem: strzałka z serwera jest wtedy dopasowana, a zapamiętany cel, na
-   * który nie patrzę, może być nieaktualny.
+   * Strzałka z końcami tam, gdzie serwer dopasuje je po liście o tym numerze. Koniec zostaje w miejscu, gdy celu nie ma albo
+   * go nie ruszałem: strzałka z serwera jest wtedy dopasowana, a zapamiętany cel, na który nie patrzę, może być nieaktualny.
    */
-  private mojCel(id: string, przedLista: number): ElementTablicy | null | undefined {
-    const moja = this.wpisy.get(id)?.moje.filter(({ numerListy }) => numerListy < przedLista).pop();
-    if (moja) return moja.stan?.element ?? null;
-    return this.usunietePrzezInnych.has(id) ? null : undefined;
+  private dopasowany(strzalka: Polozony, numerListy: number): Polozony {
+    const element = dociagniety(
+      strzalka.element,
+      (cel) => this.mojaDo(cel, numerListy)?.stan?.element,
+      (cel) => this.wpisy.get(cel)?.moje.some((moja) => moja.numerListy === numerListy && przywraca(moja.zmiana)) ?? false,
+    );
+    return zElementem(strzalka, element);
+  }
+
+  private bezUsunietychCelow(strzalka: Polozony): Polozony {
+    const element = zInnymiCelami(strzalka.element, (cel) => (this.usunietyPo(cel, Infinity) ? undefined : cel));
+    return zElementem(strzalka, element);
+  }
+
+  /** Czy elementu nie ma na tablicy po mojej liście o tym numerze. */
+  private usunietyPo(id: string, numerListy: number): boolean {
+    const moja = this.mojaDo(id, numerListy);
+    return moja ? moja.stan === null : this.usunietePrzezInnych.has(id) || this.usunietePrzezeMnie.has(id);
+  }
+
+  /** Ostatnia moja zmiana elementu z listy o tym numerze albo wcześniejszej. */
+  private mojaDo(id: string, numerListy: number): Moja | undefined {
+    return this.wpisy.get(id)?.moje.filter((moja) => moja.numerListy <= numerListy).pop();
   }
 
   private zapamietajMiejsce({ lista, zmiana }: Moja, { kolejnosc }: Polozony) {
@@ -155,9 +183,14 @@ export class Elementy {
   }
 
   /** `ostatni` to stan elementu przed zmianą, a gdy go nie `jest`, stan sprzed usunięcia albo odejścia daleko. */
-  private poMojej({ zmiana, tymczasowe }: Moja, ostatni: Polozony | undefined, jest: boolean): Polozony | null {
+  private poMojej({ zmiana, tymczasowe, numerListy }: Moja, ostatni: Polozony | undefined, jest: boolean): Polozony | null {
     if (zmiana.operacja === "usun") return null;
-    if ("element" in zmiana) return poloz(zmiana.element, ostatni?.kolejnosc ?? tymczasowe);
+    if ("element" in zmiana) {
+      if (!ostatni) return poloz(zmiana.element, tymczasowe);
+      // Przypięcia do usuniętego celu nie widać, więc jego brak w zmianie nie znaczy, że koniec się odpiął.
+      const element = zZachowanymi(zmiana.element, ostatni.element, (cel) => this.usunietyPo(cel, numerListy));
+      return poloz(element, ostatni.kolejnosc);
+    }
     if (!ostatni) return null;
     if (zmiana.operacja === "dodaj") return ostatni;
     if (!jest && this.usunietePrzezInnych.has(zmiana.id)) return null;
@@ -199,6 +232,8 @@ export class Elementy {
    */
   zatwierdz(lista: Lista, kolejnosc: Record<string, number>, wersja: number) {
     this.zdejmij(lista, (wpis, id, stan) => {
+      if (stan) this.usunietePrzezeMnie.delete(id);
+      else this.usunietePrzezeMnie.add(id);
       if (!stan) {
         wpis.zSerwera = null;
       } else if (id in kolejnosc && wpis.wersja < wersja) {
@@ -226,8 +261,12 @@ export class Elementy {
   /** Zmiany zapisane na serwerze przez innych. */
   przyjmij(zmiany: Zmiana<ElementZSerwera>[]) {
     for (const zmiana of zmiany) {
-      if (zmiana.operacja === "usun") this.usunietePrzezInnych.add(zmiana.id);
-      else this.usunietePrzezInnych.delete(zmiana.element.id);
+      if (zmiana.operacja === "usun") {
+        this.usunietePrzezInnych.add(zmiana.id);
+      } else {
+        this.usunietePrzezInnych.delete(zmiana.element.id);
+        this.usunietePrzezeMnie.delete(zmiana.element.id);
+      }
     }
     this.popraw(zmiany.map((zmiana) => [idZmiany(zmiana), (wpis) => {
       if (zmiana.operacja === "usun") {
@@ -265,9 +304,12 @@ export class Elementy {
     return this.wpisy.get(id)?.widoczny ?? null;
   }
 
-  /** Strzałki przypięte do któregokolwiek z podanych elementów, w miejscach, w których je widać. */
+  /** Strzałki, które teraz są przypięte do któregokolwiek z podanych elementów, w miejscach, w których je widać. */
   przypieteDo(cele: string[]): Polozony[] {
-    return [...this.przypiecia.przypieteDo(cele)].flatMap((id) => this.znajdz(id) ?? []);
+    const szukane = new Set(cele); // w trakcie ruchu woła się to w każdej klatce
+    return [...this.przypiecia.przypieteDo(cele)]
+      .flatMap((id) => this.znajdz(id) ?? [])
+      .filter(({ element }) => celePrzypiec(element).some((cel) => szukane.has(cel)));
   }
 
   /** Od najniższego do najwyższego. */
@@ -315,10 +357,10 @@ export class Elementy {
     const znany = this.wpisy.get(id);
     const wpis = znany ?? { zSerwera: null, wersja: 0, moje: [], widoczny: null };
     const przed = wpis.widoczny;
-    this.wypisz(wpis);
+    this.wypisz(id, wpis);
     poprawka?.(wpis);
     this.przelicz(id, wpis);
-    this.wpisz(wpis);
+    this.wpisz(id, wpis);
     const po = wpis.widoczny;
     if (wpis.zSerwera || wpis.moje.length > 0) this.wpisy.set(id, wpis);
     else this.wpisy.delete(id);
@@ -335,16 +377,14 @@ export class Elementy {
   }
 
   /** Dodaje wpis do spisów kawałków i przypięć. Przed każdą zmianą wpisu trzeba go z nich wypisać. */
-  private wpisz(wpis: Wpis) {
+  private wpisz(id: string, wpis: Wpis) {
     miejsca(wpis).forEach((obrys) => this.wKawalkach.dodaj(wpis, obrys));
-    const stan = bezDociagania(wpis);
-    if (stan) this.przypiecia.dodaj(stan.element);
+    this.przypiecia.dodaj(id, wszystkieCele(wpis));
   }
 
-  private wypisz(wpis: Wpis) {
+  private wypisz(id: string, wpis: Wpis) {
     miejsca(wpis).forEach((obrys) => this.wKawalkach.usun(wpis, obrys));
-    const stan = bezDociagania(wpis);
-    if (stan) this.przypiecia.usun(stan.element);
+    this.przypiecia.usun(id, wszystkieCele(wpis));
   }
 
   /** Czy ten sam element trafił pod coś, nad czym dotąd leżał, albo nad coś, pod czym leżał. */
@@ -384,8 +424,18 @@ function idZmiany(zmiana: MojaZmiana): string {
   return "id" in zmiana ? zmiana.id : zmiana.element.id;
 }
 
+/** Czy zmiana oddaje na tablicę element, który z niej usunąłem. */
+function przywraca(zmiana: MojaZmiana): boolean {
+  return zmiana.operacja === "dodaj" && "id" in zmiana;
+}
+
 function poloz(element: ElementTablicy, kolejnosc: number): Polozony {
   return { element, obrys: rodzajElementu(element).obrys(element), kolejnosc };
+}
+
+/** Ten sam obiekt, gdy element się nie zmienił, więc nic nie rysuje się od nowa. */
+function zElementem(polozony: Polozony, element: ElementTablicy): Polozony {
+  return element === polozony.element ? polozony : poloz(element, polozony.kolejnosc);
 }
 
 function wMiejscu({ element, kolejnosc }: Polozony, { x, y }: Punkt): Polozony {
@@ -400,7 +450,7 @@ function miejsca(wpis: Wpis): Obrys[] {
   return [wpis.zSerwera, wpis.widoczny].flatMap((stan) => stan?.obrys ?? []);
 }
 
-/** Ostatni stan, w którym końce strzałki jeszcze nie idą za celami. */
-function bezDociagania({ zSerwera, moje }: Wpis): Polozony | null {
-  return moje.length > 0 ? moje[moje.length - 1].stan : zSerwera;
+/** Cele ze wszystkich stanów, bo zmiana celu może oddać przypięcie, którego w ostatnim stanie nie ma. */
+function wszystkieCele({ zSerwera, moje }: Wpis): string[] {
+  return [zSerwera, ...moje.map(({ stan }) => stan)].flatMap((stan) => (stan ? celePrzypiec(stan.element) : []));
 }

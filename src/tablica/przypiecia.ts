@@ -68,18 +68,35 @@ export function zInnymiCelami(element: ElementTablicy, nowyCel: (cel: string) =>
   });
 }
 
+/** Element, którego końce wolne w nowym stanie zachowują przypięcia z `przedtem` do celów wskazanych przez `zachowaj`. */
+export function zZachowanymi(
+  element: ElementTablicy, przedtem: ElementTablicy, zachowaj: (cel: string) => boolean,
+): ElementTablicy {
+  const { konce } = rodzajElementu(element);
+  if (!konce) return element;
+  const przypiecia = { ...konce.przypiecia(element) };
+  const dawne = przypieciaElementu(przedtem);
+  const zachowane = KONCE.filter((ktory) => !przypiecia[ktory] && dawne[ktory] && zachowaj(dawne[ktory].element));
+  if (zachowane.length === 0) return element;
+  for (const ktory of zachowane) przypiecia[ktory] = dawne[ktory];
+  return konce.zmien(element, konce.podaj(element), przypiecia);
+}
+
 /**
- * Element z przypiętymi końcami na obrysach celów. `znajdzCel` zwraca null, gdy celu już nie ma, więc koniec jest wolny,
- * a undefined, gdy koniec ma zostać tak, jak jest.
+ * Element z przypiętymi końcami na obrysach celów. Koniec, którego celu `znajdzCel` nie zwraca, zostaje w miejscu. Gdy cel
+ * właśnie wrócił na tablicę, koniec, który ktoś w tym czasie od niego odsunął, jest wolny.
  */
 export function dociagniety(
   element: ElementTablicy,
-  znajdzCel: (id: string) => ElementTablicy | null | undefined,
+  znajdzCel: (id: string) => ElementTablicy | undefined,
+  wrocil: (id: string) => boolean = () => false,
 ): ElementTablicy {
   return poprawiony(element, (koniec, przypiecie) => {
     const cel = znajdzCel(przypiecie.element);
-    if (cel === null) return { punkt: koniec };
-    return { punkt: (cel && rodzajElementu(cel).cel?.punkt(cel, przypiecie)) ?? koniec, przypiecie };
+    const naObrysie = cel && rodzajElementu(cel).cel?.punkt(cel, przypiecie);
+    if (!naObrysie) return { punkt: koniec, przypiecie };
+    if (wrocil(przypiecie.element) && odleglosc(koniec, naObrysie) > 0) return { punkt: koniec };
+    return { punkt: naObrysie, przypiecie };
   });
 }
 
